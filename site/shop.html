@@ -13,8 +13,8 @@
 <body>
 <header id="hdr"></header>
 <main><section style="padding-top:36px"><div class="wrap">
- <h1 style="font-size:clamp(32px,4vw,46px)">Shop Fence Kits</h1>
- <p class="mute" style="margin:8px 0 22px">10 styles · 4', 5' or 6' tall · 6' wide sections · 4 board colors. One kit = one complete section.</p>
+ <h1 style="font-size:clamp(32px,4vw,46px)" data-t="shop.title">Shop Fence Kits</h1>
+ <p class="mute" style="margin:8px 0 22px" data-t="shop.intro">10 styles · 4', 5' or 6' tall · 6' wide sections · 4 board colors. One kit = one complete section.</p>
  <div class="filters" id="filters" role="group" aria-label="Filter by category"></div>
  <div class="g3" id="grid"></div>
 
@@ -30,12 +30,13 @@
 </div></section></main>
 <footer id="ftr"></footer>
 <script src="catalog.js"></script>
+<script src="content.js"></script>
 <script src="data.js"></script>
 <script src="common.js"></script>
 <script>
 renderChrome('shop');
 const q=new URLSearchParams(location.search);let cat=CATEGORY(q.get('cat'))?q.get('cat'):'all';
-function chips(){$('#filters').innerHTML=[['all','All styles'],...CATALOG.categories.map(c=>[c.id,c.name])].map(([k,t])=>`<button class="chip" type="button" data-c="${k}" aria-pressed="${k===cat}">${t}</button>`).join('')}
+function chips(){$('#filters').innerHTML=[['all','All styles'],...CATALOG.categories.filter(c=>CATALOG.styles.some(s=>s.category===c.id)).map(c=>[c.id,esc(c.name)])].map(([k,t])=>`<button class="chip" type="button" data-c="${k}" aria-pressed="${k===cat}">${t}</button>`).join('')}
 function grid(){
  const list=CATALOG.styles.filter(s=>cat==='all'||s.category===cat);
  $('#grid').innerHTML=list.map(s=>{const prices=s.variants.map(v=>Prices.of(v.sku)).filter(Boolean).map(p=>p.value);

@@ -13,8 +13,8 @@
 <body>
 <header id="hdr"></header>
 <main><section style="padding-top:36px"><div class="wrap" style="max-width:760px">
- <h1 style="font-size:clamp(32px,4vw,46px)">Get a Quote</h1>
- <p class="mute" style="margin:8px 0 22px">Leave your name, phone and email. Our team contacts you with the price and delivery details.</p>
+ <h1 style="font-size:clamp(32px,4vw,46px)" data-t="quote.title">Get a Quote</h1>
+ <p class="mute" style="margin:8px 0 22px" data-t="quote.intro">Leave your name, phone and email. Our team contacts you with the price and delivery details.</p>
  <div id="done" hidden></div>
  <form class="card pad form" id="req" novalidate>
   <div class="full" id="item"></div>
@@ -23,13 +23,14 @@
   <label class="f">Phone *<input name="phone" type="tel" autocomplete="tel" required maxlength="40"></label>
   <label class="f">Email *<input name="email" type="email" autocomplete="email" required maxlength="160"></label>
   <label class="f full">Message <span class="mute small" style="font-weight:500">(optional: fence length, corners, gates)</span><textarea name="notes" maxlength="2000"></textarea></label>
-  <div class="full note small">Sending this form is a quote request, not a payment. Nothing is charged online. Our team confirms the price and delivery with you first.</div>
+  <div class="full note small" data-t="quote.note">Sending this form is a quote request, not a payment. Nothing is charged online. Our team confirms the price and delivery with you first.</div>
   <div class="full"><button class="btn" type="submit" id="send">Get a Quote</button> <span class="err" id="rErr" role="alert"></span></div>
  </form>
  <p class="small mute" style="margin-top:16px">Prefer to talk? Call <a id="ph"></a> or email <a id="em"></a>.</p>
 </div></section></main>
 <footer id="ftr"></footer>
 <script src="catalog.js"></script>
+<script src="content.js"></script>
 <script src="data.js"></script>
 <script src="common.js"></script>
 <script>
@@ -63,7 +64,7 @@ $('#req').onsubmit=async e=>{e.preventDefault();const f=e.target,er=$('#rErr');e
   track('quote_request',{ref:r.ref,sku:it&&it.sku});
   f.hidden=true;$('#done').hidden=false;
   $('#done').innerHTML=`<div class="card pad"><div class="eyebrow">Request received</div><h2>Thank you, ${esc(v('first_name'))}!</h2>
-   <p class="mute" style="margin-top:12px">Your reference is <b>${esc(r.ref)}</b>. Our team will contact you at <b>${esc(v('phone'))}</b> or <b>${esc(v('email'))}</b> with the price and delivery details. Nothing has been charged.</p>
+   <p class="mute" style="margin-top:12px">Your reference is <b>${esc(r.ref)}</b>. Our team will contact you at <b>${esc(v('phone'))}</b> or <b>${esc(v('email'))}</b>. ${md(T('quote.thanks'),true)}</p>
    <div class="cta"><a class="btn ghost" href="index.html">Back to Home</a></div></div>`;
   scrollTo(0,0);
  }catch(x){er.innerHTML=x.status===400?esc(x.message):`We could not send your request online. Please call <a href="tel:${CONFIG.tel}">${CONFIG.phone}</a> or email <a href="mailto:${CONFIG.email}">${CONFIG.email}</a>.`}

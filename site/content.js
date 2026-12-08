@@ -1,0 +1,620 @@
+/* Default site content. The admin panel edits this; the server serves the edited version. */
+const CONTENT = {
+ "site": {
+  "brandName": "FenceSets",
+  "logo": "img/logo.svg",
+  "phone": "(502) 919-7005",
+  "email": "info@UnitedSourceGroupllc.com",
+  "address": "1746 Watterson Trail, Jeffersontown, KY 40299",
+  "catalogPdf": "fencesets-catalog-2026.pdf",
+  "colorNote": "Printed colors are a guide. Ask for a sample board.",
+  "nav": [
+   {
+    "label": "Home",
+    "href": "index.html"
+   },
+   {
+    "label": "DIY",
+    "href": "diy.html"
+   },
+   {
+    "label": "Contractors",
+    "href": "contractors.html"
+   },
+   {
+    "label": "Support",
+    "href": "support.html"
+   }
+  ],
+  "quoteButton": {
+   "label": "Get Quote",
+   "href": "quote.html"
+  },
+  "footerAbout": "Complete composite fence kits.\nOne kit = one 6-foot section.",
+  "footerLegal": "FenceSets · a brand of United Source Group LLC",
+  "footerColumns": [
+   {
+    "title": "Shop",
+    "links": [
+     {
+      "label": "DIY",
+      "href": "diy.html"
+     },
+     {
+      "label": "All Fence Kits",
+      "href": "shop.html"
+     },
+     {
+      "label": "Privacy",
+      "href": "shop.html?cat=privacy"
+     },
+     {
+      "label": "Semi-Privacy",
+      "href": "shop.html?cat=semi-privacy"
+     },
+     {
+      "label": "Decorative",
+      "href": "shop.html?cat=decorative"
+     },
+     {
+      "label": "Modern Designs",
+      "href": "shop.html?cat=modern"
+     },
+     {
+      "label": "Fence Gates",
+      "href": "gates.html"
+     },
+     {
+      "label": "Fence Calculator",
+      "href": "calculator.html"
+     },
+     {
+      "label": "Get a Quote",
+      "href": "quote.html"
+     }
+    ]
+   },
+   {
+    "title": "Contractors",
+    "links": [
+     {
+      "label": "Contractor Program",
+      "href": "contractors.html"
+     },
+     {
+      "label": "Apply",
+      "href": "contractors.html#apply"
+     },
+     {
+      "label": "Catalog (PDF)",
+      "href": "fencesets-catalog-2026.pdf"
+     }
+    ]
+   },
+   {
+    "title": "Support",
+    "links": [
+     {
+      "label": "Installation",
+      "href": "support.html#install"
+     },
+     {
+      "label": "Shipping",
+      "href": "support.html#shipping"
+     },
+     {
+      "label": "Warranty",
+      "href": "support.html#warranty"
+     },
+     {
+      "label": "Returns",
+      "href": "support.html#returns"
+     },
+     {
+      "label": "FAQ",
+      "href": "support.html#faq"
+     },
+     {
+      "label": "Contact Us",
+      "href": "support.html#contact"
+     }
+    ]
+   }
+  ]
+ },
+ "pages": {
+  "home": {
+   "title": "FenceSets — Composite Fence Kits. One Kit = One Section.",
+   "description": "Complete composite fence kits: co-extruded WPC boards with a matte black aluminum post and rail system. 10 styles, 4', 5' or 6' tall, 6' wide sections, 4 board colors.",
+   "blocks": [
+    {
+     "type": "hero",
+     "title": "Your Fence.",
+     "accent": "Made Simple.",
+     "subtitle": "Everything You Need. One Complete Kit.",
+     "text": "FenceSets sells complete composite fence kits: co-extruded WPC boards with a matte black aluminum post and rail system. One kit = one 6-foot section, in 10 styles and 3 heights.",
+     "image": "img/cat/hero-cover.jpg",
+     "imageAlt": "Composite fence with fleur-de-lis lattice bands along a garden",
+     "paths": [
+      {
+       "eyebrow": "DIY · Homeowners",
+       "title": "I'm a Homeowner",
+       "link": "Shop DIY →",
+       "href": "diy.html",
+       "style": "light"
+      },
+      {
+       "eyebrow": "Contractors",
+       "title": "I'm a Contractor",
+       "link": "Get Contractor Pricing →",
+       "href": "contractors.html",
+       "style": "tinted"
+      }
+     ],
+     "badges": [
+      "10 styles",
+      "4' · 5' · 6' tall × 6' wide",
+      "4 board colors",
+      "No painting or staining",
+      "Supplied from Kentucky"
+     ]
+    },
+    {
+     "type": "categories",
+     "title": "Shop by Style",
+     "text": "Every style comes as a complete kit for one 6-foot section, 4', 5' or 6' tall.",
+     "linkLabel": "View all 10 styles →",
+     "linkHref": "shop.html"
+    },
+    {
+     "type": "cards",
+     "variant": "why",
+     "columns": 3,
+     "background": true,
+     "title": "Why Choose FenceSets",
+     "items": [
+      {
+       "title": "Water resistant",
+       "text": "A sealed outer shell keeps water out, so boards won't rot, swell or grow mold."
+      },
+      {
+       "title": "Freeze-thaw stable",
+       "text": "Holds its shape through cold winters without cracking or warping."
+      },
+      {
+       "title": "UV protected",
+       "text": "UV stabilizers in the shell help the color resist fading in strong sun."
+      },
+      {
+       "title": "Real wood-grain look",
+       "text": "Embossed wood grain gives the warm look of real wood, without the upkeep."
+      },
+      {
+       "title": "No splinters",
+       "text": "Smooth to the touch and friendly to kids and pets."
+      },
+      {
+       "title": "Low upkeep",
+       "text": "No painting, staining or sealing. Rinse with water to clean."
+      }
+     ]
+    },
+    {
+     "type": "cards",
+     "variant": "steps",
+     "columns": 4,
+     "title": "How It Works",
+     "items": [
+      {
+       "title": "Choose a style",
+       "text": "10 styles: privacy, semi-privacy, decorative and modern."
+      },
+      {
+       "title": "Pick height & color",
+       "text": "4', 5' or 6' tall. Coffee, Teak, Black or White."
+      },
+      {
+       "title": "Count your sections",
+       "text": "One kit covers 6 feet. Our calculator does the math."
+      },
+      {
+       "title": "Send your request",
+       "text": "We confirm availability, price and delivery, then you pay."
+      }
+     ],
+     "buttons": [
+      {
+       "label": "Open Fence Calculator",
+       "href": "calculator.html",
+       "style": "primary"
+      },
+      {
+       "label": "Watch Installation Video",
+       "href": "diy.html#install",
+       "style": "outline"
+      }
+     ],
+     "spaced": true
+    },
+    {
+     "type": "band",
+     "eyebrow": "Contractor Program",
+     "title": "Better Projects. Better Pricing.",
+     "text": "Contractor pricing on complete section kits for verified contractors, builders and dealers.",
+     "button": {
+      "label": "Get Contractor Pricing",
+      "href": "contractors.html#apply",
+      "style": "primary"
+     },
+     "items": [
+      "Contractor price list after approval",
+      "Bulk orders handled by our team",
+      "Catalog and installation guide for your clients"
+     ]
+    },
+    {
+     "type": "faq",
+     "title": "FAQ",
+     "limit": 4,
+     "linkLabel": "All questions →",
+     "linkHref": "support.html#faq"
+    },
+    {
+     "type": "contact",
+     "anchor": "contact",
+     "title": "Questions? Talk to our team.",
+     "showAddress": true
+    }
+   ]
+  },
+  "diy": {
+   "title": "DIY — Do It Yourself Composite Fence Kits & Installation | FenceSets",
+   "description": "DIY composite fence kits for homeowners: 10 styles, 4', 5' or 6' tall, 6' wide sections, 4 board colors, matching gates. Installation video and step-by-step instructions.",
+   "blocks": [
+    {
+     "type": "hero",
+     "eyebrow": "DIY · Do It Yourself",
+     "title": "Your Fence.",
+     "accent": "Made Simple.",
+     "text": "Complete composite fence kits for homeowners. One kit = one 6-foot section with boards, aluminum post, rails and caps. Choose your style, then follow the installation instructions.",
+     "image": "img/cat/hero-patio.jpg",
+     "imageAlt": "Composite fence around a backyard patio",
+     "buttons": [
+      {
+       "label": "Shop Fence Kits",
+       "href": "#shop",
+       "style": "primary"
+      },
+      {
+       "label": "Installation Instructions",
+       "href": "#install",
+       "style": "outline"
+      }
+     ]
+    },
+    {
+     "type": "cards",
+     "variant": "steps",
+     "columns": 4,
+     "title": "How it works",
+     "items": [
+      {
+       "title": "Choose your style",
+       "text": "Privacy, Semi-Privacy, Decorative or Modern Designs."
+      },
+      {
+       "title": "Pick height & color",
+       "text": "4', 5' or 6' tall. Coffee, Teak, Black or White boards."
+      },
+      {
+       "title": "Count your kits",
+       "text": "Our calculator counts the 6-foot sections you need."
+      },
+      {
+       "title": "Get a quote and install",
+       "text": "Our team confirms price and delivery. Then follow the instructions."
+      }
+     ],
+     "buttons": [
+      {
+       "label": "Open Fence Calculator",
+       "href": "calculator.html",
+       "style": "primary"
+      },
+      {
+       "label": "Get a Quote",
+       "href": "quote.html",
+       "style": "outline"
+      }
+     ]
+    },
+    {
+     "type": "products",
+     "anchor": "shop",
+     "title": "Shop by Style",
+     "text": "10 styles · 4', 5' or 6' tall · 6' wide sections · 4 board colors.",
+     "linkLabel": "All kits & parts →",
+     "linkHref": "shop.html",
+     "filters": true,
+     "showPrice": true,
+     "showSkus": false,
+     "showGates": true
+    },
+    {
+     "type": "install",
+     "anchor": "install",
+     "title": "Installation Instructions",
+     "text": "Watch the video, then follow the steps.",
+     "linkLabel": "Full installation guide →",
+     "linkHref": "support.html#install",
+     "showVideo": true,
+     "showSteps": true,
+     "buttons": [
+      {
+       "label": "Get a Quote",
+       "href": "quote.html",
+       "style": "primary"
+      },
+      {
+       "label": "Download Catalog (PDF)",
+       "href": "fencesets-catalog-2026.pdf",
+       "style": "outline"
+      }
+     ]
+    }
+   ]
+  },
+  "contractors": {
+   "title": "Contractor Program — Contractor Pricing on Fence Kits | FenceSets",
+   "description": "Contractors, builders and dealers: apply to the FenceSets contractor program for contractor pricing on complete composite fence section kits and bulk orders.",
+   "blocks": [
+    {
+     "type": "hero",
+     "eyebrow": "Contractor Program",
+     "title": "Better Projects.",
+     "accent": "Better Pricing.",
+     "text": "Contractor pricing on complete section kits for contractors, builders and dealers. Apply once — after approval, our team sends you the contractor price list and handles your bulk orders.",
+     "image": "img/cat/hero-about.jpg",
+     "imageAlt": "Long composite fence run installed beside a house",
+     "buttons": [
+      {
+       "label": "Apply Now",
+       "href": "#apply",
+       "style": "primary"
+      },
+      {
+       "label": "Get a Quote",
+       "href": "quote.html",
+       "style": "outline"
+      }
+     ]
+    },
+    {
+     "type": "cards",
+     "variant": "steps",
+     "columns": 4,
+     "title": "How it works",
+     "items": [
+      {
+       "title": "Apply",
+       "text": "Company details and EIN. Takes about 2 minutes."
+      },
+      {
+       "title": "We verify",
+       "text": "Our team reviews your business information."
+      },
+      {
+       "title": "Get approved",
+       "text": "We send you contractor pricing on every kit, gate and part."
+      },
+      {
+       "title": "Order in bulk",
+       "text": "Send bulk orders through the quote form or call our team."
+      }
+     ]
+    },
+    {
+     "type": "products",
+     "title": "Product catalog",
+     "text": "10 styles, each in 4', 5' and 6' heights with 6' wide sections. Contractor prices are shown after approval.",
+     "linkLabel": "Download catalog (PDF) →",
+     "linkHref": "fencesets-catalog-2026.pdf",
+     "filters": false,
+     "showPrice": false,
+     "showSkus": true,
+     "showGates": false,
+     "columns": 4
+    },
+    {
+     "type": "contractorForm",
+     "anchor": "apply",
+     "title": "Apply to the Contractor Program",
+     "text": "For contractors, builders and dealers. We review every application.",
+     "successText": "**Application received.** Status: **Pending**. Our team will review your business information. After approval we contact you with contractor pricing.",
+     "businessTypes": [
+      "Fence contractor",
+      "General contractor / builder",
+      "Landscaper",
+      "Dealer / retailer",
+      "Property manager",
+      "Other"
+     ]
+    }
+   ]
+  },
+  "support": {
+   "title": "Support — Installation, Shipping, Warranty, Returns & FAQ | FenceSets",
+   "description": "How to install a FenceSets composite fence: i-Post driven system or concrete-set posts. Shipping, warranty, returns, FAQ and contact.",
+   "blocks": [
+    {
+     "type": "install",
+     "anchor": "install",
+     "title": "Installation Guide",
+     "text": "Every FenceSets fence uses the same modular parts. Boards slide into the aluminum posts, rails lock them in place, and caps finish the top. Set the posts with the i-Post™ Driven System (no concrete) or set them in concrete.",
+     "showVideo": true,
+     "showSteps": true,
+     "showConcrete": true,
+     "buttons": []
+    },
+    {
+     "type": "imageText",
+     "title": "How the fence goes together",
+     "image": "img/cat/parts-diagram.jpg",
+     "imageAlt": "Diagram of the fence system: aluminum cap, L-bracket, top rail insert, WPC board, aluminum post, bottom rail insert and H-shaped ground post",
+     "text": "Aluminum post, bottom and top rail inserts, WPC fence boards, L-brackets, screws and an aluminum cap. Need a corner at an odd angle? The Multi-Angle Swivel Kit lets a run turn to almost any angle. A steel base plate mounts a line post to concrete — no digging.",
+     "buttons": [
+      {
+       "label": "Download the full catalog (PDF)",
+       "href": "fencesets-catalog-2026.pdf",
+       "style": "outline"
+      }
+     ]
+    },
+    {
+     "type": "cards",
+     "variant": "info",
+     "columns": 3,
+     "items": [
+      {
+       "anchor": "shipping",
+       "title": "Shipping",
+       "text": "Fence systems are supplied from Kentucky. Delivery cost and timing depend on your address and order size. Our team confirms delivery details with you before the order is confirmed and before you pay."
+      },
+      {
+       "anchor": "warranty",
+       "title": "Warranty",
+       "text": "Please [contact us](#contact) for warranty information."
+      },
+      {
+       "anchor": "returns",
+       "title": "Returns",
+       "text": "Please contact us about returns before you order. Our team explains the terms for your order when we confirm it."
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "card": true,
+     "narrow": true,
+     "title": "How ordering works",
+     "text": "1. Choose your fence kits, gates and parts and send a quote request.\n2. Your request is saved and our team is notified.\n3. We check availability, final price and delivery, then contact you.\n4. After we confirm the order, we ask for payment.\n5. We prepare and ship your order.\n\nSending a request is not a confirmed order, and nothing is charged online."
+    },
+    {
+     "type": "faq",
+     "anchor": "faq",
+     "title": "FAQ",
+     "limit": 0
+    },
+    {
+     "type": "contact",
+     "anchor": "contact",
+     "title": "Contact Us",
+     "text": "FenceSets is a brand of United Source Group LLC.",
+     "showAddress": true
+    }
+   ]
+  }
+ },
+ "faq": [
+  {
+   "q": "How many fence kits do I need?",
+   "a": "One kit is one complete section, 6 feet wide. Divide your fence length by 6 and round up, or use the [Fence Calculator](calculator.html). Our team checks end posts, corners and gate openings when we review your request."
+  },
+  {
+   "q": "What heights and sizes are available?",
+   "a": "Every style comes in three standard sizes: 4' × 6', 5' × 6' and 6' × 6' (height × width). Custom heights are available on request — [contact us](support.html#contact) for a quote."
+  },
+  {
+   "q": "Which colors can I choose?",
+   "a": "Four board colors: Coffee, Teak, Black and White. Posts, rails, caps and gate frames are matte black aluminum. Printed colors are a guide — ask for a sample board."
+  },
+  {
+   "q": "What are the boards made of?",
+   "a": "Co-extruded WPC: a dense wood-plastic core wrapped in a tough ASA outer shell. The core gives strength; the shell protects against water, sun and wear. No painting, staining or sealing."
+  },
+  {
+   "q": "How are the posts installed?",
+   "a": "Two ways: the i-Post™ Driven System (an aluminum H-post driven about 39\" into the ground, no concrete) or concrete-set posts below the frost line. A steel base plate mounts a line post to concrete. Call 811 before you dig."
+  },
+  {
+   "q": "Do gate kits include gate posts?",
+   "a": "No. Gate kits include the matte black aluminum frame, all hardware and the infill you choose. Gate posts are sold separately: a 4\" × 4\" aluminum gate post (9') or a 3.14\" × 3.14\" gate post (8'), both with caps."
+  },
+  {
+   "q": "Is my order confirmed when I submit it?",
+   "a": "No. Sending a quote request is not a confirmed order. Our team manually checks availability, final price and delivery, then contacts you. We ask for payment only after the order is confirmed."
+  },
+  {
+   "q": "How do contractors get contractor pricing?",
+   "a": "Apply on the Contractors page. After our team approves your business, we send you contractor pricing and handle your bulk orders."
+  }
+ ],
+ "install": {
+  "video": "install-guide.mp4",
+  "poster": "img/video-poster.jpg",
+  "steps": [
+   {
+    "image": "img/cat/install-a1.jpg",
+    "text": "Drive the aluminum H-post about 39\" (1 m) into the ground with a post driver."
+   },
+   {
+    "image": "img/cat/install-a2.jpg",
+    "text": "Slide the aluminum fence post over the H-post and secure it with screws."
+   },
+   {
+    "image": "img/cat/install-3.jpg",
+    "text": "Set the bottom rail insert and fasten it with L-brackets and screws."
+   },
+   {
+    "image": "img/cat/install-4.jpg",
+    "text": "Slide the WPC boards into the posts one by one."
+   },
+   {
+    "image": "img/cat/install-5.jpg",
+    "text": "Set the top rail insert and fasten it with L-brackets and screws."
+   },
+   {
+    "image": "img/cat/install-6.jpg",
+    "text": "Press the aluminum cap onto each post. Done."
+   }
+  ],
+  "concreteTitle": "Or set the posts in concrete",
+  "concreteSteps": [
+   {
+    "image": "img/cat/install-b1.jpg",
+    "text": "Dig a hole about 8\" wide. Go below your local frost line."
+   },
+   {
+    "image": "img/cat/install-b2.jpg",
+    "text": "Set the aluminum post in the hole and fill with concrete. Let it cure."
+   }
+  ],
+  "warning": "**Before you dig:** call 811 to mark underground utilities, check your local fence code and permit rules, and set concrete posts below the frost line."
+ },
+ "calculator": {
+  "sectionWidth": 6,
+  "extraPercent": 0,
+  "title": "Fence Calculator",
+  "intro": "Each kit is one complete section, 6 feet wide. Enter your fence length and we estimate the number of kits.",
+  "straightLabel": "One straight run",
+  "straightHint": "No corners, no gates",
+  "customLabel": "Corners, gates or several runs",
+  "customHint": "Our team reviews it",
+  "customMessage": "Your project requires a custom quote. Our team will review your requirements.",
+  "customHelp": "Click Get a Quote and describe your corners, gates and runs in the message.",
+  "endPostNote": "Each kit includes one post. The end of a run usually needs one more post — our team confirms end posts, mounting parts and the final list when we review your request."
+ },
+ "texts": {
+  "shop.title": "Shop Fence Kits",
+  "shop.intro": "10 styles · 4', 5' or 6' tall · 6' wide sections · 4 board colors. One kit = one complete section.",
+  "gates.title": "Fence Gates",
+  "gates.intro": "Matte black aluminum gate frames that match every fence style. Each gate kit includes the frame and all hardware. Choose the infill to match your fence.",
+  "gates.postsWarning": "Gate posts are not included. Gate posts are sold separately — see Gate posts below.",
+  "quote.title": "Get a Quote",
+  "quote.intro": "Leave your name, phone and email. Our team contacts you with the price and delivery details.",
+  "quote.note": "Sending this form is a quote request, not a payment. Nothing is charged online. Our team confirms the price and delivery with you first.",
+  "quote.thanks": "Our team will contact you with the price and delivery details. Nothing has been charged.",
+  "price.quote": "Request a Quote",
+  "price.quoteHint": "Price confirmed with your request"
+ }
+};

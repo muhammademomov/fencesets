@@ -1,4 +1,4 @@
-/* Shared: header, footer, cart, API, prices. Requires catalog.js + data.js. */
+/* Shared: header, footer, API, prices, content helpers. Requires catalog.js, content.js, data.js. */
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function track(event, data = {}) { (window.dataLayer = window.dataLayer || []).push({ event, ...data }); }
@@ -35,7 +35,7 @@ const Prices = {
   },
   label(sku, unit = '') {
     const p = this.of(sku);
-    if (!p) return `<span class="price-q">Request a Quote</span>`;
+    if (!p) return `<span class="price-q">${esc(T('price.quote') || 'Request a Quote')}</span>`;
     return `${usd(p.value)}${unit ? ` <small>${unit}</small>` : ''}${p.kind === 'contractor' ? ' <span class="tag">Contractor price</span>' : ''}`;
   },
 };
@@ -49,26 +49,56 @@ function goQuote(sku, qty, color, note) {
   location.href = "quote.html?" + q;
 }
 
-/* ---------- header & footer ---------- */
-const LOGO = '<a class="brand" href="index.html" aria-label="FenceSets home"><img src="img/logo.svg" alt=""><span class="bt">Fence<em>Sets</em></span></a>';
+/* ---------- content helpers ---------- */
+// Safe links: relative pages, #anchors, http(s), mailto, tel. Anything else becomes "#".
+const href = u => { u = String(u || '').trim(); return /^(https?:\/\/|mailto:|tel:|#|[\w./-]+(\?[\w=&%.-]*)?(#[\w-]*)?$)/i.test(u) && !/^javascript:/i.test(u) ? esc(u) : '#'; };
+const src = u => { u = String(u || '').trim(); return /^(https:\/\/|\/?[\w./-]+$)/i.test(u) ? esc(u) : ''; };
+// Minimal formatting for editable text: **bold**, [link](url), line breaks, "- " lists and "1. " lists.
+function md(s, inline) {
+  const fmt = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, t2, u) => `<a href="${href(u.replace(/&amp;/g, '&'))}">${t2}</a>`);
+  if (inline) return fmt(s).replace(/\n/g, '<br>');
+  return String(s || '').split(/\n\s*\n/).map(p => {
+    const lines = p.split('\n').filter(l => l.trim());
+    if (lines.length && lines.every(l => /^\s*- /.test(l))) return `<ul>${lines.map(l => `<li>${fmt(l.replace(/^\s*- /, ''))}</li>`).join('')}</ul>`;
+    if (lines.length && lines.every(l => /^\s*\d+\. /.test(l))) return `<ol>${lines.map(l => `<li>${fmt(l.replace(/^\s*\d+\. /, ''))}</li>`).join('')}</ol>`;
+    return `<p>${lines.map(fmt).join('<br>')}</p>`;
+  }).join('');
+}
+const T = k => (CONTENT.texts || {})[k] ?? '';
+// Live preview from the admin panel: it sends the draft content to this page in an iframe.
+function previewListener(redraw) {
+  if (window.parent === window) return;
+  window.addEventListener('message', e => {
+    if (e.origin !== location.origin || !e.data || e.data.type !== 'fs-preview') return;
+    Object.assign(CONTENT, e.data.content || {});
+    if (e.data.catalog) Object.assign(CATALOG, e.data.catalog);
+    Object.assign(CONFIG, { phone: CONTENT.site.phone, tel: String(CONTENT.site.phone || '').replace(/\D/g, ''), email: CONTENT.site.email, address: CONTENT.site.address, catalogPdf: CONTENT.site.catalogPdf });
+    redraw();
+    if (e.data.focus != null) { const el = document.querySelector(`[data-b="${e.data.focus}"]`); if (el) el.scrollIntoView({ block: 'start' }); }
+  });
+  window.parent.postMessage({ type: 'fs-preview-ready' }, location.origin);
+}
+
+/* ---------- header & footer (from CONTENT.site) ---------- */
 function renderChrome(active) {
-  const nav = [['index.html', 'Home', 'home'], ['diy.html', 'DIY', 'diy'], ['contractors.html', 'Contractors', 'contractors'], ['support.html', 'Support', 'support']];
+  const S = CONTENT.site, page = location.pathname.split('/').pop() || 'index.html';
+  const LOGO = `<a class="brand" href="index.html" aria-label="${esc(S.brandName)} home"><img src="${src(S.logo)}" alt=""><span class="bt">${S.brandName === 'FenceSets' ? 'Fence<em>Sets</em>' : esc(S.brandName)}</span></a>`;
   const h = $('#hdr');
   if (h) h.innerHTML = `<div class="wrap hbar">${LOGO}
-  <nav class="nav" aria-label="Main">${nav.map(([u, t, k]) => `<a href="${u}"${k === active ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
-  <a class="btn sm qbtn" href="quote.html"${active === 'quote' ? ' aria-current="page"' : ''}>Get Quote</a></div>`;
+  <nav class="nav" aria-label="Main">${(S.nav || []).map(n => `<a href="${href(n.href)}"${n.href === page || n.href.replace('.html', '') === active ? ' aria-current="page"' : ''}>${esc(n.label)}</a>`).join('')}</nav>
+  ${S.quoteButton && S.quoteButton.label ? `<a class="btn sm qbtn" href="${href(S.quoteButton.href)}"${active === 'quote' ? ' aria-current="page"' : ''}>${esc(S.quoteButton.label)}</a>` : ''}</div>`;
   const f = $('#ftr');
   if (f) f.innerHTML = `<div class="wrap fgrid">
-  <div>${LOGO}<p class="mute small" style="margin-top:12px">Complete composite fence kits.<br>One kit = one 6-foot section.</p>
-   <p class="small" style="margin-top:12px"><a href="tel:${CONFIG.tel}">${CONFIG.phone}</a><br><a href="mailto:${CONFIG.email}">${CONFIG.email}</a></p></div>
-  <div><h4>Shop</h4><a href="diy.html">DIY</a><a href="shop.html">All Fence Kits</a>${CATALOG.categories.map(c => `<a href="shop.html?cat=${c.id}">${c.name}</a>`).join('')}<a href="gates.html">Fence Gates</a><a href="calculator.html">Fence Calculator</a><a href="quote.html">Get a Quote</a></div>
-  <div><h4>Contractors</h4><a href="contractors.html">Contractor Program</a><a href="contractors.html#apply">Apply</a><a href="${CONFIG.catalogPdf}" target="_blank" rel="noopener">Catalog (PDF)</a></div>
-  <div><h4>Support</h4><a href="support.html#install">Installation</a><a href="support.html#shipping">Shipping</a><a href="support.html#warranty">Warranty</a><a href="support.html#returns">Returns</a><a href="support.html#faq">FAQ</a><a href="support.html#contact">Contact Us</a></div>
- </div><div class="wrap fbot small mute">© ${new Date().getFullYear()} FenceSets · a brand of United Source Group LLC · ${CONFIG.address}</div>`;
+  <div>${LOGO}<p class="mute small" style="margin-top:12px">${md(S.footerAbout, true)}</p>
+   <p class="small" style="margin-top:12px"><a href="tel:${CONFIG.tel}">${esc(CONFIG.phone)}</a><br><a href="mailto:${esc(CONFIG.email)}">${esc(CONFIG.email)}</a></p></div>
+  ${(S.footerColumns || []).map(col => `<div><h4>${esc(col.title)}</h4>${(col.links || []).map(l => `<a href="${href(l.href)}"${/\.pdf$/i.test(l.href) ? ' target="_blank" rel="noopener"' : ''}>${esc(l.label)}</a>`).join('')}</div>`).join('')}
+ </div><div class="wrap fbot small mute">© ${new Date().getFullYear()} ${esc(S.footerLegal)} · ${esc(CONFIG.address)}</div>`;
+  // short page texts (shop, gates, quote...): <el data-t="key">
+  $$('[data-t]').forEach(el => { const v = T(el.dataset.t); if (v) el.innerHTML = md(v, true); });
 }
 
 /* ---------- color picker (exactly the four official board colors) ---------- */
-const COLOR_NOTE = 'Printed colors are a guide. Ask for a sample board.';
+const COLOR_NOTE = CONTENT.site.colorNote || '';
 const swatches = (sel, name = 'color') => `<div class="sw" role="radiogroup" aria-label="Board color">${CATALOG.colors.map(c =>
   `<label class="swc" title="${c.name}"><input type="radio" name="${name}" value="${c.name}"${sel === c.name ? ' checked' : ''}><i style="background:${c.hex} url(${c.swatch}) center/cover"></i><span>${c.name}</span></label>`).join('')}</div>`;
 const dots = () => `<div class="dots" aria-label="4 board colors">${CATALOG.colors.map(c => `<i style="background:${c.hex}" title="${c.name}"></i>`).join('')}</div>`;

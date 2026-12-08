@@ -12,62 +12,13 @@
 </head>
 <body>
 <header id="hdr"></header>
-<main>
-<section id="install" style="padding-top:36px"><div class="wrap">
- <h1 style="font-size:clamp(32px,4vw,46px)">Installation Guide</h1>
- <p class="mute" style="margin:8px 0 24px;max-width:760px">Every FenceSets fence uses the same modular parts. Boards slide into the aluminum posts, rails lock them in place, and caps finish the top. There are two ways to set the posts.</p>
- <div class="g2">
-  <div class="card pad"><h3>Plan A · i-Post™ Driven System</h3><p class="mute small">No concrete. Fast and clean.</p><div class="steps two" id="planA"></div></div>
-  <div class="card pad"><h3>Plan B · Concrete-Set Post</h3><p class="mute small">Classic method for any soil.</p><div class="steps two" id="planB"></div></div>
- </div>
- <h3 style="margin-top:28px">Then, for both methods</h3>
- <div class="steps" id="both"></div>
- <div class="warn" style="margin-top:20px"><b>Before you dig:</b> call 811 to mark underground utilities, check your local fence code and permit rules, and set concrete posts below the frost line (often 24–30" in Kentucky).</div>
- <div class="g2" style="margin-top:28px;align-items:center">
-  <img src="img/cat/parts-diagram.jpg" alt="Diagram of the fence system: aluminum cap, L-bracket, top rail insert, WPC board, aluminum post, bottom rail insert and H-shaped ground post" class="card" style="padding:12px;background:#fff">
-  <div><h3>How the fence goes together</h3><p class="mute" style="margin-top:8px">Aluminum post, bottom and top rail inserts, WPC fence boards, L-brackets, screws and an aluminum cap. Need a corner at an odd angle? The Multi-Angle Swivel Kit lets a run turn to almost any angle. A steel base plate mounts a line post to concrete — no digging.</p>
-   <p><a href="${CONFIG.catalogPdf}" id="pdf" target="_blank" rel="noopener">Download the full catalog (PDF) →</a></p></div>
- </div>
-</div></section>
-
-<section style="padding-top:0"><div class="wrap g3">
- <div class="card pad" id="shipping"><h2 style="font-size:24px">Shipping</h2><p class="mute" style="margin-top:10px">Fence systems are supplied from Kentucky. Delivery cost and timing depend on your address and order size. Our team confirms delivery details with you before the order is confirmed and before you pay.</p></div>
- <div class="card pad" id="warranty"><h2 style="font-size:24px">Warranty</h2><p class="mute" style="margin-top:10px" id="wTxt"></p></div>
- <div class="card pad" id="returns"><h2 style="font-size:24px">Returns</h2><p class="mute" style="margin-top:10px">Please contact us about returns before you order. Our team explains the terms for your order when we confirm it.</p></div>
-</div></section>
-
-<section style="padding-top:0"><div class="wrap" style="max-width:820px">
- <div class="card pad"><h2 style="font-size:24px">How ordering works</h2>
-  <ol class="mute" style="margin:12px 0 0;padding-left:20px"><li>Choose your fence kits, gates and parts and send an order request.</li><li>Your request is saved and our team is notified. Status: pending manual review.</li><li>We check availability, final price and delivery, then contact you.</li><li>After we confirm the order, we ask for payment.</li><li>We prepare and ship your order.</li></ol>
-  <p class="small mute" style="margin-top:10px">Sending a request is not a confirmed order, and nothing is charged online.</p></div>
-</div></section>
-
-<section id="faq" style="padding-top:0"><div class="wrap" style="max-width:820px">
- <h2>FAQ</h2><div class="faq" id="faqList" style="margin-top:12px"></div>
-</div></section>
-
-<section id="contact" style="padding-top:0"><div class="wrap" style="max-width:820px">
- <div class="card pad"><h2>Contact Us</h2>
-  <p style="margin-top:12px"><b>Phone:</b> <a id="ph"></a><br><b>Email:</b> <a id="em"></a></p>
-  <p class="mute" id="addr"></p>
-  <p class="small mute">FenceSets is a brand of United Source Group LLC.</p>
- </div>
-</div></section>
-</main>
+<main id="page"></main>
 <footer id="ftr"></footer>
 <script src="catalog.js"></script>
+<script src="content.js"></script>
 <script src="data.js"></script>
 <script src="common.js"></script>
-<script src="faq.js"></script>
-<script>
-renderChrome('support');
-const step=(img,n,t)=>`<div class="card step"><img src="img/cat/${img}.jpg" alt="" loading="lazy"><p><b>${n}</b>${t}</p></div>`;
-$('#planA').innerHTML=step('install-a1',1,'Drive the aluminum H-post about 39" (1 m) into the ground with a post driver.')+step('install-a2',2,'Slide the aluminum fence post over the H-post and secure it with screws.');
-$('#planB').innerHTML=step('install-b1',1,'Dig a hole about 8" wide. Go below your local frost line.')+step('install-b2',2,'Set the aluminum post in the hole and fill with concrete. Let it cure.');
-$('#both').innerHTML=step('install-3',3,'Set the bottom rail insert and fasten it with L-brackets and screws.')+step('install-4',4,'Slide the WPC boards into the posts one by one.')+step('install-5',5,'Set the top rail insert and fasten it with L-brackets and screws.')+step('install-6',6,'Press the aluminum cap onto each post. Done.');
-$('#wTxt').innerHTML=CONFIG.warranty?esc(CONFIG.warranty):`Please <a href="#contact">contact us</a> for warranty information.`;
-$('#faqList').innerHTML=FAQ.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('');
-$('#pdf').href=CONFIG.catalogPdf;$('#ph').textContent=CONFIG.phone;$('#ph').href='tel:'+CONFIG.tel;$('#em').textContent=CONFIG.email;$('#em').href='mailto:'+CONFIG.email;$('#addr').textContent=CONFIG.address;
-</script>
+<script src="blocks.js"></script>
+<script>blockPage('support','support');track('view_support');</script>
 </body>
 </html>

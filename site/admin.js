@@ -1,0 +1,557 @@
+/* FenceSets admin panel: orders, contractors, block-based page editor with live preview, products,
+   prices, FAQ, installation, calculator, site settings, media library, team and history.
+   English by default; Russian via the switch in the sidebar (admin-i18n.js). */
+'use strict';
+let LANG = localStorage.getItem('fs-admin-lang') || 'en';
+const L = s => (LANG === 'ru' && ADMIN_RU[s]) || s;
+const clone = o => JSON.parse(JSON.stringify(o));
+const get = (o, p) => p.reduce((a, k) => (a == null ? a : a[k]), o);
+const setAt = (o, p, v) => { let a = o; for (let i = 0; i < p.length - 1; i++) { if (a[p[i]] == null) a[p[i]] = typeof p[i + 1] === 'number' ? [] : {}; a = a[p[i]]; } a[p[p.length - 1]] = v; };
+const when = t => t ? new Date(t).toLocaleString(LANG === 'ru' ? 'ru-RU' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+const kb = n => n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.round(n / 1e3) + ' KB';
+const money = v => (v == null ? '—' : usd(v));
+const KEY_NAMES = { site: 'Site settings', pages: 'Pages', faq: 'FAQ', install: 'Installation', calculator: 'Calculator', texts: 'Page texts', catalog: 'Products' };
+
+let ME = null, C = null, C0 = null, META = {}, D = {}, MEDIA = [];
+const dirty = new Set();
+let cur = 'orders';
+
+/* ---------- boot & sign-in ---------- */
+async function boot() {
+  try { ME = (await api('/api/admin/me')).user; }
+  catch (e) { return e.status === 401 || e.status === 403 ? loginView(e.status === 403) : offline(); }
+  const r = await api('/api/admin/content'); C = r.content; C0 = clone(C); META = r.meta;
+  cur = (location.hash.slice(1) in SECTIONS) ? location.hash.slice(1) : 'orders';
+  shell(); go(cur);
+  refreshCounts();
+}
+function offline() {
+  $('#app').innerHTML = `<div class="login"><div class="card pad"><h1 style="font-size:26px">FenceSets admin</h1><p class="err" style="margin-top:12px">${L('The server is not reachable. The admin panel needs the FenceSets server running.')}</p></div></div>`;
+}
+function loginView(notTeam) {
+  $('#app').innerHTML = `<div class="login"><div class="card pad">
+   <div style="display:flex;justify-content:space-between;align-items:center"><h1 style="font-size:26px">${L('Team sign in')}</h1>${langSwitch()}</div>
+   ${notTeam ? `<p class="warn small" style="margin-top:12px">${L('This account has no admin access.')}</p>` : ''}
+   <form class="fs" id="lf" style="margin-top:16px" novalidate>
+    <label class="af">${L('Email')}<input name="email" type="email" autocomplete="username" required></label>
+    <label class="af">${L('Password')}<input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn" type="submit">${L('Sign in')}</button><span class="err" role="alert"></span>
+   </form></div></div>`;
+  bindLang();
+  $('#lf').onsubmit = async e => {
+    e.preventDefault(); const f = e.target;
+    try { await api('/api/auth/login', { method: 'POST', body: { email: f.email.value, password: f.password.value } }); boot(); }
+    catch (x) { f.querySelector('.err').textContent = x.message; }
+  };
+}
+const langSwitch = () => `<span class="lang" role="group" aria-label="Language"><button type="button" data-lang="en" aria-pressed="${LANG === 'en'}">EN</button><button type="button" data-lang="ru" aria-pressed="${LANG === 'ru'}">RU</button></span>`;
+function bindLang() { $$('[data-lang]').forEach(b => b.onclick = () => { LANG = b.dataset.lang; localStorage.setItem('fs-admin-lang', LANG); ME && C ? (shell(), go(cur)) : boot(); }); }
+
+/* ---------- shell ---------- */
+const NAV = [
+  ['Sales', [['orders', 'Order requests'], ['contractors', 'Contractors']]],
+  ['Website', [['pages', 'Pages'], ['products', 'Products'], ['prices', 'Prices'], ['faq', 'FAQ'], ['install', 'Installation'], ['calculator', 'Calculator'], ['settings', 'Site settings'], ['media', 'Media library']]],
+  ['Account', [['team', 'Team'], ['history', 'History'], ['help', 'Help'], ['checks', 'Data checks']]],
+];
+function shell() {
+  document.documentElement.lang = LANG;
+  $('#app').innerHTML = `<div class="ad"><aside class="ad-side">
+   <a class="brand" href="index.html" target="_blank" rel="noopener"><img src="img/logo.svg" alt=""><span>FenceSets</span></a>
+   ${NAV.map(([g, items]) => `<div class="grp">${L(g)}</div>${items.map(([k, t]) => `<button class="nv" data-go="${k}" aria-current="${k === cur}">${L(t)}<span class="cnt" id="n-${k}" hidden></span></button>`).join('')}`).join('')}
+   <div class="foot">${langSwitch()}<span>${esc(ME.name || ME.email)}<br><span style="opacity:.7">${ME.owner ? L('Owner') : L('Staff')}</span></span><a href="index.html" target="_blank" rel="noopener">${L('Open website')}</a><button type="button" id="out">${L('Sign out')}</button></div>
+  </aside><div class="ad-main"><div class="ad-top"><div><h1 id="ttl"></h1><div class="sub" id="sub"></div></div><div class="savebar" id="savebar"></div></div><div id="pane"></div></div></div>`;
+  bindLang();
+  $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+  $('#out').onclick = async () => { if (dirty.size && !confirm(L('You have unsaved changes. Sign out anyway?'))) return; await api('/api/auth/logout', { method: 'POST' }); location.reload(); };
+}
+async function refreshCounts() {
+  try {
+    const [o, c] = await Promise.all([api('/api/admin/orders'), api('/api/admin/contractors')]);
+    D.orders = o.orders; D.statuses = o.statuses; D.contractors = c.contractors;
+    const set = (k, n) => { const el = $('#n-' + k); if (el) { el.textContent = n; el.hidden = !n; } };
+    set('orders', o.orders.filter(x => x.status === 'New Request').length); set('contractors', c.contractors.filter(x => x.status === 'pending').length);
+  } catch (e) { }
+}
+function go(k) {
+  cur = k; history.replaceState(null, '', '#' + k);
+  $$('[data-go]').forEach(b => b.setAttribute('aria-current', b.dataset.go === k));
+  const S = SECTIONS[k];
+  $('#ttl').textContent = L(S.title); $('#sub').textContent = S.sub ? L(S.sub) : '';
+  PV.url = ''; PV.frame = null;
+  const pane = $('#pane');
+  if (S.preview) {
+    pane.innerHTML = `<div class="edp${S.wide ? ' wide' : ''}"><div id="ed"></div>${previewBox()}</div>`;
+    if (S.wide) pane.querySelector('.edp').insertAdjacentHTML('afterbegin', '<div id="ed0"></div>');
+    bindPreview();
+  } else pane.innerHTML = '<div id="ed"></div>';
+  savebar();
+  Promise.resolve(S.load && S.load()).then(() => { if (cur === k) redraw(); }).catch(x => { $('#ed').innerHTML = `<p class="err">${esc(x.message)}</p>`; });
+}
+function redraw() {
+  const S = SECTIONS[cur], ed = $('#ed'), y = scrollY;
+  if (S.side) $('#ed0').innerHTML = S.side();
+  ed.innerHTML = S.draw();
+  if (S.bind) S.bind();
+  if (S.preview) setPreview(S.preview());
+  scrollTo(0, y);
+}
+function savebar() {
+  const sb = $('#savebar'); if (!sb) return;
+  sb.innerHTML = dirty.size ? `<span class="dirty">● ${L('Unsaved changes')}: ${[...dirty].map(k => L(KEY_NAMES[k])).join(', ')}</span>
+   <button class="btn sm ghost" type="button" id="discard">${L('Discard')}</button><button class="btn sm" type="button" id="save">${L('Save & publish')}</button>`
+    : `<span class="small mute">${L('All changes are published')}</span>`;
+  if (!dirty.size) return;
+  $('#discard').onclick = () => { if (!confirm(L('Discard all unsaved changes?'))) return; for (const k of dirty) C[k] = clone(C0[k]); dirty.clear(); savebar(); redraw(); pushPreview(); };
+  $('#save').onclick = saveAll;
+}
+async function saveAll() {
+  const btn = $('#save'); btn.disabled = true; btn.textContent = L('Saving…');
+  try {
+    for (const k of [...dirty]) { const r = await api('/api/admin/content/' + k, { method: 'PUT', body: { value: C[k] } }); C[k] = r.value; C0[k] = clone(r.value); dirty.delete(k); }
+    toast(L('Saved. The website is updated.'));
+    if (PV.frame) PV.frame.src = PV.url; // reload preview from the published version
+  } catch (x) { toast(x.message); }
+  savebar();
+}
+function touch(key) { dirty.add(key); savebar(); schedulePreview(); }
+window.addEventListener('beforeunload', e => { if (dirty.size) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- live preview ---------- */
+const PV = { frame: null, ready: false, url: '', focus: null, device: localStorage.getItem('fs-admin-dev') || 'desktop' };
+const previewBox = () => `<div class="pv hide-m"><div class="pv-bar"><span>${L('Live preview')}</span>
+ <button type="button" data-dev="desktop" aria-pressed="${PV.device === 'desktop'}">${L('Desktop')}</button><button type="button" data-dev="mobile" aria-pressed="${PV.device === 'mobile'}">${L('Phone')}</button><a id="pvOpen" target="_blank" rel="noopener">${L('Open')} ↗</a></div>
+ <div class="pv-box ${PV.device}"><iframe title="Preview"></iframe></div></div>`;
+function bindPreview() {
+  PV.frame = $('.pv iframe'); PV.ready = false;
+  $$('[data-dev]').forEach(b => b.onclick = () => { PV.device = b.dataset.dev; localStorage.setItem('fs-admin-dev', PV.device); $('.pv-box').className = 'pv-box ' + PV.device; $$('[data-dev]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+}
+function setPreview(url) {
+  if (!PV.frame || !url) return;
+  $('#pvOpen').href = url;
+  if (PV.url !== url) { PV.url = url; PV.ready = false; PV.frame.src = url; } else pushPreview();
+}
+function publicCatalog(c) {
+  return { ...c, styles: c.styles.filter(s => !s.hidden).map(s => ({ ...s, variants: s.variants.filter(v => !v.hidden) })).filter(s => s.variants.length), gates: { ...c.gates, kits: c.gates.kits.filter(k => !k.hidden) } };
+}
+function pushPreview() {
+  if (!PV.ready || !PV.frame || !PV.frame.contentWindow) return;
+  const { catalog, ...content } = C;
+  PV.frame.contentWindow.postMessage({ type: 'fs-preview', content: clone(content), catalog: publicCatalog(catalog), focus: PV.focus }, location.origin);
+  PV.focus = null;
+}
+let pvT; const schedulePreview = () => { clearTimeout(pvT); pvT = setTimeout(pushPreview, 250); };
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== 'fs-preview-ready' || !PV.frame || e.source !== PV.frame.contentWindow) return;
+  PV.ready = true; pushPreview();
+});
+
+/* ---------- form builder ---------- */
+// Field: {k, label, type: text|area|num|check|select|image|video|file|link|strings|list|obj|color, opts, fields, item, title, hint}
+const LINKS = ['index.html', 'diy.html', 'contractors.html', 'support.html', 'shop.html', 'gates.html', 'calculator.html', 'quote.html', 'diy.html#shop', 'diy.html#install', 'contractors.html#apply', 'support.html#faq', 'support.html#shipping', 'support.html#warranty', 'support.html#returns', 'fencesets-catalog-2026.pdf'];
+const dp = p => `data-p="${esc(JSON.stringify(p))}"`;
+const fields = (list, path) => `<div class="fs">${list.map(f => field(f, path)).join('')}</div>`;
+function field(f, path) {
+  const p = [...path, f.k], v = get(C, p), lab = `${L(f.label)}${f.hint ? ` <span class="hint">${L(f.hint)}</span>` : ''}`;
+  switch (f.type || 'text') {
+    case 'text': return `<label class="af">${lab}<input ${dp(p)} value="${esc(v ?? '')}"${f.ph ? ` placeholder="${esc(L(f.ph))}"` : ''}></label>`;
+    case 'area': return `<label class="af">${lab}<textarea ${dp(p)} rows="${f.rows || 3}">${esc(v ?? '')}</textarea>${f.noMd ? '' : `<span class="hint">${L('Formatting: **bold**, [link text](page.html), empty line = new paragraph, "- " = list')}</span>`}</label>`;
+    case 'num': return `<label class="af">${lab}<input type="number" step="${f.step || 'any'}" ${f.min != null ? `min="${f.min}"` : ''} ${dp(p)} data-num value="${v ?? ''}"></label>`;
+    case 'color': return `<label class="af">${lab}<span class="sl"><input type="color" ${dp(p)} value="${esc(v || '#000000')}" style="width:60px;padding:2px"><code>${esc(v || '')}</code></span></label>`;
+    case 'check': return `<label class="af chk"><input type="checkbox" ${dp(p)} data-bool${v ? ' checked' : ''}>${lab}</label>`;
+    case 'select': { const opts = typeof f.opts === 'function' ? f.opts() : f.opts;
+      return `<label class="af">${lab}<select ${dp(p)}${f.num ? ' data-num' : ''}>${opts.map(([val, t]) => `<option value="${esc(val)}"${String(val) === String(v ?? '') ? ' selected' : ''}>${esc(L(t))}</option>`).join('')}</select></label>`; }
+    case 'link': return `<label class="af">${lab}<input ${dp(p)} value="${esc(v ?? '')}" list="links" placeholder="page.html, #anchor, https://…"></label>`;
+    case 'image': case 'video': case 'file': {
+      const th = f.type === 'image' && v ? `style="background-image:url('${src(v)}')"` : '';
+      return `<div class="af">${lab}<div class="media-f"><span class="th" ${th}>${f.type !== 'image' && v ? '<b style="font-size:10px;display:grid;place-items:center;height:100%">' + (f.type === 'video' ? 'MP4' : 'PDF') + '</b>' : ''}</span><input ${dp(p)} value="${esc(v ?? '')}" aria-label="${esc(L(f.label))}"><button class="btn sm ghost" type="button" data-pick="${f.type}" ${dp(p)}>${L('Choose')}</button></div></div>`; }
+    case 'strings': { const a = Array.isArray(v) ? v : [];
+      return `<div class="af">${lab}<div class="lst">${a.map((x, i) => `<div class="sl"><input ${dp([...p, i])} value="${esc(x)}">${moveBtns(p, i, a.length)}</div>`).join('')}</div><button class="addb" type="button" data-act="add" ${dp(p)} data-new='""'>+ ${L('Add')}</button></div>`; }
+    case 'obj': return `<fieldset class="obj"><legend>${lab}</legend>${fields(f.fields, p)}</fieldset>`;
+    case 'list': { const a = Array.isArray(v) ? v : [];
+      return `<div class="af">${lab}<div class="lst">${a.map((x, i) => {
+        const id = JSON.stringify([...p, i]), open = OPEN.has(id);
+        return `<div class="li${open ? '' : ' closed'}"><header data-tog="${esc(id)}"><span>${i + 1}. ${esc((f.title ? f.title(x) : x.title || x.label || x.q || x.name) || L('Item'))}</span>${moveBtns(p, i, a.length)}</header>${open ? fields(f.fields, [...p, i]) : ''}</div>`;
+      }).join('')}</div><button class="addb" type="button" data-act="add" ${dp(p)} data-new="${esc(JSON.stringify(f.item || {}))}">+ ${L(f.addLabel || 'Add item')}</button></div>`; }
+  }
+  return '';
+}
+const OPEN = new Set();
+const moveBtns = (p, i, n) => `<button class="ib" type="button" title="${L('Move up')}" aria-label="${L('Move up')}" data-act="up" ${dp(p)} data-i="${i}"${i === 0 ? ' disabled' : ''}>↑</button><button class="ib" type="button" title="${L('Move down')}" aria-label="${L('Move down')}" data-act="down" ${dp(p)} data-i="${i}"${i === n - 1 ? ' disabled' : ''}>↓</button><button class="ib del" type="button" title="${L('Delete')}" aria-label="${L('Delete')}" data-act="del" ${dp(p)} data-i="${i}">✕</button>`;
+
+// One set of delegated handlers for every form in #pane.
+document.addEventListener('input', e => {
+  const el = e.target; if (!el.dataset || !el.dataset.p || !el.closest('#pane')) return;
+  const p = JSON.parse(el.dataset.p);
+  let v = el.dataset.bool !== undefined ? el.checked : el.value;
+  if (el.dataset.num !== undefined) v = el.value === '' ? null : Number(el.value);
+  setAt(C, p, v);
+  if (el.type === 'color') el.nextElementSibling.textContent = v;
+  if (el.closest('.media-f')) { const th = el.closest('.media-f').querySelector('.th'); if (th && !el.closest('[data-kind=video]')) th.style.backgroundImage = `url('${src(v)}')`; }
+  touch(p[0]);
+  const S = SECTIONS[cur]; if (S.onInput) S.onInput(p);
+});
+document.addEventListener('change', e => { const el = e.target; if (el.tagName === 'SELECT' && el.dataset.p && el.closest('#pane') && SECTIONS[cur].redrawOnSelect) redraw(); });
+document.addEventListener('click', e => {
+  if (!e.target.closest || !e.target.closest('#pane')) return;
+  const tog = e.target.closest('[data-tog]');
+  if (tog && !e.target.closest('button')) { const id = tog.dataset.tog; OPEN.has(id) ? OPEN.delete(id) : OPEN.add(id); return redraw(); }
+  const pk = e.target.closest('[data-pick]');
+  if (pk) return openPicker(pk.dataset.pick, url => { const p = JSON.parse(pk.dataset.p); setAt(C, p, url); touch(p[0]); redraw(); });
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const p = JSON.parse(b.dataset.p), a = get(C, p) || [], i = +b.dataset.i;
+  if (!Array.isArray(get(C, p))) setAt(C, p, a);
+  const act = b.dataset.act;
+  if (act === 'add') { a.push(JSON.parse(b.dataset.new)); OPEN.add(JSON.stringify([...p, a.length - 1])); }
+  if (act === 'del') { if (!confirm(L('Delete this item?'))) return; a.splice(i, 1); OPEN.clear(); }
+  if (act === 'up' && i > 0) { [a[i - 1], a[i]] = [a[i], a[i - 1]]; OPEN.clear(); }
+  if (act === 'down' && i < a.length - 1) { [a[i + 1], a[i]] = [a[i], a[i + 1]]; OPEN.clear(); }
+  touch(p[0]); redraw();
+});
+
+/* ---------- media picker ---------- */
+async function loadMedia() { MEDIA = (await api('/api/admin/media')).media; }
+function siteImages() { // images already used on the site (catalog photos etc.)
+  const out = new Set(), walk = v => { if (typeof v === 'string') { if (/\.(jpe?g|png|webp|gif|svg)$/i.test(v) && !/^uploads\//.test(v)) out.add(v); } else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
+  walk(C); return [...out];
+}
+const kindOf = m => /^image/.test(m) ? 'image' : /^video/.test(m) ? 'video' : 'file';
+async function openPicker(kind, done) {
+  const dlg = $('#picker');
+  try { await loadMedia(); } catch (x) { return toast(x.message); }
+  const draw = () => {
+    const mine = MEDIA.filter(m => kindOf(m.mime) === kind), site = kind === 'image' ? siteImages() : kind === 'video' ? ['install-guide.mp4'] : ['fencesets-catalog-2026.pdf'];
+    const tile = (url, name, isImg) => `<div class="mi"><button class="pick" type="button" data-url="${esc(url)}">${isImg ? `<img class="pv-t" src="${src(url)}" alt="" loading="lazy">` : `<span class="pv-t">${kind === 'video' ? 'MP4' : 'PDF'}</span>`}<div class="b"><span title="${esc(name)}">${esc(name)}</span></div></button></div>`;
+    dlg.innerHTML = `<div class="ph-h"><h2>${L(kind === 'image' ? 'Choose an image' : kind === 'video' ? 'Choose a video' : 'Choose a file')}</h2>
+     <label class="btn sm">${L('Upload new')}<input type="file" id="pkUp" accept="${kind === 'image' ? 'image/jpeg,image/png,image/webp,image/gif' : kind === 'video' ? 'video/mp4' : 'application/pdf'}" hidden multiple></label>
+     <button class="btn sm ghost" type="button" id="pkX">${L('Close')}</button></div>
+     <div class="ph-b"><h3 style="font-size:15px;margin:0 0 10px">${L('Uploaded files')}</h3>${mine.length ? `<div class="grid-s">${mine.map(m => tile(m.url, m.name, kind === 'image')).join('')}</div>` : `<p class="mute small">${L('Nothing uploaded yet.')}</p>`}
+     <h3 style="font-size:15px;margin:18px 0 10px">${L('Files already on the site')}</h3><div class="grid-s">${site.map(u => tile(u, u.split('/').pop(), kind === 'image')).join('')}</div></div>`;
+    $('#pkX').onclick = () => dlg.close();
+    dlg.querySelectorAll('[data-url]').forEach(b => b.onclick = () => { dlg.close(); done(b.dataset.url); });
+    $('#pkUp').onchange = async e => { const up = await uploadFiles(e.target.files); if (up.length === 1) { dlg.close(); done(up[0].url); } else draw(); };
+  };
+  draw(); dlg.showModal();
+}
+async function uploadFiles(files) {
+  const out = [];
+  for (const f of files) {
+    toast(L('Uploading…') + ' ' + f.name);
+    try {
+      const r = await fetch('/api/admin/media?name=' + encodeURIComponent(f.name), { method: 'POST', credentials: 'include', headers: { 'Content-Type': f.type, 'X-FS-Admin': '1' }, body: f });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'Upload failed');
+      MEDIA.unshift(d.media); out.push(d.media);
+    } catch (x) { toast(f.name + ': ' + x.message); }
+  }
+  if (out.length) toast(L('Uploaded') + ': ' + out.length);
+  return out;
+}
+
+/* ---------- block schemas ---------- */
+const BTN = { k: 'buttons', label: 'Buttons', type: 'list', addLabel: 'Add button', item: { label: 'Get Quote', href: 'quote.html' },
+  fields: [{ k: 'label', label: 'Button text' }, { k: 'href', label: 'Link', type: 'link' }, { k: 'style', label: 'Style', type: 'select', opts: [['', 'Green (main)'], ['outline', 'White with border']] }] };
+const HEAD = [{ k: 'eyebrow', label: 'Small label above the title' }, { k: 'title', label: 'Title' }, { k: 'text', label: 'Text under the title', type: 'area', rows: 2 }, { k: 'linkLabel', label: 'Link on the right: text' }, { k: 'linkHref', label: 'Link on the right: address', type: 'link' }];
+const COMMON = [{ k: 'anchor', label: 'Anchor', hint: '(for links like page.html#anchor)' }, { k: 'spaced', label: 'Extra space above', type: 'check' }, { k: 'background', label: 'White background band', type: 'check' }];
+const BLOCKS = {
+  hero: { name: 'Top banner', fields: [{ k: 'eyebrow', label: 'Small label above the title' }, { k: 'title', label: 'Title' }, { k: 'accent', label: 'Title, green part' }, { k: 'subtitle', label: 'Subtitle' }, { k: 'text', label: 'Text', type: 'area' },
+    { k: 'image', label: 'Image', type: 'image' }, { k: 'imageAlt', label: 'Image description (for Google and screen readers)' },
+    { k: 'paths', label: 'Choice cards (DIY / Contractor)', type: 'list', addLabel: 'Add card', item: { eyebrow: 'For', title: 'Title', link: 'Open →', href: 'diy.html' },
+      fields: [{ k: 'eyebrow', label: 'Small label' }, { k: 'title', label: 'Title' }, { k: 'link', label: 'Link text' }, { k: 'href', label: 'Link', type: 'link' }, { k: 'style', label: 'Style', type: 'select', opts: [['', 'White'], ['tinted', 'Green tint']] }] },
+    BTN, { k: 'badges', label: 'Badges', type: 'strings' }],
+    item: { type: 'hero', title: 'New headline', subtitle: '', text: '', buttons: [{ label: 'Get Quote', href: 'quote.html' }] } },
+  categories: { name: 'Style tiles', note: 'Shows one tile per product category from Products.', fields: HEAD, item: { type: 'categories', title: 'Shop by Style' } },
+  cards: { name: 'Cards', fields: [...HEAD, { k: 'variant', label: 'Card look', type: 'select', opts: [['why', 'Benefits'], ['steps', 'Steps'], ['info', 'Info blocks']] }, { k: 'columns', label: 'Columns', type: 'select', num: true, opts: [[2, '2'], [3, '3'], [4, '4']] },
+    { k: 'items', label: 'Cards', type: 'list', addLabel: 'Add card', item: { title: 'Title', text: 'Text' }, fields: [{ k: 'title', label: 'Title' }, { k: 'text', label: 'Text', type: 'area' }, { k: 'anchor', label: 'Anchor' }] }, BTN],
+    item: { type: 'cards', title: 'New section', variant: 'why', columns: 3, items: [{ title: 'Title', text: 'Text' }] } },
+  band: { name: 'Dark band', fields: [{ k: 'eyebrow', label: 'Small label above the title' }, { k: 'title', label: 'Title' }, { k: 'text', label: 'Text', type: 'area' },
+    { k: 'button', label: 'Button', type: 'obj', fields: [{ k: 'label', label: 'Button text' }, { k: 'href', label: 'Link', type: 'link' }] }, { k: 'items', label: 'List on the right', type: 'strings' }],
+    item: { type: 'band', title: 'Headline', text: '', items: [] } },
+  faq: { name: 'FAQ', note: 'Questions are edited in the FAQ section.', fields: [...HEAD, { k: 'limit', label: 'How many questions to show (empty = all)', type: 'num', min: 0, step: 1 }], item: { type: 'faq', title: 'Questions & Answers', limit: 4 } },
+  contact: { name: 'Contact bar', note: 'Phone, email and address come from Site settings.', fields: [{ k: 'title', label: 'Title' }, { k: 'text', label: 'Text', type: 'area', rows: 2 }, { k: 'showAddress', label: 'Show address', type: 'check' }], item: { type: 'contact', title: 'Questions? Talk to our team.', showAddress: true } },
+  products: { name: 'Product grid', note: 'Products come from the Products section.', fields: [...HEAD, { k: 'filters', label: 'Category filter buttons', type: 'check' }, { k: 'showPrice', label: 'Show price or "Request a Quote"', type: 'check' }, { k: 'showSkus', label: 'Show SKUs instead of heights', type: 'check' }, { k: 'showGates', label: 'Show the gates card below', type: 'check' }, { k: 'columns', label: 'Columns', type: 'select', num: true, opts: [[3, '3'], [4, '4']] }],
+    item: { type: 'products', title: 'Fence Kits', filters: true, showPrice: true, columns: 3 } },
+  install: { name: 'Installation', note: 'The video and steps are edited in the Installation section.', fields: [...HEAD, { k: 'showVideo', label: 'Show video', type: 'check' }, { k: 'showSteps', label: 'Show steps', type: 'check' }, { k: 'showConcrete', label: 'Show concrete-mount steps', type: 'check' }, BTN],
+    item: { type: 'install', title: 'Installation', showVideo: true, showSteps: true } },
+  imageText: { name: 'Image + text', fields: [{ k: 'image', label: 'Image', type: 'image' }, { k: 'imageAlt', label: 'Image description (for Google and screen readers)' }, { k: 'title', label: 'Title' }, { k: 'text', label: 'Text', type: 'area' }, { k: 'reverse', label: 'Image on the right', type: 'check' }, BTN],
+    item: { type: 'imageText', title: 'Title', text: 'Text', image: '' } },
+  text: { name: 'Text', fields: [{ k: 'title', label: 'Title' }, { k: 'text', label: 'Text', type: 'area', rows: 6 }, { k: 'card', label: 'In a white card', type: 'check' }, { k: 'narrow', label: 'Narrow column', type: 'check' }, BTN], item: { type: 'text', title: 'Title', text: 'Text', narrow: true } },
+  buttons: { name: 'Buttons', fields: [{ k: 'title', label: 'Title' }, BTN], item: { type: 'buttons', buttons: [{ label: 'Get Quote', href: 'quote.html' }] } },
+  contractorForm: { name: 'Contractor application form', note: 'Applications arrive in Contractors.', fields: [{ k: 'title', label: 'Title' }, { k: 'text', label: 'Text', type: 'area', rows: 2 }, { k: 'successText', label: 'Message after sending', type: 'area', rows: 2 }, { k: 'businessTypes', label: 'Business types', type: 'strings' }],
+    item: { type: 'contractorForm', title: 'Apply for a contractor account', text: '', successText: 'Application received. Our team will contact you.', businessTypes: ['Fence contractor', 'General contractor', 'Landscaper', 'Builder', 'Other'] } },
+};
+const PAGES = [['home', 'Home', 'index.html'], ['diy', 'DIY', 'diy.html'], ['contractors', 'Contractors', 'contractors.html'], ['support', 'Support', 'support.html']];
+
+/* ---------- sections ---------- */
+const PG = { page: 'home', sel: 0 };
+const SECTIONS = {
+  /* ----- pages: block editor ----- */
+  pages: {
+    title: 'Pages', sub: 'Change texts, images and buttons, move blocks, hide or add them. The preview updates as you type.', preview: () => PAGES.find(x => x[0] === PG.page)[2], wide: true,
+    side() {
+      const blocks = C.pages[PG.page].blocks;
+      return `<div class="subtabs">${PAGES.map(([k, t]) => `<button class="chip" type="button" data-page="${k}" aria-pressed="${k === PG.page}">${L(t)}</button>`).join('')}</div>
+      <div class="blist">${blocks.map((b, i) => `<div class="brow${b.hidden ? ' off' : ''}" data-sel="${i}" aria-current="${i === PG.sel}" tabindex="0" role="button">
+        <div class="bt"><b>${L((BLOCKS[b.type] || {}).name || b.type)}</b><span>${esc(b.title || b.accent || (b.buttons && b.buttons[0] && b.buttons[0].label) || '—')}</span></div>
+        <button class="ib" type="button" data-bk="hide" data-i="${i}" title="${L(b.hidden ? 'Show' : 'Hide')}" aria-label="${L(b.hidden ? 'Show' : 'Hide')}">${b.hidden ? '◌' : '◉'}</button>
+        <button class="ib" type="button" data-bk="up" data-i="${i}" aria-label="${L('Move up')}" title="${L('Move up')}"${i === 0 ? ' disabled' : ''}>↑</button>
+        <button class="ib" type="button" data-bk="down" data-i="${i}" aria-label="${L('Move down')}" title="${L('Move down')}"${i === blocks.length - 1 ? ' disabled' : ''}>↓</button>
+        <button class="ib" type="button" data-bk="dup" data-i="${i}" aria-label="${L('Duplicate')}" title="${L('Duplicate')}">⧉</button>
+        <button class="ib del" type="button" data-bk="del" data-i="${i}" aria-label="${L('Delete')}" title="${L('Delete')}">✕</button></div>`).join('')}</div>
+      <div class="panel" style="margin-top:12px;padding:12px"><label class="af">${L('Add a block')}<select id="newType">${Object.entries(BLOCKS).map(([k, x]) => `<option value="${k}">${esc(L(x.name))}</option>`).join('')}</select></label>
+       <button class="btn sm" type="button" id="addBlock" style="margin-top:8px;width:100%">+ ${L('Add below the selected block')}</button></div>
+      <button class="btn sm ghost pvtoggle" type="button" id="pvT" style="margin-top:10px;width:100%">${L('Show preview')}</button>`;
+    },
+    draw() {
+      const pg = C.pages[PG.page], b = pg.blocks[PG.sel];
+      const meta = `<div class="panel"><h3>${L('Page in Google')}</h3>${fields([{ k: 'title', label: 'Browser tab title' }, { k: 'description', label: 'Google description', type: 'area', rows: 2, noMd: true }], ['pages', PG.page])}</div>`;
+      if (!b) return `<div class="panel"><p class="mute">${L('This page has no blocks. Add one on the left.')}</p></div>` + meta;
+      const S = BLOCKS[b.type] || { name: b.type, fields: [] };
+      return `<div class="panel"><h3>${L(S.name)}${b.hidden ? ` <span class="badge">${L('Hidden')}</span>` : ''}</h3>${S.note ? `<p class="note small" style="margin:-4px 0 12px">${L(S.note)}</p>` : ''}
+        ${fields(S.fields, ['pages', PG.page, 'blocks', PG.sel])}
+        <details style="margin-top:14px"><summary class="small" style="cursor:pointer;font-weight:700">${L('Spacing and anchor')}</summary><div style="margin-top:10px">${fields(COMMON, ['pages', PG.page, 'blocks', PG.sel])}</div></details></div>${meta}`;
+    },
+    bind() {
+      const blocks = () => C.pages[PG.page].blocks;
+      $$('[data-page]').forEach(b => b.onclick = () => { PG.page = b.dataset.page; PG.sel = 0; OPEN.clear(); redraw(); });
+      $$('[data-sel]').forEach(r => { const pick = () => { PG.sel = +r.dataset.sel; OPEN.clear(); PV.focus = PG.sel; redraw(); }; r.onclick = e => { if (!e.target.closest('button')) pick(); }; r.onkeydown = e => { if (e.key === 'Enter' && e.target === r) pick(); }; });
+      $$('[data-bk]').forEach(btn => btn.onclick = () => {
+        const a = blocks(), i = +btn.dataset.i, k = btn.dataset.bk;
+        if (k === 'hide') a[i].hidden = !a[i].hidden || undefined;
+        if (k === 'up' && i > 0) { [a[i - 1], a[i]] = [a[i], a[i - 1]]; PG.sel = i - 1; }
+        if (k === 'down' && i < a.length - 1) { [a[i + 1], a[i]] = [a[i], a[i + 1]]; PG.sel = i + 1; }
+        if (k === 'dup') { a.splice(i + 1, 0, clone(a[i])); PG.sel = i + 1; }
+        if (k === 'del') { if (!confirm(L('Delete this block?'))) return; a.splice(i, 1); PG.sel = Math.max(0, Math.min(PG.sel, a.length - 1)); }
+        if (a[i] && a[i].hidden === undefined) delete a[i].hidden;
+        PV.focus = PG.sel; OPEN.clear(); touch('pages'); redraw();
+      });
+      $('#addBlock').onclick = () => { const a = blocks(), t = $('#newType').value; PG.sel = Math.min(PG.sel + 1, a.length); a.splice(PG.sel, 0, clone(BLOCKS[t].item)); PV.focus = PG.sel; touch('pages'); redraw(); };
+      $('#pvT').onclick = () => { const pv = $('.pv'); pv.classList.toggle('hide-m'); $('#pvT').textContent = L(pv.classList.contains('hide-m') ? 'Show preview' : 'Hide preview'); };
+    },
+    onInput(p) { if (p[3] === PG.sel && (p[4] === 'title' || p[4] === 'accent')) { const r = $(`[data-sel="${PG.sel}"] .bt span`); if (r) r.textContent = get(C, ['pages', PG.page, 'blocks', PG.sel, 'title']) || '—'; } },
+  },
+
+  /* ----- FAQ ----- */
+  faq: {
+    title: 'FAQ', sub: 'Questions and answers. They show on Support and (first few) on Home.', preview: () => 'support.html#faq',
+    draw: () => `<div class="panel">${field({ k: 'faq', label: 'Questions', type: 'list', addLabel: 'Add question', item: { q: 'New question?', a: 'Answer.' }, title: x => x.q, fields: [{ k: 'q', label: 'Question' }, { k: 'a', label: 'Answer', type: 'area', rows: 4 }] }, [])}</div>`,
+  },
+
+  /* ----- installation ----- */
+  install: {
+    title: 'Installation', sub: 'Installation video and step-by-step instructions (DIY and Support pages).', preview: () => 'diy.html#install',
+    draw: () => {
+      const step = { type: 'list', addLabel: 'Add step', item: { image: '', text: 'Step text' }, title: x => (x.text || '').replace(/\*\*/g, '').slice(0, 60), fields: [{ k: 'image', label: 'Picture', type: 'image' }, { k: 'text', label: 'Text', type: 'area' }] };
+      return `<div class="panel"><h3>${L('Video')}</h3>${fields([{ k: 'video', label: 'Video file (MP4)', type: 'video' }, { k: 'poster', label: 'Cover picture', type: 'image' }], ['install'])}</div>
+      <div class="panel"><h3>${L('Steps')}</h3>${field({ ...step, k: 'steps', label: '' }, ['install'])}</div>
+      <div class="panel"><h3>${L('Concrete mount (Support page)')}</h3>${fields([{ k: 'concreteTitle', label: 'Title' }, { ...step, k: 'concreteSteps', label: 'Steps' }], ['install'])}</div>
+      <div class="panel">${fields([{ k: 'warning', label: 'Warning under the steps', type: 'area' }], ['install'])}</div>`;
+    },
+  },
+
+  /* ----- calculator ----- */
+  calculator: {
+    title: 'Calculator', sub: 'How the fence calculator counts kits, and its texts.',
+    draw: () => {
+      const c = C.calculator, w = +c.sectionWidth || 6, x = +c.extraPercent || 0, ex = 100, kits = Math.ceil(ex * (1 + x / 100) / w);
+      return `<div class="panel"><h3>${L('Calculation method')}</h3>${fields([{ k: 'sectionWidth', label: 'Section width, feet', type: 'num', min: 1, step: 0.5 }, { k: 'extraPercent', label: 'Extra for cuts and spares, %', type: 'num', min: 0, step: 1 }], ['calculator'])}
+       <p class="note small" style="margin-top:12px" id="calcEx">${L('Formula')}: ${L('kits')} = ⌈ ${L('length')} × (1 + ${x}%) ÷ ${w} ⌉. ${L('Example')}: ${ex} ft → <b>${kits}</b> ${L('kits')}.</p></div>
+      <div class="panel"><h3>${L('Texts')}</h3>${fields([{ k: 'title', label: 'Title' }, { k: 'intro', label: 'Intro', type: 'area', rows: 2 }, { k: 'straightLabel', label: 'Option 1: name' }, { k: 'straightHint', label: 'Option 1: hint' }, { k: 'customLabel', label: 'Option 2: name' }, { k: 'customHint', label: 'Option 2: hint' }, { k: 'customMessage', label: 'Option 2: message', type: 'area', rows: 2 }, { k: 'customHelp', label: 'Option 2: help text', type: 'area', rows: 2 }, { k: 'endPostNote', label: 'Note about end posts', type: 'area', rows: 2 }], ['calculator'])}
+       <p class="small" style="margin-top:12px"><a href="calculator.html" target="_blank" rel="noopener">${L('Open the calculator')} ↗</a> <span class="mute">${L('(shows the published version)')}</span></p></div>`;
+    },
+    onInput(p) { if (p[1] === 'sectionWidth' || p[1] === 'extraPercent') { const c = C.calculator, w = +c.sectionWidth || 6, x = +c.extraPercent || 0; $('#calcEx').innerHTML = `${L('Formula')}: ${L('kits')} = ⌈ ${L('length')} × (1 + ${x}%) ÷ ${w} ⌉. ${L('Example')}: 100 ft → <b>${Math.ceil(100 * (1 + x / 100) / w)}</b> ${L('kits')}.`; } },
+  },
+
+  /* ----- site settings ----- */
+  settings: {
+    title: 'Site settings', sub: 'Contacts, menu, footer and short page texts.', preview: () => 'index.html',
+    draw: () => {
+      const LINK = [{ k: 'label', label: 'Text' }, { k: 'href', label: 'Link', type: 'link' }];
+      const TX = { 'shop.title': 'Shop page: title', 'shop.intro': 'Shop page: intro', 'gates.title': 'Gates page: title', 'gates.intro': 'Gates page: intro', 'gates.postsWarning': 'Gates page: posts warning', 'quote.title': 'Quote form: title', 'quote.intro': 'Quote form: intro', 'quote.note': 'Quote form: note', 'quote.thanks': 'Quote form: after sending', 'price.quote': 'Price label when no price', 'price.quoteHint': 'Hint under that label' };
+      return `<div class="panel"><h3>${L('Contacts')}</h3>${fields([{ k: 'phone', label: 'Phone' }, { k: 'email', label: 'Email' }, { k: 'address', label: 'Address' }], ['site'])}</div>
+      <div class="panel"><h3>${L('Brand')}</h3>${fields([{ k: 'brandName', label: 'Company name' }, { k: 'logo', label: 'Logo', type: 'image' }, { k: 'catalogPdf', label: 'Catalog PDF', type: 'file' }, { k: 'colorNote', label: 'Note about colors' }], ['site'])}</div>
+      <div class="panel"><h3>${L('Top menu')}</h3>${field({ k: 'nav', label: '', type: 'list', addLabel: 'Add menu link', item: { label: 'Page', href: 'index.html' }, fields: LINK }, ['site'])}
+       <div style="margin-top:12px">${field({ k: 'quoteButton', label: 'Button on the right', type: 'obj', fields: LINK }, ['site'])}</div></div>
+      <div class="panel"><h3>${L('Footer')}</h3>${fields([{ k: 'footerAbout', label: 'About text', type: 'area', rows: 2 }, { k: 'footerLegal', label: 'Company name after ©' },
+        { k: 'footerColumns', label: 'Link columns', type: 'list', addLabel: 'Add column', item: { title: 'Column', links: [] }, fields: [{ k: 'title', label: 'Column title' }, { k: 'links', label: 'Links', type: 'list', addLabel: 'Add link', item: { label: 'Page', href: 'index.html' }, fields: LINK }] }], ['site'])}</div>
+      <div class="panel"><h3>${L('Short page texts')}</h3>${fields(Object.keys(C.texts).map(k => ({ k, label: TX[k] || k, type: 'area', rows: 2 })), ['texts'])}</div>`;
+    },
+  },
+
+  /* ----- products (catalog) ----- */
+  products: {
+    title: 'Products', sub: 'Fence styles, sizes, photos, gates, colors and parts. New SKUs show "Request a Quote" until you set a price in Prices.',
+    draw() {
+      const c = C.catalog, t = PR.tab;
+      const tabs = `<div class="subtabs">${[['styles', 'Fence styles'], ['gates', 'Gates'], ['colors', 'Colors'], ['categories', 'Categories'], ['parts', 'Parts']].map(([k, x]) => `<button class="chip" type="button" data-pt="${k}" aria-pressed="${k === t}">${L(x)}</button>`).join('')}</div>`;
+      if (t === 'styles') {
+        const i = PR.sel, s = c.styles[i];
+        return tabs + `<div class="grid-s">${c.styles.map((s, j) => `<div class="sc" data-ps="${j}" aria-current="${j === i}" tabindex="0" role="button">${s.hidden ? `<span class="badge">${L('Hidden')}</span>` : ''}${s.photo ? `<img src="${src(s.photo)}" alt="" loading="lazy">` : '<div class="ph"></div>'}<div class="b"><b>${esc(s.name)}</b>${esc((c.categories.find(x => x.id === s.category) || {}).name || '')} · ${s.variants.length} ${L('sizes')}</div></div>`).join('')}
+          <button class="sc" type="button" id="addStyle" style="display:grid;place-items:center;font:inherit;font-weight:800;color:var(--acc);min-height:160px">+ ${L('Add style')}</button></div>
+          ${s ? `<div class="panel" style="margin-top:16px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><h3 style="margin:0;margin-right:auto">${esc(s.name)}</h3>
+            <button class="btn sm ghost" type="button" data-smove="-1"${i === 0 ? ' disabled' : ''}>← ${L('Move')}</button><button class="btn sm ghost" type="button" data-smove="1"${i === c.styles.length - 1 ? ' disabled' : ''}>${L('Move')} →</button>
+            <a class="btn sm ghost" href="product.html?style=${esc(s.id)}" target="_blank" rel="noopener">${L('Open')} ↗</a><button class="btn sm ghost" type="button" id="delStyle" style="color:#b3261e">${L('Delete')}</button></div>
+            <div class="row2">${fields([{ k: 'name', label: 'Name' }, { k: 'category', label: 'Category', type: 'select', opts: () => c.categories.map(x => [x.id, x.name]) }, { k: 'hidden', label: 'Hide from the website', type: 'check' }], ['catalog', 'styles', i])}
+             ${fields([{ k: 'id', label: 'Web address name', hint: '(product.html?style=…)' }, { k: 'code', label: 'Code' }, { k: 'photoColor', label: 'Color in the main photo', type: 'select', opts: () => [['', '—'], ...c.colors.map(x => [x.name, x.name])] }], ['catalog', 'styles', i])}</div>
+            <div style="margin-top:12px">${fields([{ k: 'photo', label: 'Main photo', type: 'image' }, { k: 'description', label: 'Description', type: 'area', noMd: true }], ['catalog', 'styles', i])}</div>
+            <div style="margin-top:12px">${field({ k: 'variants', label: 'Sizes (one kit = one 6\' section)', type: 'list', addLabel: 'Add size', item: { sku: '', height: 6, width: 6, boards: 0, photo: '', components: [] },
+              title: v => `${v.height || '?'}' × ${v.width || 6}' — ${v.sku || L('no SKU')}${v.hidden ? ' (' + L('Hidden') + ')' : ''}`,
+              fields: [{ k: 'sku', label: 'SKU' }, { k: 'height', label: 'Height, ft', type: 'num', min: 1, step: 1 }, { k: 'width', label: 'Width, ft', type: 'num', min: 1, step: 0.5 }, { k: 'boards', label: 'Boards in kit', type: 'num', min: 0, step: 1 }, { k: 'photo', label: 'Photo', type: 'image' }, { k: 'hidden', label: 'Hide this size', type: 'check' },
+                { k: 'components', label: 'What is in the kit', type: 'list', addLabel: 'Add part', item: { name: '', qty: 1 }, title: x => `${x.qty ?? ''} × ${x.name || ''}`, fields: [{ k: 'name', label: 'Part' }, { k: 'sku', label: 'SKU' }, { k: 'qty', label: 'Quantity', type: 'num', min: 0 }] }] }, ['catalog', 'styles', i])}</div></div>` : ''}`;
+      }
+      if (t === 'gates') return tabs + `<div class="panel">${field({ k: 'kits', label: 'Gate kits', type: 'list', addLabel: 'Add gate kit', item: { id: 'gate-new', name: 'New gate', size: '', use: '', photo: '', options: [] }, title: x => x.name + (x.hidden ? ' (' + L('Hidden') + ')' : ''),
+          fields: [{ k: 'name', label: 'Name' }, { k: 'size', label: 'Size' }, { k: 'use', label: 'Use', type: 'area', rows: 2, noMd: true }, { k: 'photo', label: 'Photo', type: 'image' }, { k: 'hidden', label: 'Hide from the website', type: 'check' },
+            { k: 'options', label: 'Infill options', type: 'list', addLabel: 'Add option', item: { infill: 'composite', sku: '', label: '' }, title: x => `${x.label || x.infill} — ${x.sku}`, fields: [{ k: 'label', label: 'Name' }, { k: 'sku', label: 'SKU' }, { k: 'infill', label: 'Infill type', type: 'select', opts: () => (c.gates.infills || []).map(x => [x.id, x.name || x.id]) }] }] }, ['catalog', 'gates'])}</div>
+        <div class="panel">${field({ k: 'frames', label: 'Frame-only kits', type: 'list', addLabel: 'Add frame kit', item: { sku: '', name: '', size: '' }, fields: [{ k: 'name', label: 'Name' }, { k: 'size', label: 'Size' }, { k: 'sku', label: 'SKU' }] }, ['catalog', 'gates'])}</div>`;
+      if (t === 'colors') return tabs + `<div class="warn small" style="margin-bottom:12px">${L('Customers choose one of these colors in a request. Only change them if the official color list changes.')}</div><div class="panel">${field({ k: 'colors', label: 'Board colors', type: 'list', addLabel: 'Add color', item: { id: 'new', name: 'New color', hex: '#777777', swatch: '' }, fields: [{ k: 'name', label: 'Name' }, { k: 'hex', label: 'Color', type: 'color' }, { k: 'swatch', label: 'Sample photo', type: 'image' }] }, ['catalog'])}</div>`;
+      if (t === 'categories') return tabs + `<div class="panel">${field({ k: 'categories', label: 'Categories', type: 'list', addLabel: 'Add category', item: { id: 'new', name: 'New category' }, fields: [{ k: 'name', label: 'Name' }, { k: 'id', label: 'Web address name', hint: '(shop.html?cat=…)' }, { k: 'image', label: 'Tile photo', hint: '(empty = first style photo)', type: 'image' }] }, ['catalog'])}</div>`;
+      return tabs + `<div class="panel">${field({ k: 'components', label: 'Parts sold separately', type: 'list', addLabel: 'Add part', item: { sku: '', name: '', unit: 'each' }, title: x => `${x.sku} — ${x.name}`, fields: [{ k: 'name', label: 'Name' }, { k: 'sku', label: 'SKU' }, { k: 'unit', label: 'Unit' }] }, ['catalog'])}</div>`;
+    },
+    bind() {
+      const c = C.catalog;
+      $$('[data-pt]').forEach(b => b.onclick = () => { PR.tab = b.dataset.pt; OPEN.clear(); redraw(); });
+      $$('[data-ps]').forEach(b => { const pick = () => { PR.sel = +b.dataset.ps; OPEN.clear(); redraw(); }; b.onclick = pick; b.onkeydown = e => e.key === 'Enter' && pick(); });
+      const add = $('#addStyle'); if (add) add.onclick = () => {
+        let n = 1; while (c.styles.some(s => s.id === 'new-style-' + n)) n++;
+        c.styles.push({ id: 'new-style-' + n, name: 'New Style', code: '', category: c.categories[0].id, description: '', photo: '', photoColor: '', hidden: true, variants: [{ sku: '', height: 6, width: 6, boards: 0, photo: '', components: [] }] });
+        PR.sel = c.styles.length - 1; touch('catalog'); redraw(); toast(L('New style added as hidden. Fill in the SKU and photo, then untick "Hide".'));
+      };
+      const del = $('#delStyle'); if (del) del.onclick = () => { if (!confirm(L('Delete this style and all its sizes? Tip: "Hide from the website" keeps it for later.'))) return; c.styles.splice(PR.sel, 1); PR.sel = 0; touch('catalog'); redraw(); };
+      $$('[data-smove]').forEach(b => b.onclick = () => { const i = PR.sel, j = i + +b.dataset.smove; [c.styles[i], c.styles[j]] = [c.styles[j], c.styles[i]]; PR.sel = j; touch('catalog'); redraw(); });
+    },
+    onInput(p) { if (p[1] === 'styles' && p.length === 4 && p[3] === 'name') { const el = $(`[data-ps="${p[2]}"] b`); if (el) el.textContent = get(C, p); } },
+  },
+
+  /* ----- orders ----- */
+  orders: {
+    title: 'Order requests', sub: 'Quote requests from the website. Nothing is charged online.',
+    load: refreshCounts,
+    draw() {
+      const closed = ['Completed', 'Cancelled'], f = OR.filter, list = D.orders.filter(o => f === 'all' || (f === 'open' ? !closed.includes(o.status) : o.status === f));
+      return `<div class="filters" style="margin-bottom:12px">${[['open', 'Open requests'], ['all', 'All'], ...D.statuses.map(s => [s, s])].map(([k, t]) => `<button class="chip" type="button" data-of="${esc(k)}" aria-pressed="${k === f}">${esc(L(t))}</button>`).join('')}</div>
+      ${list.length ? `<div class="card"><div class="tbl-wrap"><table class="tbl click"><thead><tr><th>${L('Reference')}</th><th>${L('Received')}</th><th>${L('Customer')}</th><th>${L('Type')}</th><th>${L('Items')}</th><th>${L('Subtotal')}</th><th>${L('Status')}</th></tr></thead><tbody>${list.map(o => `
+       <tr data-o="${o.id}" tabindex="0"><td class="mono">${esc(o.ref)}</td><td>${when(o.created_at)}</td><td>${esc(o.customer.name)}${o.customer.company ? `<div class="small mute">${esc(o.customer.company)}</div>` : ''}<div class="small"><a href="tel:${esc(o.customer.phone)}">${esc(o.customer.phone)}</a></div></td><td>${o.type === 'contractor' ? L('Contractor') : 'DIY'}</td><td>${o.items.reduce((a, i) => a + i.qty, 0) || '—'}</td><td>${o.subtotal == null ? L('To quote') : usd(o.subtotal)}</td><td><span class="st">${esc(L(o.status))}</span></td></tr>
+       ${OR.open === o.id ? `<tr class="detail"><td colspan="7">${orderDetail(o)}</td></tr>` : ''}`).join('')}</tbody></table></div></div>` : `<p class="mute">${L('No order requests here.')}</p>`}`;
+    },
+    bind() {
+      $$('[data-of]').forEach(b => b.onclick = () => { OR.filter = b.dataset.of; redraw(); });
+      $$('[data-o]').forEach(r => { const t = () => { OR.open = OR.open === +r.dataset.o ? null : +r.dataset.o; redraw(); }; r.onclick = e => { if (!e.target.closest('a')) t(); }; r.onkeydown = e => e.key === 'Enter' && t(); });
+      const sv = $('#saveOrder'); if (sv) sv.onclick = async () => { try { await api('/api/admin/orders/' + OR.open, { method: 'PATCH', body: { status: $('#oStatus').value, note: $('#oNote').value } }); toast(L('Order updated.')); await refreshCounts(); redraw(); } catch (x) { toast(x.message); } };
+    },
+  },
+  contractors: {
+    title: 'Contractors', sub: 'Contractor applications. Approved contractors see contractor prices.',
+    load: refreshCounts,
+    draw: () => D.contractors.length ? `<div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>${L('Company')}</th><th>${L('Contact')}</th><th>${L('Business')}</th><th>${L('Applied')}</th><th>${L('Status')}</th><th></th></tr></thead><tbody>${D.contractors.map(c => `<tr>
+      <td><b>${esc(c.company)}</b><div class="small mute">${esc(c.address)}</div></td><td>${esc(c.first_name)} ${esc(c.last_name)}<div class="small"><a href="mailto:${esc(c.email)}">${esc(c.email)}</a><br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></div></td>
+      <td>${esc(c.business_type)}<div class="small mute">EIN ${esc(c.ein)}${c.website ? `<br>${esc(c.website)}` : ''}</div></td><td>${when(c.created_at)}</td><td><span class="st st-${esc(c.status)}">${esc(L(c.status))}</span></td>
+      <td class="ta-r nowrap">${c.status !== 'approved' ? `<button class="btn sm" type="button" data-c="${c.id}" data-s="approved">${L('Approve')}</button>` : ''} ${c.status !== 'rejected' ? `<button class="btn sm ghost" type="button" data-c="${c.id}" data-s="rejected">${L('Reject')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div></div>
+      <p class="small mute" style="margin-top:10px">${L('Check the EIN and business details before approving.')}</p>` : `<p class="mute">${L('No applications yet.')}</p>`,
+    bind() { $$('[data-c]').forEach(b => b.onclick = async () => { if (!confirm(L(b.dataset.s === 'approved' ? 'Approve this contractor?' : 'Reject this contractor?'))) return; try { await api('/api/admin/contractors/' + b.dataset.c, { method: 'PATCH', body: { status: b.dataset.s } }); toast(L('Saved.')); await refreshCounts(); redraw(); } catch (x) { toast(x.message); } }); },
+  },
+  prices: {
+    title: 'Prices', sub: 'Contractor prices come from the official 2026 price list. Homeowners see a price only if you enter a retail price.',
+    load: async () => { const p = await api('/api/admin/prices'); D.prices = p.prices; D.flags = p.flags; },
+    draw() {
+      const q = (PRQ.q || '').toLowerCase(), list = D.prices.filter(p => !q || (p.name + ' ' + p.sku).toLowerCase().includes(q));
+      return `<div class="warn small" style="margin-bottom:12px">${L('Without a retail price the website shows "Request a Quote". Contractor prices are visible only to approved contractors.')}</div>
+      <input id="pq" placeholder="${L('Search by name or SKU')}" value="${esc(PRQ.q || '')}" style="max-width:360px;min-height:40px;margin-bottom:12px">
+      <div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>${L('Product')}</th><th>SKU</th><th class="ta-r">${L('Price list')}</th><th>${L('Contractor price')}</th><th>${L('Retail price (public)')}</th><th></th></tr></thead><tbody>${list.map(p => `<tr>
+       <td>${esc(p.name)}</td><td class="mono">${esc(p.sku)}</td><td class="ta-r">${money(p.source)}</td>
+       <td><input class="pin" type="number" step="0.01" min="0" value="${p.contractor ?? ''}" data-k="contractor" data-sku="${esc(p.sku)}" aria-label="${L('Contractor price')} ${esc(p.sku)}"${p.contractor !== p.source ? ' style="border-color:#e0a200"' : ''}></td>
+       <td><input class="pin" type="number" step="0.01" min="0" value="${p.retail ?? ''}" placeholder="${L('Quote')}" data-k="retail" data-sku="${esc(p.sku)}" aria-label="${L('Retail price (public)')} ${esc(p.sku)}"></td>
+       <td><button class="btn sm ghost" type="button" data-save="${esc(p.sku)}">${L('Save')}</button></td></tr>`).join('')}</tbody></table></div></div>`;
+    },
+    bind() {
+      $('#pq').oninput = e => { PRQ.q = e.target.value; const pos = e.target.selectionStart; redraw(); const n = $('#pq'); n.focus(); n.setSelectionRange(pos, pos); };
+      $$('[data-save]').forEach(b => b.onclick = async () => {
+        const sku = b.dataset.save, v = k => document.querySelector(`[data-sku="${CSS.escape(sku)}"][data-k="${k}"]`).value;
+        try { await api('/api/admin/prices', { method: 'PUT', body: { sku, contractor: v('contractor'), retail: v('retail') } }); toast(L('Price saved') + ': ' + sku); await SECTIONS.prices.load(); redraw(); } catch (x) { toast(x.message); }
+      });
+    },
+  },
+  media: {
+    title: 'Media library', sub: 'Upload photos (JPG, PNG, WEBP), videos (MP4) and PDFs, then choose them in any image field.',
+    load: loadMedia,
+    draw: () => `<label class="drop" id="drop"><b>${L('Drop files here or click to upload')}</b><br><span class="small">${L('Photos up to 15 MB, videos up to 80 MB, PDF up to 30 MB')}</span><input type="file" id="upl" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,application/pdf" hidden></label>
+     <div class="grid-s" style="margin-top:16px">${MEDIA.map(m => `<div class="mi">${kindOf(m.mime) === 'image' ? `<img class="pv-t" src="${src(m.url)}" alt="" loading="lazy">` : `<span class="pv-t">${kindOf(m.mime) === 'video' ? 'MP4' : 'PDF'}</span>`}
+      <div class="b"><span title="${esc(m.name)}"><b>${esc(m.name)}</b></span><span class="mute">${kb(m.size)} · ${when(m.at)}</span><code style="font-size:11px;word-break:break-all">${esc(m.url)}</code>
+      <span><button class="btn sm ghost" type="button" data-copy="${esc(m.url)}">${L('Copy link')}</button> <button class="ib del" type="button" data-mdel="${m.id}" aria-label="${L('Delete')}" title="${L('Delete')}">✕</button></span></div></div>`).join('') || `<p class="mute">${L('Nothing uploaded yet.')}</p>`}</div>`,
+    bind() {
+      const drop = $('#drop'), up = async files => { await uploadFiles(files); redraw(); };
+      $('#upl').onchange = e => up(e.target.files);
+      drop.ondragover = e => { e.preventDefault(); drop.classList.add('on'); }; drop.ondragleave = () => drop.classList.remove('on');
+      drop.ondrop = e => { e.preventDefault(); drop.classList.remove('on'); up(e.dataTransfer.files); };
+      $$('[data-copy]').forEach(b => b.onclick = () => { navigator.clipboard.writeText(b.dataset.copy); toast(L('Link copied. Paste it into any image field.')); });
+      $$('[data-mdel]').forEach(b => b.onclick = async () => {
+        const m = MEDIA.find(x => x.id === +b.dataset.mdel);
+        if (JSON.stringify(C).includes(m.url) && !confirm(L('This file is used on the website. Delete anyway?'))) return;
+        if (!confirm(L('Delete this file?'))) return;
+        try { await api('/api/admin/media/' + m.id, { method: 'DELETE' }); await loadMedia(); redraw(); } catch (x) { toast(x.message); }
+      });
+    },
+  },
+  team: {
+    title: 'Team', sub: 'Who can sign in to this admin panel.',
+    load: async () => { D.team = ME.owner ? (await api('/api/admin/team')).team : []; },
+    draw: () => `${ME.owner ? `<div class="panel"><h3>${L('Team members')}</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>${L('Name')}</th><th>${L('Email')}</th><th>${L('Role')}</th><th>${L('Status')}</th><th></th></tr></thead><tbody>${D.team.map(u => `<tr>
+       <td>${esc(u.name || '—')}</td><td>${esc(u.email)}</td><td>${L(u.role === 'admin' ? 'Owner' : 'Staff')}</td><td>${u.status === 'disabled' ? `<span class="badge">${L('Turned off')}</span>` : L('Active')}</td>
+       <td class="ta-r nowrap">${u.role === 'staff' ? `<button class="btn sm ghost" type="button" data-tp="${u.id}">${L('New password')}</button> <button class="btn sm ghost" type="button" data-ta="${u.id}" data-on="${u.status === 'disabled'}">${L(u.status === 'disabled' ? 'Turn on' : 'Turn off')}</button> <button class="ib del" type="button" data-td="${u.id}" aria-label="${L('Delete')}" title="${L('Delete')}">✕</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
+      <h3 style="margin-top:20px">${L('Add a staff member')}</h3><form class="row2" id="tf" novalidate><label class="af">${L('Name')}<input name="name"></label><label class="af">${L('Email')}<input name="email" type="email" autocomplete="off"></label>
+       <label class="af">${L('Password (min 8 characters)')}<input name="password" type="text" autocomplete="new-password"></label><div style="display:flex;align-items:flex-end"><button class="btn sm" type="submit">${L('Add')}</button></div></form>
+      <p class="small mute" style="margin-top:10px">${L('Staff can do everything except manage the team. Every change is recorded in History with their email.')}</p></div>` : `<p class="note small">${L('Only the owner can add or remove team members.')}</p>`}
+      <div class="panel"><h3>${L('My password')}</h3><form class="row2" id="pf" novalidate><label class="af">${L('Current password')}<input name="current" type="password" autocomplete="current-password"></label><label class="af">${L('New password (min 8 characters)')}<input name="next" type="password" autocomplete="new-password"></label><div><button class="btn sm" type="submit">${L('Change password')}</button></div></form></div>`,
+    bind() {
+      const tf = $('#tf'); if (tf) tf.onsubmit = async e => { e.preventDefault(); try { await api('/api/admin/team', { method: 'POST', body: Object.fromEntries(new FormData(tf)) }); toast(L('Staff member added. Give them the email and password.')); await SECTIONS.team.load(); redraw(); } catch (x) { toast(x.message); } };
+      $$('[data-tp]').forEach(b => b.onclick = async () => { const pw = prompt(L('New password (min 8 characters)')); if (!pw) return; try { await api('/api/admin/team/' + b.dataset.tp, { method: 'PATCH', body: { password: pw } }); toast(L('Password changed.')); } catch (x) { toast(x.message); } });
+      $$('[data-ta]').forEach(b => b.onclick = async () => { try { await api('/api/admin/team/' + b.dataset.ta, { method: 'PATCH', body: { active: b.dataset.on === 'true' } }); await SECTIONS.team.load(); redraw(); } catch (x) { toast(x.message); } });
+      $$('[data-td]').forEach(b => b.onclick = async () => { if (!confirm(L('Remove this staff member?'))) return; try { await api('/api/admin/team/' + b.dataset.td, { method: 'DELETE' }); await SECTIONS.team.load(); redraw(); } catch (x) { toast(x.message); } });
+      $('#pf').onsubmit = async e => { e.preventDefault(); const f = e.target; try { await api('/api/auth/password', { method: 'POST', body: { current: f.current.value, next: f.next.value } }); f.reset(); toast(L('Password changed.')); } catch (x) { toast(x.message); } };
+    },
+  },
+  history: {
+    title: 'History', sub: 'Who changed what, and earlier versions you can bring back.',
+    load: async () => { const [a, h] = await Promise.all([api('/api/admin/activity'), api('/api/admin/history' + (HI.key ? '?key=' + HI.key : ''))]); D.activity = a.activity; D.history = h.history; },
+    draw: () => `<div class="row2" style="align-items:start"><div class="panel"><h3>${L('Saved versions')}</h3>
+      <select id="hk" style="min-height:40px;margin-bottom:12px"><option value="">${L('All sections')}</option>${Object.entries(KEY_NAMES).map(([k, t]) => `<option value="${k}"${k === HI.key ? ' selected' : ''}>${L(t)}</option>`).join('')}</select>
+      ${D.history.length ? `<div class="tbl-wrap"><table class="tbl"><tbody>${D.history.map(h => `<tr><td><b>${L(KEY_NAMES[h.key] || h.key)}</b><div class="small mute">${when(h.at)} · ${esc(h.by || '')}</div><div class="small">${esc(/^Restored/.test(h.note || '') && LANG === 'ru' ? 'Возвращена версия от ' + h.note.slice(22) : L(h.note || ''))}</div></td><td class="ta-r"><button class="btn sm ghost" type="button" data-hr="${h.id}">${L('Restore')}</button></td></tr>`).join('')}</tbody></table></div>` : `<p class="mute small">${L('No saved versions yet. The site uses the original content.')}</p>`}
+      ${HI.key ? `<button class="btn sm ghost" type="button" id="hreset" style="margin-top:12px">${L('Reset this section to the original')}</button>` : ''}</div>
+     <div class="panel"><h3>${L('Activity')}</h3>${D.activity.length ? `<div class="tbl-wrap"><table class="tbl"><tbody>${D.activity.map(a => `<tr><td class="small nowrap mute">${when(a.at)}</td><td class="small"><b>${esc(a.by || '')}</b><br>${esc(LANG === 'ru' ? L(a.action) : ACTION_EN[a.action] || a.action)} ${esc(L(KEY_NAMES[a.detail] || a.detail || ''))}</td></tr>`).join('')}</tbody></table></div>` : `<p class="mute small">${L('Nothing yet.')}</p>`}</div></div>`,
+    bind() {
+      $('#hk').onchange = async e => { HI.key = e.target.value; await SECTIONS.history.load(); redraw(); };
+      $$('[data-hr]').forEach(b => b.onclick = async () => {
+        const h = D.history.find(x => x.id === +b.dataset.hr);
+        if (dirty.has(h.key) && !confirm(L('You have unsaved changes in this section. They will be replaced. Continue?'))) return;
+        if (!confirm(L('Bring back this version? The website changes right away.'))) return;
+        try { const r = await api(`/api/admin/history/${h.id}/restore`, { method: 'POST' }); C[r.key] = r.value; C0[r.key] = clone(r.value); dirty.delete(r.key); savebar(); toast(L('Version restored.')); await SECTIONS.history.load(); redraw(); } catch (x) { toast(x.message); }
+      });
+      const rs = $('#hreset'); if (rs) rs.onclick = async () => {
+        if (!confirm(L('Reset this section to the original content? The current version stays in History.'))) return;
+        try { const r = await api('/api/admin/content/' + HI.key, { method: 'DELETE' }); C[HI.key] = r.value; C0[HI.key] = clone(r.value); dirty.delete(HI.key); savebar(); toast(L('Reset done.')); await SECTIONS.history.load(); redraw(); } catch (x) { toast(x.message); }
+      };
+    },
+  },
+  help: {
+    title: 'Help', sub: 'How the admin panel works.',
+    draw: () => `<div class="panel" style="max-width:820px"><div class="rich">${md(L(HELP_TEXT))}</div></div>`,
+  },
+  checks: {
+    title: 'Data checks', sub: 'Notes from checking the official PDFs.',
+    load: async () => { if (!D.flags) await SECTIONS.prices.load(); },
+    draw: () => `<div class="panel"><p class="mute small" style="margin:0 0 12px">${L('All 30 kit totals match their component lists. These items need the owner\'s review:')}</p><ul class="flags">${(D.flags || []).map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>`,
+  },
+};
+const PR = { tab: 'styles', sel: 0 }, OR = { filter: 'open', open: null }, PRQ = { q: '' }, HI = { key: '' };
+SECTIONS.products.redrawOnSelect = false;
+
+function orderDetail(o) {
+  const c = o.customer;
+  return `<div class="odet"><div><h4>${L('Customer')}</h4><p>${esc(c.name)}${c.company ? ` · ${esc(c.company)}` : ''}<br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a> · <a href="mailto:${esc(c.email)}">${esc(c.email)}</a>${c.street ? `<br>${esc(c.street)}, ${esc(c.city)}, ${esc(c.state)} ${esc(c.zip)}` : ''}</p>${c.notes ? `<h4>${L('Message')}</h4><p style="white-space:pre-wrap">${esc(c.notes)}</p>` : ''}</div>
+ <div><h4>${L('Items')}</h4>${o.items.length ? '' : `<p class="mute small">${L('No product selected — see the message.')}</p>`}<table class="tbl">${o.items.map(i => `<tr><td>${i.qty} ×</td><td>${esc(i.name)}<div class="small mute">${esc(i.sku)}${i.color ? ' · ' + esc(i.color) : ''}</div></td><td class="ta-r">${money(i.lineTotal)}</td></tr>`).join('')}<tr><td></td><td><b>${L('Subtotal')}</b></td><td class="ta-r"><b>${o.subtotal == null ? L('To quote') : usd(o.subtotal)}</b></td></tr></table>
+ <p class="small mute">${L('Check availability, final price, delivery and tax before confirming.')}</p></div>
+ <div><h4>${L('Update status')}</h4><select id="oStatus">${D.statuses.map(s => `<option value="${esc(s)}"${s === o.status ? ' selected' : ''}>${esc(L(s))}</option>`).join('')}</select>
+ <textarea id="oNote" placeholder="${L('Internal note (e.g. called customer, stock checked)')}" style="margin-top:8px"></textarea><button class="btn sm" type="button" id="saveOrder" style="margin-top:8px">${L('Save')}</button>
+ <h4 style="margin-top:14px">${L('History')}</h4><ul class="hist">${o.events.map(e => `<li><span class="small mute">${when(e.at)} · ${esc(e.by || '')}</span><br>${e.status ? `<b>${esc(L(e.status))}</b> ` : ''}${esc(e.note || '')}</li>`).join('')}</ul></div></div>`;
+}
+
+document.body.insertAdjacentHTML('beforeend', `<datalist id="links">${LINKS.map(l => `<option value="${l}">`).join('')}</datalist>`);
+boot();

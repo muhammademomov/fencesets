@@ -1,0 +1,139 @@
+/* Russian labels for the admin panel. English is the default; the website itself stays English. */
+const HELP_TEXT = `**How it works**
+Everything on the website is edited here. Changes show in the live preview at once, but the website changes only after you press **Save & publish** at the top. Until then you can press **Discard**.
+
+**Pages**
+Each page (Home, DIY, Contractors, Support) is a list of blocks. Click a block on the left to edit its texts, pictures and buttons.
+- ↑ ↓ move a block, ◉ hides or shows it, ⧉ duplicates it, ✕ deletes it.
+- "Add a block" puts a new block below the selected one.
+- Text formatting: **bold** with two stars, links as [text](page.html), an empty line starts a new paragraph, lines starting with "- " become a list.
+
+**Pictures and video**
+Upload files in Media library, or press **Choose** next to any picture field and upload right there. Photos up to 15 MB, video (MP4) up to 80 MB.
+
+**Products**
+Fence styles, sizes, gates, colors and parts. "Hide from the website" removes a product from the site without deleting it. A new SKU shows "Request a Quote" until you enter a price in Prices.
+
+**Prices**
+Contractor prices come from the official 2026 price list and are visible only to approved contractors. Homeowners see a price only when you enter a retail price.
+
+**Mistakes**
+Every save is kept in History. Pick a version and press **Restore**, or reset a section to the original content.
+
+**Team**
+The owner adds staff with an email and password, can change their password or turn the account off. Staff can do everything except manage the team.`;
+
+const ADMIN_RU = {
+  [HELP_TEXT]: `**Как это работает**
+Здесь редактируется всё на сайте. Изменения сразу видны в живом просмотре, но на сайте они появятся только после кнопки **Сохранить и опубликовать** вверху. До этого можно нажать **Отменить**.
+
+**Страницы**
+Каждая страница (Главная, DIY, Подрядчики, Поддержка) — это список блоков. Нажмите на блок слева, чтобы изменить тексты, картинки и кнопки.
+- ↑ ↓ — переместить блок, ◉ — скрыть или показать, ⧉ — дублировать, ✕ — удалить.
+- «Добавить блок» вставляет новый блок под выбранным.
+- Оформление текста: **жирный** — двумя звёздочками, ссылка — [текст](page.html), пустая строка — новый абзац, строки с «- » — список.
+
+**Фото и видео**
+Загружайте файлы в «Медиатеке» или нажмите **Выбрать** рядом с любым полем картинки и загрузите прямо там. Фото до 15 МБ, видео (MP4) до 80 МБ.
+
+**Товары**
+Стили заборов, размеры, калитки, цвета и детали. «Скрыть на сайте» убирает товар с сайта, не удаляя его. Новый артикул (SKU) показывает «Request a Quote», пока вы не укажете цену в разделе «Цены».
+
+**Цены**
+Цены для подрядчиков взяты из официального прайса 2026 и видны только одобренным подрядчикам. Частные покупатели видят цену, только если вы укажете розничную цену.
+
+**Ошибки**
+Каждое сохранение хранится в «Истории». Выберите версию и нажмите **Вернуть**, или сбросьте раздел к исходному варианту.
+
+**Команда**
+Владелец добавляет сотрудников (email и пароль), может сменить им пароль или отключить доступ. Сотрудники могут всё, кроме управления командой.`,
+  'Sales': 'Продажи', 'Website': 'Сайт', 'Account': 'Аккаунт',
+  'The server is not reachable. The admin panel needs the FenceSets server running.': 'Сервер недоступен. Админке нужен запущенный сервер FenceSets.',
+  'Team sign in': 'Вход для команды', 'This account has no admin access.': 'У этого аккаунта нет доступа к админке.', 'Email': 'Email', 'Password': 'Пароль', 'Sign in': 'Войти',
+  'Owner': 'Владелец', 'Staff': 'Сотрудник', 'Open website': 'Открыть сайт', 'Sign out': 'Выйти', 'You have unsaved changes. Sign out anyway?': 'Есть несохранённые изменения. Всё равно выйти?',
+  'Unsaved changes': 'Не сохранено', 'Discard': 'Отменить', 'Save & publish': 'Сохранить и опубликовать', 'All changes are published': 'Все изменения опубликованы',
+  'Discard all unsaved changes?': 'Отменить все несохранённые изменения?', 'Saving…': 'Сохраняю…', 'Saved. The website is updated.': 'Сохранено. Сайт обновлён.',
+  'Live preview': 'Живой просмотр', 'Desktop': 'Компьютер', 'Phone': 'Телефон', 'Open': 'Открыть', 'Show preview': 'Показать просмотр', 'Hide preview': 'Скрыть просмотр',
+  'Formatting: **bold**, [link text](page.html), empty line = new paragraph, "- " = list': 'Оформление: **жирный**, [текст ссылки](page.html), пустая строка = новый абзац, «- » = список',
+  'Choose': 'Выбрать', 'Add': 'Добавить', 'Item': 'Пункт', 'Move up': 'Выше', 'Move down': 'Ниже', 'Delete': 'Удалить', 'Delete this item?': 'Удалить этот пункт?', 'Add item': 'Добавить пункт',
+  'Choose an image': 'Выберите картинку', 'Choose a video': 'Выберите видео', 'Choose a file': 'Выберите файл', 'Upload new': 'Загрузить новый', 'Close': 'Закрыть',
+  'Uploaded files': 'Загруженные файлы', 'Nothing uploaded yet.': 'Пока ничего не загружено.', 'Files already on the site': 'Файлы, которые уже есть на сайте', 'Uploading…': 'Загружаю…', 'Uploaded': 'Загружено',
+  'Duplicate': 'Дублировать', 'Hide': 'Скрыть', 'Show': 'Показать', 'Add a block': 'Добавить блок', 'Add below the selected block': 'Добавить под выбранным блоком',
+  'Page in Google': 'Страница в Google', 'This page has no blocks. Add one on the left.': 'На странице нет блоков. Добавьте блок слева.', 'Hidden': 'Скрыт', 'Spacing and anchor': 'Отступы и якорь',
+  'Delete this block?': 'Удалить этот блок?', 'Video': 'Видео', 'Steps': 'Шаги', 'Concrete mount (Support page)': 'Монтаж на бетон (страница Поддержка)', 'Calculation method': 'Метод расчёта',
+  'Formula': 'Формула', 'kits': 'комплектов', 'length': 'длина', 'Example': 'Пример', 'Texts': 'Тексты', 'Open the calculator': 'Открыть калькулятор', '(shows the published version)': '(показывает опубликованную версию)',
+  'Contacts': 'Контакты', 'Brand': 'Бренд', 'Top menu': 'Верхнее меню', 'Footer': 'Подвал сайта', 'Short page texts': 'Короткие тексты страниц', 'Page texts': 'Тексты страниц',
+  'sizes': 'размера', 'Add style': 'Добавить стиль', 'Move': 'Сдвинуть', 'no SKU': 'нет артикула',
+  'Customers choose one of these colors in a request. Only change them if the official color list changes.': 'Покупатели выбирают один из этих цветов в заявке. Меняйте их, только если изменится официальный список цветов.',
+  'New style added as hidden. Fill in the SKU and photo, then untick "Hide".': 'Новый стиль добавлен скрытым. Заполните артикул и фото, затем снимите галочку «Скрыть».',
+  'Delete this style and all its sizes? Tip: "Hide from the website" keeps it for later.': 'Удалить этот стиль и все его размеры? Совет: «Скрыть на сайте» сохранит его на потом.',
+  'Reference': 'Номер', 'Received': 'Получено', 'Customer': 'Клиент', 'Type': 'Тип', 'Items': 'Товары', 'Subtotal': 'Сумма', 'Status': 'Статус', 'Contractor': 'Подрядчик', 'To quote': 'Расчёт',
+  'No order requests here.': 'Здесь нет заявок.', 'Order updated.': 'Заявка обновлена.', 'Company': 'Компания', 'Contact': 'Контакт', 'Business': 'Бизнес', 'Applied': 'Подана', 'Approve': 'Одобрить', 'Reject': 'Отклонить',
+  'Approve this contractor?': 'Одобрить этого подрядчика?', 'Reject this contractor?': 'Отклонить этого подрядчика?',
+  'Check the EIN and business details before approving.': 'Перед одобрением проверьте EIN и данные компании.', 'No applications yet.': 'Заявок пока нет.', 'Saved.': 'Сохранено.',
+  'Without a retail price the website shows "Request a Quote". Contractor prices are visible only to approved contractors.': 'Без розничной цены сайт показывает «Request a Quote». Цены подрядчиков видят только одобренные подрядчики.',
+  'Search by name or SKU': 'Поиск по названию или артикулу', 'Product': 'Товар', 'Price list': 'По прайсу', 'Contractor price': 'Цена подрядчика', 'Retail price (public)': 'Розничная цена (на сайте)', 'Quote': 'Расчёт', 'Save': 'Сохранить', 'Price saved': 'Цена сохранена',
+  'Drop files here or click to upload': 'Перетащите файлы сюда или нажмите, чтобы загрузить', 'Photos up to 15 MB, videos up to 80 MB, PDF up to 30 MB': 'Фото до 15 МБ, видео до 80 МБ, PDF до 30 МБ',
+  'Copy link': 'Копировать ссылку', 'Link copied. Paste it into any image field.': 'Ссылка скопирована. Вставьте её в любое поле картинки.', 'This file is used on the website. Delete anyway?': 'Этот файл используется на сайте. Всё равно удалить?', 'Delete this file?': 'Удалить этот файл?',
+  'Team members': 'Участники команды', 'Name': 'Имя', 'Role': 'Роль', 'Turned off': 'Отключён', 'Active': 'Активен', 'New password': 'Новый пароль', 'Turn on': 'Включить', 'Turn off': 'Отключить',
+  'Add a staff member': 'Добавить сотрудника', 'Password (min 8 characters)': 'Пароль (мин. 8 символов)',
+  'Staff can do everything except manage the team. Every change is recorded in History with their email.': 'Сотрудники могут всё, кроме управления командой. Каждое изменение записывается в «Историю» с их email.',
+  'Only the owner can add or remove team members.': 'Добавлять и удалять сотрудников может только владелец.', 'My password': 'Мой пароль', 'Current password': 'Текущий пароль', 'New password (min 8 characters)': 'Новый пароль (мин. 8 символов)', 'Change password': 'Сменить пароль',
+  'Staff member added. Give them the email and password.': 'Сотрудник добавлен. Передайте ему email и пароль.', 'Password changed.': 'Пароль изменён.', 'Remove this staff member?': 'Удалить этого сотрудника?',
+  'Saved versions': 'Сохранённые версии', 'All sections': 'Все разделы', 'Restore': 'Вернуть', 'No saved versions yet. The site uses the original content.': 'Сохранённых версий пока нет. На сайте исходный вариант.',
+  'Reset this section to the original': 'Сбросить раздел к исходному', 'Activity': 'Действия', 'Nothing yet.': 'Пока ничего.',
+  'You have unsaved changes in this section. They will be replaced. Continue?': 'В этом разделе есть несохранённые изменения. Они будут заменены. Продолжить?',
+  'Bring back this version? The website changes right away.': 'Вернуть эту версию? Сайт изменится сразу.', 'Version restored.': 'Версия возвращена.',
+  'Reset this section to the original content? The current version stays in History.': 'Сбросить раздел к исходному варианту? Текущая версия останется в «Истории».', 'Reset done.': 'Сброшено.',
+  "All 30 kit totals match their component lists. These items need the owner's review:": 'Суммы всех 30 комплектов совпадают со списками деталей. Эти пункты должен проверить владелец:',
+  'Message': 'Сообщение', 'No product selected — see the message.': 'Товар не выбран — см. сообщение.', 'Check availability, final price, delivery and tax before confirming.': 'Перед подтверждением проверьте наличие, итоговую цену, доставку и налог.',
+  'Update status': 'Изменить статус', 'Internal note (e.g. called customer, stock checked)': 'Внутренняя заметка (например: позвонили клиенту, проверили склад)', 'History': 'История',
+  'Buttons': 'Кнопки', 'Add button': 'Добавить кнопку', 'Button text': 'Текст кнопки', 'Link': 'Ссылка', 'Style': 'Вид', 'Green (main)': 'Зелёная (основная)', 'White with border': 'Белая с рамкой', 'White': 'Белая', 'Green tint': 'Светло-зелёная',
+  'Small label above the title': 'Маленькая надпись над заголовком', 'Title': 'Заголовок', 'Text under the title': 'Текст под заголовком', 'Link on the right: text': 'Ссылка справа: текст', 'Link on the right: address': 'Ссылка справа: адрес',
+  'Anchor': 'Якорь', '(for links like page.html#anchor)': '(для ссылок вида page.html#якорь)', 'Extra space above': 'Дополнительный отступ сверху', 'White background band': 'Белая полоса фона',
+  'Top banner': 'Главный баннер', 'Title, green part': 'Заголовок, зелёная часть', 'Subtitle': 'Подзаголовок', 'Text': 'Текст', 'Image': 'Картинка', 'Image description (for Google and screen readers)': 'Описание картинки (для Google и незрячих)',
+  'Choice cards (DIY / Contractor)': 'Карточки выбора (DIY / Подрядчик)', 'Add card': 'Добавить карточку', 'Small label': 'Маленькая надпись', 'Link text': 'Текст ссылки', 'Badges': 'Значки',
+  'Style tiles': 'Плитки стилей', 'Shows one tile per product category from Products.': 'Показывает по одной плитке на каждую категорию из раздела «Товары».', 'Cards': 'Карточки', 'Card look': 'Вид карточек', 'Columns': 'Колонки',
+  'Benefits': 'Преимущества', 'Info blocks': 'Инфо-блоки', 'Dark band': 'Тёмная полоса', 'Button': 'Кнопка', 'List on the right': 'Список справа', 'FAQ': 'Вопросы (FAQ)',
+  'Questions are edited in the FAQ section.': 'Вопросы редактируются в разделе «Вопросы (FAQ)».', 'How many questions to show (empty = all)': 'Сколько вопросов показать (пусто = все)',
+  'Contact bar': 'Полоса контактов', 'Phone, email and address come from Site settings.': 'Телефон, email и адрес берутся из «Настроек сайта».', 'Show address': 'Показать адрес',
+  'Product grid': 'Сетка товаров', 'Products come from the Products section.': 'Товары берутся из раздела «Товары».', 'Category filter buttons': 'Кнопки-фильтры по категориям', 'Show price or "Request a Quote"': 'Показывать цену или «Request a Quote»',
+  'Show SKUs instead of heights': 'Показывать артикулы вместо высот', 'Show the gates card below': 'Показать карточку калиток ниже', 'Installation': 'Установка',
+  'The video and steps are edited in the Installation section.': 'Видео и шаги редактируются в разделе «Установка».', 'Show video': 'Показать видео', 'Show steps': 'Показать шаги', 'Show concrete-mount steps': 'Показать шаги монтажа на бетон',
+  'Image + text': 'Картинка + текст', 'Image on the right': 'Картинка справа', 'In a white card': 'В белой карточке', 'Narrow column': 'Узкая колонка',
+  'Contractor application form': 'Форма заявки подрядчика', 'Applications arrive in Contractors.': 'Заявки приходят в раздел «Подрядчики».', 'Message after sending': 'Сообщение после отправки', 'Business types': 'Виды бизнеса',
+  'Pages': 'Страницы', 'Change texts, images and buttons, move blocks, hide or add them. The preview updates as you type.': 'Меняйте тексты, картинки и кнопки, двигайте, скрывайте и добавляйте блоки. Просмотр обновляется сразу.',
+  'Home': 'Главная', 'DIY': 'DIY', 'Contractors': 'Подрядчики', 'Support': 'Поддержка',
+  'Browser tab title': 'Заголовок вкладки', 'Google description': 'Описание для Google', 'Questions and answers. They show on Support and (first few) on Home.': 'Вопросы и ответы. Показываются на «Поддержке» и (первые несколько) на «Главной».',
+  'Questions': 'Вопросы', 'Add question': 'Добавить вопрос', 'Question': 'Вопрос', 'Answer': 'Ответ',
+  'Installation video and step-by-step instructions (DIY and Support pages).': 'Видео установки и пошаговая инструкция (страницы DIY и Поддержка).', 'Add step': 'Добавить шаг', 'Picture': 'Картинка',
+  'Video file (MP4)': 'Видеофайл (MP4)', 'Cover picture': 'Обложка видео', 'Warning under the steps': 'Предупреждение под шагами',
+  'Calculator': 'Калькулятор', 'How the fence calculator counts kits, and its texts.': 'Как калькулятор считает комплекты, и его тексты.', 'Section width, feet': 'Ширина секции, футы', 'Extra for cuts and spares, %': 'Запас на подрезку, %',
+  'Intro': 'Вступление', 'Option 1: name': 'Вариант 1: название', 'Option 1: hint': 'Вариант 1: подсказка', 'Option 2: name': 'Вариант 2: название', 'Option 2: hint': 'Вариант 2: подсказка', 'Option 2: message': 'Вариант 2: сообщение', 'Option 2: help text': 'Вариант 2: пояснение', 'Note about end posts': 'Заметка о концевых столбах',
+  'Site settings': 'Настройки сайта', 'Contacts, menu, footer and short page texts.': 'Контакты, меню, подвал и короткие тексты страниц.', 'Address': 'Адрес', 'Company name': 'Название компании', 'Logo': 'Логотип', 'Catalog PDF': 'Каталог PDF', 'Note about colors': 'Заметка о цветах',
+  'Add menu link': 'Добавить пункт меню', 'Page': 'Страница', 'Button on the right': 'Кнопка справа', 'About text': 'Текст «О компании»', 'Company name after ©': 'Название после ©', 'Link columns': 'Колонки ссылок', 'Add column': 'Добавить колонку', 'Column': 'Колонка', 'Column title': 'Заголовок колонки', 'Links': 'Ссылки', 'Add link': 'Добавить ссылку',
+  'Shop page: title': 'Магазин: заголовок', 'Shop page: intro': 'Магазин: вступление', 'Gates page: title': 'Калитки: заголовок', 'Gates page: intro': 'Калитки: вступление', 'Gates page: posts warning': 'Калитки: предупреждение о столбах',
+  'Quote form: title': 'Форма заявки: заголовок', 'Quote form: intro': 'Форма заявки: вступление', 'Quote form: note': 'Форма заявки: примечание', 'Quote form: after sending': 'Форма заявки: после отправки', 'Price label when no price': 'Надпись, когда нет цены', 'Hint under that label': 'Подсказка под надписью',
+  'Products': 'Товары', 'Fence styles, sizes, photos, gates, colors and parts. New SKUs show "Request a Quote" until you set a price in Prices.': 'Стили заборов, размеры, фото, калитки, цвета и детали. Новые артикулы показывают «Request a Quote», пока вы не укажете цену в «Ценах».',
+  'Category': 'Категория', 'Hide from the website': 'Скрыть на сайте', 'Web address name': 'Имя в адресе', '(product.html?style=…)': '(product.html?style=…)', 'Code': 'Код', 'Color in the main photo': 'Цвет на главном фото', 'Main photo': 'Главное фото', 'Description': 'Описание',
+  "Sizes (one kit = one 6' section)": 'Размеры (один комплект = одна секция 6 футов)', 'Add size': 'Добавить размер', 'SKU': 'Артикул (SKU)', 'Height, ft': 'Высота, футы', 'Width, ft': 'Ширина, футы', 'Boards in kit': 'Досок в комплекте', 'Photo': 'Фото', 'Hide this size': 'Скрыть этот размер',
+  'What is in the kit': 'Что в комплекте', 'Add part': 'Добавить деталь', 'Part': 'Деталь', 'Quantity': 'Количество', 'Gate kits': 'Комплекты калиток', 'Add gate kit': 'Добавить калитку', 'Size': 'Размер', 'Use': 'Назначение',
+  'Infill options': 'Варианты заполнения', 'Add option': 'Добавить вариант', 'Infill type': 'Тип заполнения', 'Frame-only kits': 'Только рамы', 'Add frame kit': 'Добавить раму',
+  'Board colors': 'Цвета досок', 'Add color': 'Добавить цвет', 'Color': 'Цвет', 'Sample photo': 'Фото образца', 'Categories': 'Категории', 'Add category': 'Добавить категорию', '(shop.html?cat=…)': '(shop.html?cat=…)',
+  'Tile photo': 'Фото плитки', '(empty = first style photo)': '(пусто = фото первого стиля)', 'Parts sold separately': 'Детали отдельно', 'Unit': 'Единица',
+  'Fence styles': 'Стили заборов', 'Gates': 'Калитки', 'Colors': 'Цвета', 'Parts': 'Детали',
+  'Order requests': 'Заявки', 'Quote requests from the website. Nothing is charged online.': 'Заявки с сайта. Онлайн ничего не списывается.',
+  'Contractor applications. Approved contractors see contractor prices.': 'Заявки подрядчиков. Одобренные подрядчики видят свои цены.', 'Prices': 'Цены',
+  'Contractor prices come from the official 2026 price list. Homeowners see a price only if you enter a retail price.': 'Цены подрядчиков — из официального прайса 2026. Частные покупатели видят цену, только если вы укажете розничную.',
+  'Media library': 'Медиатека', 'Upload photos (JPG, PNG, WEBP), videos (MP4) and PDFs, then choose them in any image field.': 'Загружайте фото (JPG, PNG, WEBP), видео (MP4) и PDF, а потом выбирайте их в любом поле картинки.',
+  'Team': 'Команда', 'Who can sign in to this admin panel.': 'Кто может входить в админку.', 'Who changed what, and earlier versions you can bring back.': 'Кто что менял, и прошлые версии, которые можно вернуть.',
+  'Help': 'Помощь', 'How the admin panel works.': 'Как работает админка.', 'Data checks': 'Проверка данных', 'Notes from checking the official PDFs.': 'Заметки по проверке официальных PDF.',
+  'Open requests': 'Открытые', 'All': 'Все',
+  'New Request': 'Новая заявка', 'Pending Manual Review': 'На проверке', 'Confirmed': 'Подтверждена', 'Awaiting Payment': 'Ждёт оплаты', 'Paid': 'Оплачена', 'Processing': 'В работе', 'Shipped': 'Отправлена', 'Completed': 'Выполнена', 'Cancelled': 'Отменена',
+  'pending': 'ожидает', 'approved': 'одобрен', 'rejected': 'отклонён',
+  'Saved': 'Сохранено', 'Reset to original': 'Сброшено к исходному',
+  'content.restored': 'вернул(а) версию', 'content.saved': 'сохранил(а)', 'content.reset': 'сбросил(а)', 'media.upload': 'загрузил(а) файл', 'media.delete': 'удалил(а) файл', 'team.add': 'добавил(а) сотрудника', 'team.update': 'изменил(а) сотрудника', 'team.remove': 'удалил(а) сотрудника',
+  'order.update': 'обновил(а) заявку', 'contractor.approved': 'одобрил(а) подрядчика', 'contractor.rejected': 'отклонил(а) подрядчика', 'contractor.pending': 'вернул(а) подрядчика на проверку', 'price.update': 'изменил(а) цену', 'password.changed': 'сменил(а) пароль',
+};
+const ACTION_EN = { 'content.saved': 'saved', 'content.restored': 'restored a version of', 'content.reset': 'reset', 'media.upload': 'uploaded', 'media.delete': 'deleted file', 'team.add': 'added staff member', 'team.update': 'changed staff member', 'team.remove': 'removed staff member',
+  'order.update': 'updated order', 'contractor.approved': 'approved contractor', 'contractor.rejected': 'rejected contractor', 'contractor.pending': 'set contractor to pending', 'price.update': 'changed price', 'password.changed': 'changed password' };

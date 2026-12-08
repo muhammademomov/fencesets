@@ -12,72 +12,13 @@
 </head>
 <body>
 <header id="hdr"></header>
-<main>
-<section class="hero"><div class="wrap hero-g">
- <div>
-  <div class="eyebrow">Contractor Program</div>
-  <h1>Better Projects. <span class="acc">Better Pricing.</span></h1>
-  <p class="desc" style="margin-top:16px">Contractor pricing on complete section kits for contractors, builders and dealers. Apply once — after approval, our team sends you the contractor price list and handles your bulk orders.</p>
-  <div class="cta"><a class="btn" href="#apply">Apply Now</a><a class="btn ghost" href="quote.html">Get a Quote</a></div>
- </div>
- <img class="hero-img" src="img/cat/hero-about.jpg" alt="Long composite fence run installed beside a house">
-</div></section>
-
-<section style="padding-top:0"><div class="wrap">
- <div class="sec-h"><h2>How it works</h2></div>
- <div class="g4 how">
-  <div class="card"><h3>Apply</h3><p>Company details and EIN. Takes about 2 minutes.</p></div>
-  <div class="card"><h3>We verify</h3><p>Our team reviews your business information.</p></div>
-  <div class="card"><h3>Get approved</h3><p>We send you contractor pricing on every kit, gate and part.</p></div>
-  <div class="card"><h3>Order in bulk</h3><p>Send bulk orders through the quote form or call our team.</p></div>
- </div>
-</div></section>
-
-<section style="padding-top:0"><div class="wrap">
- <div class="sec-h"><div><h2>Product catalog</h2><p>10 styles, each in 4', 5' and 6' heights with 6' wide sections. Contractor prices are shown after approval.</p></div><a class="link" href="${CONFIG.catalogPdf}" id="pdf" target="_blank" rel="noopener">Download catalog (PDF) →</a></div>
- <div class="g4" id="cat"></div>
-</div></section>
-
-<section id="apply" style="padding-top:0"><div class="wrap" style="max-width:820px">
- <div class="card pad">
-  <h2>Apply to the Contractor Program</h2>
-  <p class="mute" style="margin:8px 0 20px">For contractors, builders and dealers. We review every application.</p>
-  <form class="form" id="app" novalidate>
-   <label class="f full">Company name *<input name="company" autocomplete="organization" required></label>
-   <label class="f">First name *<input name="first_name" autocomplete="given-name" required></label>
-   <label class="f">Last name *<input name="last_name" autocomplete="family-name" required></label>
-   <label class="f">Business email *<input name="email" type="email" autocomplete="email" required></label>
-   <label class="f">Phone *<input name="phone" type="tel" autocomplete="tel" required></label>
-   <label class="f full">Business address *<input name="address" autocomplete="street-address" required placeholder="Street, city, state, ZIP"></label>
-   <label class="f">EIN *<input name="ein" inputmode="numeric" required placeholder="12-3456789"></label>
-   <label class="f">Business type *<select name="business_type" required><option value="">Select…</option><option>Fence contractor</option><option>General contractor / builder</option><option>Landscaper</option><option>Dealer / retailer</option><option>Property manager</option><option>Other</option></select></label>
-   <label class="f full">Website (optional)<input name="website" type="url" placeholder="https://"></label>
-   <div class="full"><button class="btn" type="submit" id="aBtn">Submit Application</button> <span class="err" id="aErr" role="alert"></span></div>
-  </form>
-  <div id="aOk" hidden></div>
- </div>
-</div></section>
-</main>
+<main id="page"></main>
 <footer id="ftr"></footer>
 <script src="catalog.js"></script>
+<script src="content.js"></script>
 <script src="data.js"></script>
 <script src="common.js"></script>
-<script>
-renderChrome('contractors');track('select_audience',{audience:'contractor'});
-$('#pdf').href=CONFIG.catalogPdf;
-$('#cat').innerHTML=CATALOG.styles.map(s=>`<a class="card pcard" href="product.html?style=${s.id}"><img src="${s.photo}" alt="" loading="lazy"><div class="b"><div class="meta">${CATEGORY(s.category).name} · ${s.variants.map(v=>v.sku).join(' · ')}</div><h3>${esc(s.name)}</h3><p>${esc(s.description)}</p></div></a>`).join('');
-$('#app').onsubmit=async e=>{e.preventDefault();const f=e.target,er=$('#aErr');er.textContent='';
- const req=['company','first_name','last_name','email','phone','address','ein','business_type','password'];const miss=req.find(n=>!f[n].value.trim());
- if(miss){er.textContent='Please fill in all required fields.';f[miss].focus();return}
- if(!/^\S+@\S+\.\S+$/.test(f.email.value)){er.textContent='Please enter a valid email.';f.email.focus();return}
- if(f.phone.value.replace(/\D/g,'').length<10){er.textContent='Please enter a phone number with at least 10 digits.';f.phone.focus();return}
- if(!/^\d{2}-?\d{7}$/.test(f.ein.value.trim())){er.textContent='EIN should be 9 digits, e.g. 12-3456789.';f.ein.focus();return}
- const b=$('#aBtn');b.disabled=true;
- try{await api('/api/auth/register',{method:'POST',body:Object.fromEntries(new FormData(f))});
-  track('contractor_apply');f.hidden=true;$('#aOk').hidden=false;
-  $('#aOk').innerHTML='<div class="note"><b>Application received.</b> Status: <b>Pending</b>. Our team will review your business information. After approval we contact you with contractor pricing.</div>'}
- catch(x){er.innerHTML=x.status&&x.status<500&&x.status!==404?esc(x.message):`Applications are not connected online yet. Please call <a href="tel:${CONFIG.tel}">${CONFIG.phone}</a>.`}
- finally{b.disabled=false}};
-</script>
+<script src="blocks.js"></script>
+<script>blockPage('contractors','contractors');track('view_contractors');</script>
 </body>
 </html>

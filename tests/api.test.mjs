@@ -96,3 +96,80 @@ test('static: serves site, blocks traversal and dotfiles', async () => {
   assert.equal((await fetch(base + '/%2e%2e/catalog/catalog.json')).status, 404);
   assert.equal((await fetch(base + '/.claude/launch.json')).status, 404);
 });
+
+const login = async (email = 'admin@test.local', password = 'admin-pass-123') => {
+  const a = client(); const r = await a('/api/auth/login', { method: 'POST', body: { email, password } }); assert.equal(r.status, 200); return a;
+};
+
+test('content: admin edits a page block, site serves it, history restores it', async () => {
+  const anon = client();
+  assert.equal((await anon('/api/admin/content')).status, 401);
+  const a = await login();
+  let r = await a('/api/admin/content'); assert.equal(r.status, 200);
+  const pages = r.data.content.pages, oldTitle = pages.home.blocks[0].title;
+  pages.home.blocks[0].title = 'New <b>title</b> test';
+  r = await a('/api/admin/content/pages', { method: 'PUT', body: { value: pages } }); assert.equal(r.status, 200);
+  let js = await (await fetch(base + '/content.js')).text();
+  assert.ok(js.includes('New \\u003cb>title'), 'content.js shows the saved title, with < escaped');
+  assert.ok(!js.includes('<b>'));
+  // invalid content rejected
+  r = await a('/api/admin/content/calculator', { method: 'PUT', body: { value: { sectionWidth: -1 } } }); assert.equal(r.status, 400);
+  r = await a('/api/admin/content/faq', { method: 'PUT', body: { value: [{ q: 'x' }] } }); assert.equal(r.status, 400);
+  // history: restore the first save of pages → then reset to original
+  r = await a('/api/admin/history?key=pages'); assert.ok(r.data.history.length >= 1);
+  r = await a('/api/admin/content/pages', { method: 'DELETE' }); assert.equal(r.status, 200); assert.equal(r.data.value.home.blocks[0].title, oldTitle);
+  const saved = (await a('/api/admin/history?key=pages')).data.history.find(h => h.note === 'Saved');
+  r = await a(`/api/admin/history/${saved.id}/restore`, { method: 'POST' }); assert.equal(r.status, 200); assert.equal(r.data.value.home.blocks[0].title, 'New <b>title</b> test');
+  await a('/api/admin/content/pages', { method: 'DELETE' });
+  r = await a('/api/admin/activity'); assert.ok(r.data.activity.some(x => x.action === 'content.saved' && x.by === 'admin@test.local'));
+});
+
+test('catalog: hidden styles leave the public catalog; generated files carry no prices', async () => {
+  const a = await login();
+  const cat0 = (await a('/api/admin/content')).data.content.catalog;
+  const c = structuredClone(cat0); c.styles[0].hidden = true;
+  let r = await a('/api/admin/content/catalog', { method: 'PUT', body: { value: c } }); assert.equal(r.status, 200);
+  const js = await (await fetch(base + '/catalog.js')).text();
+  assert.ok(!js.includes(`"id":"${c.styles[0].id}"`)); assert.ok(js.includes(`"id":"${c.styles[1].id}"`));
+  for (const v of cat.styles.flatMap(s => s.variants)) assert.ok(!js.includes(`:${v.price}`) && !js.includes(`"price"`), 'no prices in /catalog.js');
+  const dup = structuredClone(cat0); dup.styles[1].variants[0].sku = dup.styles[0].variants[0].sku;
+  r = await a('/api/admin/content/catalog', { method: 'PUT', body: { value: dup } }); assert.equal(r.status, 400);
+  await a('/api/admin/content/catalog', { method: 'DELETE' });
+});
+
+test('media: upload checks file type and content, serves the file, deletes it', async () => {
+  const a = await login();
+  const cookieClient = async (path, type, buf, extra = {}) => {
+    const lr = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'admin@test.local', password: 'admin-pass-123' }) });
+    const cookie = lr.headers.get('set-cookie').split(';')[0];
+    return fetch(base + path, { method: 'POST', headers: { 'Content-Type': type, Cookie: cookie, ...extra }, body: buf });
+  };
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40)]);
+  assert.equal((await cookieClient('/api/admin/media?name=x.png', 'image/png', png)).status, 403, 'needs the admin header');
+  assert.equal((await cookieClient('/api/admin/media', 'image/svg+xml', Buffer.from('<svg/>'), { 'X-FS-Admin': '1' })).status, 415);
+  assert.equal((await cookieClient('/api/admin/media', 'image/jpeg', png, { 'X-FS-Admin': '1' })).status, 400, 'content must match type');
+  const r = await cookieClient('/api/admin/media?name=fence.png', 'image/png', png, { 'X-FS-Admin': '1' }); assert.equal(r.status, 201);
+  const m = (await r.json()).media;
+  const f = await fetch(base + '/' + m.url); assert.equal(f.status, 200); assert.equal(f.headers.get('content-type'), 'image/png');
+  assert.equal((await fetch(base + '/uploads/../server/server.mjs')).status, 404);
+  assert.equal((await a(`/api/admin/media/${m.id}`, { method: 'DELETE' })).status, 200);
+  assert.equal((await fetch(base + '/' + m.url)).status, 404);
+});
+
+test('team: owner adds staff; staff edits content but not the team; turned-off staff cannot sign in', async () => {
+  const o = await login();
+  let r = await o('/api/admin/team', { method: 'POST', body: { email: 'staff@test.local', password: 'short', name: 'Sam' } }); assert.equal(r.status, 400);
+  r = await o('/api/admin/team', { method: 'POST', body: { email: 'staff@test.local', password: 'staff-pass-1', name: 'Sam' } }); assert.equal(r.status, 201);
+  const id = r.data.member.id;
+  const s = await login('staff@test.local', 'staff-pass-1');
+  assert.equal((await s('/api/admin/orders')).status, 200);
+  assert.equal((await s('/api/admin/team')).status, 403);
+  const faq = (await s('/api/admin/content')).data.content.faq;
+  assert.equal((await s('/api/admin/content/faq', { method: 'PUT', body: { value: faq } })).status, 200);
+  assert.equal((await s('/api/auth/password', { method: 'POST', body: { current: 'wrong', next: 'staff-pass-2' } })).status, 400);
+  assert.equal((await s('/api/auth/password', { method: 'POST', body: { current: 'staff-pass-1', next: 'staff-pass-2' } })).status, 200);
+  r = await o(`/api/admin/team/${id}`, { method: 'PATCH', body: { active: false } }); assert.equal(r.status, 200);
+  assert.equal((await s('/api/admin/orders')).status, 401, 'session ended');
+  const x = client(); assert.equal((await x('/api/auth/login', { method: 'POST', body: { email: 'staff@test.local', password: 'staff-pass-2' } })).status, 403);
+  assert.equal((await o(`/api/admin/team/${id}`, { method: 'DELETE' })).status, 200);
+});

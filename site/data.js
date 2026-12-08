@@ -1,13 +1,13 @@
 /* FenceSets — site config and catalog helpers.
-   Product data lives in catalog.js (generated from catalog/catalog.json).
+   Product data lives in catalog.js, texts and images in content.js (both editable in the admin panel).
    Prices are never stored in the site: they come from the server (/api/prices). */
+/* Contacts come from CONTENT.site (editable in the admin panel). */
 const CONFIG = {
-  phone: '(502) 919-7005', tel: '5029197005',
-  email: 'info@UnitedSourceGroupllc.com',
-  address: '1746 Watterson Trail, Jeffersontown, KY 40299',
+  phone: CONTENT.site.phone, tel: String(CONTENT.site.phone || '').replace(/\D/g, ''),
+  email: CONTENT.site.email,
+  address: CONTENT.site.address,
   api: '',                 // same origin; set to the server URL if the site is hosted elsewhere
-  warranty: '',            // not documented in the official catalog — fill in when the owner confirms
-  catalogPdf: 'fencesets-catalog-2026.pdf',
+  catalogPdf: CONTENT.site.catalogPdf,
 };
 
 const STYLE = id => CATALOG.styles.find(s => s.id === id);

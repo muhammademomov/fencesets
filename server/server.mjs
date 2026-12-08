@@ -8,8 +8,9 @@
 //   RESEND_API_KEY, NOTIFY_EMAIL, NOTIFY_FROM   optional: email notifications via Resend
 //   COOKIE_SECURE=1                set when served over HTTPS
 //   HOST (default 127.0.0.1)       set HOST=0.0.0.0 on a hosting platform
+//   UPLOADS_DIR (default next to the database)  photos/videos uploaded in the admin panel
 import http from 'node:http';
-import { readFileSync, existsSync, statSync, createReadStream, mkdirSync } from 'node:fs';
+import { readFileSync, existsSync, statSync, createReadStream, createWriteStream, mkdirSync, unlinkSync } from 'node:fs';
 import { join, dirname, normalize, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
@@ -21,20 +22,34 @@ const CATALOG = JSON.parse(readFileSync(join(ROOT, 'catalog/catalog.json'), 'utf
 const PORT = Number(process.env.PORT || 8787);
 const DB_PATH = process.env.DB_PATH || join(ROOT, 'server/data/fencesets.db');
 mkdirSync(dirname(DB_PATH), { recursive: true });
+const UPLOADS = process.env.UPLOADS_DIR || join(dirname(DB_PATH), 'uploads');
+mkdirSync(UPLOADS, { recursive: true });
 
 export const STATUSES = ['New Request', 'Pending Manual Review', 'Confirmed', 'Awaiting Payment', 'Paid', 'Processing', 'Shipped', 'Completed', 'Cancelled'];
 
-// ---------- catalog index (source prices from the official pricing PDF) ----------
-const ITEMS = new Map(); // sku -> {sku, kind, name, sourcePrice, ...}
-for (const s of CATALOG.styles) for (const v of s.variants)
-  ITEMS.set(v.sku, { sku: v.sku, kind: 'kit', name: `${s.name} Fence Kit (${v.height}' H × 6' W)`, style: s.id, height: v.height, sourcePrice: v.price, colorRequired: true });
-for (const k of CATALOG.gates.kits) for (const o of k.options)
-  ITEMS.set(o.sku, { sku: o.sku, kind: 'gate', name: `${k.name} Kit — ${o.label}`, sourcePrice: o.price, colorRequired: o.infill === 'composite' });
-for (const f of CATALOG.gates.frames)
-  ITEMS.set(f.sku, { sku: f.sku, kind: 'gate-frame', name: `${f.name} (${f.size}, frame only)`, sourcePrice: f.price, colorRequired: false });
-for (const c of CATALOG.components)
-  ITEMS.set(c.sku, { sku: c.sku, kind: 'part', name: c.name, sourcePrice: c.price, colorRequired: c.sku === 'USGF109' });
-const COLORS = new Set(CATALOG.colors.map(c => c.name));
+// ---------- catalog ----------
+// The public catalog (names, photos, SKUs — no prices) is editable in the admin panel. Default: site/catalog.js.
+// Source prices come only from the private catalog/catalog.json (official pricing PDF).
+const readJsConst = file => { const t = readFileSync(file, 'utf8'); return JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); };
+export const DEFAULT_CATALOG = readJsConst(join(SITE, 'catalog.js'));
+export const DEFAULT_CONTENT = readJsConst(join(SITE, 'content.js'));
+const SOURCE_PRICE = new Map();
+for (const s of CATALOG.styles) for (const v of s.variants) SOURCE_PRICE.set(v.sku, v.price);
+for (const k of CATALOG.gates.kits) for (const o of k.options) SOURCE_PRICE.set(o.sku, o.price);
+for (const x of [...CATALOG.gates.frames, ...CATALOG.components]) SOURCE_PRICE.set(x.sku, x.price);
+
+let ITEMS = new Map(), COLORS = new Set(); // sku -> {sku, kind, name, sourcePrice, colorRequired}
+function rebuildIndex(pub) {
+  const m = new Map();
+  for (const s of pub.styles) for (const v of s.variants)
+    m.set(v.sku, { sku: v.sku, kind: 'kit', name: `${s.name} Fence Kit (${v.height}' H × ${v.width || 6}' W)`, style: s.id, height: v.height, colorRequired: true });
+  for (const k of pub.gates.kits) for (const o of k.options)
+    m.set(o.sku, { sku: o.sku, kind: 'gate', name: `${k.name} Kit — ${o.label}`, colorRequired: o.infill === 'composite' });
+  for (const f of pub.gates.frames) m.set(f.sku, { sku: f.sku, kind: 'gate-frame', name: `${f.name} (${f.size}, frame only)`, colorRequired: false });
+  for (const c of pub.components) if (!m.has(c.sku)) m.set(c.sku, { sku: c.sku, kind: 'part', name: c.name, colorRequired: c.sku === 'USGF109' });
+  for (const it of m.values()) it.sourcePrice = SOURCE_PRICE.get(it.sku) ?? null;
+  ITEMS = m; COLORS = new Set(pub.colors.map(c => c.name));
+}
 
 // ---------- database ----------
 export const db = new DatabaseSync(DB_PATH);
@@ -46,7 +61,92 @@ CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER NOT 
 CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, ref TEXT UNIQUE NOT NULL, type TEXT NOT NULL, user_id INTEGER, customer TEXT NOT NULL,
   items TEXT NOT NULL, subtotal REAL, price_basis TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS order_events(id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id), status TEXT, note TEXT, by TEXT, at TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS prices(sku TEXT PRIMARY KEY, contractor REAL, retail REAL, updated_at TEXT, updated_by TEXT);`);
+CREATE TABLE IF NOT EXISTS prices(sku TEXT PRIMARY KEY, contractor REAL, retail REAL, updated_at TEXT, updated_by TEXT);
+CREATE TABLE IF NOT EXISTS content(key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT);
+CREATE TABLE IF NOT EXISTS content_history(id INTEGER PRIMARY KEY, key TEXT NOT NULL, value TEXT, at TEXT NOT NULL, by TEXT, note TEXT);
+CREATE TABLE IF NOT EXISTS media(id INTEGER PRIMARY KEY, file TEXT UNIQUE NOT NULL, name TEXT, mime TEXT NOT NULL, size INTEGER NOT NULL, at TEXT NOT NULL, by TEXT);
+CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY, at TEXT NOT NULL, by TEXT, action TEXT NOT NULL, detail TEXT);`);
+const logActivity = (by, action, detail = '') => db.prepare('INSERT INTO activity(at,by,action,detail) VALUES(?,?,?,?)').run(new Date().toISOString(), by || null, action, String(detail).slice(0, 500));
+
+// ---------- editable content ----------
+// Every key is stored whole; a missing key means "use the default from site/content.js / site/catalog.js".
+export const CONTENT_KEYS = ['site', 'pages', 'faq', 'install', 'calculator', 'texts', 'catalog'];
+const defaultOf = key => key === 'catalog' ? DEFAULT_CATALOG : DEFAULT_CONTENT[key];
+function getKey(key) {
+  const r = db.prepare('SELECT value FROM content WHERE key=?').get(key);
+  return r ? JSON.parse(r.value) : structuredClone(defaultOf(key));
+}
+let jsCache = {};
+function publicCatalog() {
+  const c = getKey('catalog');
+  return { ...c, styles: c.styles.filter(s => !s.hidden).map(s => ({ ...s, variants: s.variants.filter(v => !v.hidden) })).filter(s => s.variants.length),
+    gates: { ...c.gates, kits: c.gates.kits.filter(k => !k.hidden) } };
+}
+function generatedJs(name) {
+  if (jsCache[name]) return jsCache[name];
+  const data = name === 'catalog' ? publicCatalog() : Object.fromEntries(CONTENT_KEYS.filter(k => k !== 'catalog').map(k => [k, getKey(k)]));
+  const json = JSON.stringify(data).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16));
+  return (jsCache[name] = `/* Generated by the FenceSets server from the admin panel. */\nconst ${name === 'catalog' ? 'CATALOG' : 'CONTENT'}=${json};\n`);
+}
+
+// Validation: the site escapes every text it renders; here we only guard shape and size.
+function checkJson(v, depth = 0) {
+  if (depth > 12) throw Object.assign(new Error('Content is nested too deeply.'), { code: 400 });
+  if (typeof v === 'string') { if (v.length > 20000) throw Object.assign(new Error('A text is too long (max 20,000 characters).'), { code: 400 }); return; }
+  if (v === null || typeof v === 'number' || typeof v === 'boolean') return;
+  if (Array.isArray(v)) { if (v.length > 500) throw Object.assign(new Error('A list is too long.'), { code: 400 }); v.forEach(x => checkJson(x, depth + 1)); return; }
+  if (typeof v === 'object') { for (const [k, x] of Object.entries(v)) { if (k.length > 60 || k === '__proto__') throw Object.assign(new Error('Invalid field name.'), { code: 400 }); checkJson(x, depth + 1); } return; }
+  throw Object.assign(new Error('Invalid content.'), { code: 400 });
+}
+const bad = msg => { throw Object.assign(new Error(msg), { code: 400 }); };
+function validateContent(key, v) {
+  checkJson(v);
+  const obj = x => x && typeof x === 'object' && !Array.isArray(x);
+  if (key === 'faq') { if (!Array.isArray(v) || v.some(x => !obj(x) || typeof x.q !== 'string' || typeof x.a !== 'string')) bad('Each FAQ item needs a question and an answer.'); return; }
+  if (!obj(v)) bad('Invalid content.');
+  if (key === 'pages') for (const [k, pg] of Object.entries(v)) {
+    if (!/^[a-z0-9-]{1,40}$/.test(k) || !obj(pg) || !Array.isArray(pg.blocks)) bad('Invalid page.');
+    if (pg.blocks.some(b => !obj(b) || typeof b.type !== 'string')) bad('Each block needs a type.');
+  }
+  if (key === 'install' && (!Array.isArray(v.steps) || v.steps.some(s => !obj(s)))) bad('Installation steps are missing.');
+  if (key === 'calculator') { const w = Number(v.sectionWidth), e = Number(v.extraPercent ?? 0);
+    if (!(w > 0 && w <= 50)) bad('Section width must be between 0 and 50 ft.'); if (!(e >= 0 && e <= 100)) bad('Extra must be 0–100%.'); }
+  if (key === 'site' && (typeof v.phone !== 'string' || typeof v.email !== 'string' || !Array.isArray(v.nav))) bad('Phone, email and menu are required.');
+  if (key === 'catalog') {
+    for (const k of ['colors', 'categories', 'styles', 'components']) if (!Array.isArray(v[k])) bad(`Catalog is missing ${k}.`);
+    if (!obj(v.gates) || !Array.isArray(v.gates.kits) || !Array.isArray(v.gates.frames)) bad('Catalog is missing gates.');
+    const skus = new Set(), sku = x => { if (typeof x !== 'string' || !/^[A-Za-z0-9-]{2,40}$/.test(x)) bad(`Invalid SKU: ${x}`); if (skus.has(x)) bad(`Duplicate SKU: ${x}`); skus.add(x); };
+    const ids = new Set();
+    for (const s of v.styles) {
+      if (!obj(s) || typeof s.id !== 'string' || !/^[a-z0-9-]{1,60}$/.test(s.id) || ids.has(s.id)) bad(`Invalid or duplicate style id: ${s && s.id}`); ids.add(s.id);
+      if (!s.name || !Array.isArray(s.variants)) bad(`Style ${s.id} needs a name and sizes.`);
+      for (const x of s.variants) { if (!obj(x)) bad('Invalid size.'); sku(x.sku); if (!(Number(x.height) > 0)) bad(`Height is missing for ${x.sku}.`); }
+    }
+    for (const k of v.gates.kits) { if (!obj(k) || !Array.isArray(k.options)) bad('Invalid gate kit.'); k.options.forEach(o => sku(o.sku)); }
+    v.gates.frames.forEach(f => sku(f.sku));
+    for (const c of v.components) if (!skus.has(c.sku)) sku(c.sku);
+    if (v.colors.some(c => !obj(c) || !c.name)) bad('Each color needs a name.');
+  }
+}
+function saveKey(key, value, by, note = 'Saved') {
+  const t = now(), json = JSON.stringify(value);
+  db.prepare('INSERT INTO content(key,value,updated_at,updated_by) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at, updated_by=excluded.updated_by').run(key, json, t, by);
+  db.prepare('INSERT INTO content_history(key,value,at,by,note) VALUES(?,?,?,?,?)').run(key, json, t, by, note);
+  db.prepare('DELETE FROM content_history WHERE key=? AND id NOT IN (SELECT id FROM content_history WHERE key=? ORDER BY id DESC LIMIT 200)').run(key, key);
+  jsCache = {}; if (key === 'catalog') rebuildIndex(getKey('catalog'));
+  logActivity(by, note === 'Saved' ? 'content.saved' : 'content.restored', key);
+}
+rebuildIndex(getKey('catalog'));
+
+// ---------- media ----------
+const MEDIA = [ // [mime, ext, maxBytes, magic test]
+  ['image/jpeg', 'jpg', 15e6, b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
+  ['image/png', 'png', 15e6, b => b.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))],
+  ['image/webp', 'webp', 15e6, b => b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP'],
+  ['image/gif', 'gif', 15e6, b => b.toString('latin1', 0, 4) === 'GIF8'],
+  ['video/mp4', 'mp4', 80e6, b => b.toString('latin1', 4, 8) === 'ftyp'],
+  ['application/pdf', 'pdf', 30e6, b => b.toString('latin1', 0, 5) === '%PDF-'],
+];
 
 const now = () => new Date().toISOString();
 const hashPass = p => { const salt = randomBytes(16); return salt.toString('hex') + ':' + scryptSync(p, salt, 64).toString('hex'); };
@@ -79,10 +179,10 @@ function rateLimited(ip, key, max = 20, windowMs = 10 * 60 * 1000) {
 }
 const send = (res, code, data, headers = {}) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers }); res.end(JSON.stringify(data)); };
 const fail = (res, code, error) => send(res, code, { error });
-async function body(req) {
+async function body(req, max = 100_000) {
   if (!/application\/json/.test(req.headers['content-type'] || '')) throw Object.assign(new Error('JSON body required'), { code: 415 });
   let size = 0; const chunks = [];
-  for await (const c of req) { size += c.length; if (size > 100_000) throw Object.assign(new Error('Body too large'), { code: 413 }); chunks.push(c); }
+  for await (const c of req) { size += c.length; if (size > max) throw Object.assign(new Error('Body too large'), { code: 413 }); chunks.push(c); }
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch { throw Object.assign(new Error('Invalid JSON'), { code: 400 }); }
 }
 const str = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -90,7 +190,7 @@ const isEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 function cookies(req) { return Object.fromEntries((req.headers.cookie || '').split(';').map(c => c.trim().split('=')).filter(p => p[0]).map(([k, ...v]) => [k, decodeURIComponent(v.join('='))])); }
 function currentUser(req) {
   const t = cookies(req).fs_session; if (!t) return null;
-  const r = db.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>?').get(sha(t), Date.now());
+  const r = db.prepare("SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>? AND u.status<>'disabled'").get(sha(t), Date.now());
   return r || null;
 }
 function startSession(res, userId) {
@@ -100,7 +200,9 @@ function startSession(res, userId) {
 }
 const publicUser = u => u && ({ id: u.id, role: u.role, email: u.email, status: u.status, company: u.company, first_name: u.first_name, last_name: u.last_name });
 const approvedContractor = u => u && u.role === 'contractor' && u.status === 'approved';
-const isAdmin = u => u && u.role === 'admin';
+const isAdmin = u => u && (u.role === 'admin' || u.role === 'staff'); // team member: owner or staff
+const isOwner = u => u && u.role === 'admin';
+const teamUser = u => ({ id: u.id, role: u.role, email: u.email, name: [u.first_name, u.last_name].filter(Boolean).join(' '), status: u.status, created_at: u.created_at });
 function makeRef() { const d = new Date(), p = n => String(n).padStart(2, '0');
   return `FS-${String(d.getFullYear()).slice(2)}${p(d.getMonth() + 1)}${p(d.getDate())}-${randomBytes(3).toString('hex').toUpperCase()}`; }
 
@@ -167,10 +269,11 @@ async function api(req, res, url) {
   }
 
   if (p === '/api/auth/login' && m === 'POST') {
-    if (rateLimited(ip, 'login', 10)) return fail(res, 429, 'Too many attempts. Please try again later.');
     const b = await body(req), email = str(b.email, 160).toLowerCase();
+    if (rateLimited(ip, 'login', 60) || rateLimited(ip, 'login:' + email, 10)) return fail(res, 429, 'Too many attempts. Please try again later.');
     const u = db.prepare('SELECT * FROM users WHERE email=?').get(email);
     if (!u || !checkPass(String(b.password || ''), u.pass)) return fail(res, 401, 'Wrong email or password.');
+    if (u.status === 'disabled') return fail(res, 403, 'This account is turned off. Ask the owner.');
     return send(res, 200, { user: publicUser(u) }, { 'Set-Cookie': startSession(res, u.id) });
   }
 
@@ -208,6 +311,18 @@ async function api(req, res, url) {
     return send(res, 201, { ref, status: 'New Request', subtotal, items });
   }
 
+  if (p === '/api/auth/password' && m === 'POST') {
+    if (!user) return fail(res, 401, 'Please sign in.');
+    if (rateLimited(ip, 'password', 10)) return fail(res, 429, 'Too many attempts. Please try again later.');
+    const b = await body(req), next = typeof b.next === 'string' ? b.next : '';
+    if (!checkPass(String(b.current || ''), user.pass)) return fail(res, 400, 'Current password is wrong.');
+    if (next.length < 8) return fail(res, 400, 'New password must be at least 8 characters.');
+    db.prepare('UPDATE users SET pass=? WHERE id=?').run(hashPass(next), user.id);
+    db.prepare('DELETE FROM sessions WHERE user_id=? AND token<>?').run(user.id, sha(cookies(req).fs_session));
+    logActivity(user.email, 'password.changed', 'own password');
+    return send(res, 200, { ok: true });
+  }
+
   if (p === '/api/my/orders' && m === 'GET') {
     if (!user) return fail(res, 401, 'Please sign in.');
     const rows = db.prepare('SELECT ref,type,items,subtotal,status,created_at,updated_at FROM orders WHERE user_id=? ORDER BY id DESC').all(user.id);
@@ -217,6 +332,119 @@ async function api(req, res, url) {
   // ----- admin -----
   if (p.startsWith('/api/admin/')) {
     if (!isAdmin(user)) return fail(res, user ? 403 : 401, 'Admin access only.');
+    // Non-JSON writes (uploads) must carry this header, so other sites cannot post them with the cookie.
+    if (m !== 'GET' && req.headers['x-fs-admin'] !== '1' && !/application\/json/.test(req.headers['content-type'] || '')) return fail(res, 403, 'Missing admin header.');
+    if (p === '/api/admin/me' && m === 'GET') return send(res, 200, { user: { ...teamUser(user), owner: isOwner(user) } });
+
+    // ----- content (pages, blocks, FAQ, installation, calculator, site settings, catalog) -----
+    if (p === '/api/admin/content' && m === 'GET') {
+      const meta = Object.fromEntries(db.prepare('SELECT key, updated_at, updated_by FROM content').all().map(r => [r.key, { updated_at: r.updated_at, updated_by: r.updated_by }]));
+      return send(res, 200, { content: Object.fromEntries(CONTENT_KEYS.map(k => [k, getKey(k)])), meta });
+    }
+    let mk;
+    if ((mk = p.match(/^\/api\/admin\/content\/([a-z]+)$/)) && CONTENT_KEYS.includes(mk[1])) {
+      const key = mk[1];
+      if (m === 'PUT') {
+        const b = await body(req, 3_000_000);
+        validateContent(key, b.value);
+        saveKey(key, b.value, user.email, 'Saved');
+        return send(res, 200, { ok: true, value: getKey(key) });
+      }
+      if (m === 'DELETE') { // reset to the original version
+        db.prepare('DELETE FROM content WHERE key=?').run(key);
+        db.prepare('INSERT INTO content_history(key,value,at,by,note) VALUES(?,?,?,?,?)').run(key, JSON.stringify(defaultOf(key)), now(), user.email, 'Reset to original');
+        jsCache = {}; if (key === 'catalog') rebuildIndex(getKey('catalog'));
+        logActivity(user.email, 'content.reset', key);
+        return send(res, 200, { ok: true, value: getKey(key) });
+      }
+    }
+    if (p === '/api/admin/history' && m === 'GET') {
+      const key = str(url.searchParams.get('key'), 20);
+      const rows = key ? db.prepare('SELECT id,key,at,by,note,length(value) size FROM content_history WHERE key=? ORDER BY id DESC LIMIT 200').all(key)
+        : db.prepare('SELECT id,key,at,by,note,length(value) size FROM content_history ORDER BY id DESC LIMIT 200').all();
+      return send(res, 200, { history: rows });
+    }
+    if ((mk = p.match(/^\/api\/admin\/history\/(\d+)$/)) && m === 'GET') {
+      const r = db.prepare('SELECT * FROM content_history WHERE id=?').get(Number(mk[1]));
+      return r ? send(res, 200, { ...r, value: JSON.parse(r.value) }) : fail(res, 404, 'Version not found.');
+    }
+    if ((mk = p.match(/^\/api\/admin\/history\/(\d+)\/restore$/)) && m === 'POST') {
+      const r = db.prepare('SELECT * FROM content_history WHERE id=?').get(Number(mk[1]));
+      if (!r) return fail(res, 404, 'Version not found.');
+      const v = JSON.parse(r.value); validateContent(r.key, v);
+      saveKey(r.key, v, user.email, `Restored version from ${r.at.slice(0, 16).replace('T', ' ')}`);
+      return send(res, 200, { ok: true, key: r.key, value: getKey(r.key) });
+    }
+    if (p === '/api/admin/activity' && m === 'GET')
+      return send(res, 200, { activity: db.prepare('SELECT * FROM activity ORDER BY id DESC LIMIT 300').all() });
+
+    // ----- media library -----
+    if (p === '/api/admin/media' && m === 'GET')
+      return send(res, 200, { media: db.prepare('SELECT * FROM media ORDER BY id DESC').all().map(x => ({ ...x, url: 'uploads/' + x.file })) });
+    if (p === '/api/admin/media' && m === 'POST') {
+      if (rateLimited(ip, 'upload', 120, 60 * 60 * 1000)) return fail(res, 429, 'Too many uploads. Try again later.');
+      const type = MEDIA.find(t => t[0] === String(req.headers['content-type'] || '').split(';')[0].trim());
+      if (!type) return fail(res, 415, 'Only JPG, PNG, WEBP, GIF, MP4 or PDF files.');
+      let size = 0; const chunks = [];
+      for await (const c of req) { size += c.length; if (size > type[2]) return fail(res, 413, `File is too large (max ${type[2] / 1e6} MB).`); chunks.push(c); }
+      const buf = Buffer.concat(chunks);
+      if (buf.length < 12 || !type[3](buf)) return fail(res, 400, 'The file content does not match its type.');
+      const file = randomBytes(10).toString('hex') + '.' + type[1];
+      await new Promise((ok, no) => { const w = createWriteStream(join(UPLOADS, file)); w.on('error', no); w.on('finish', ok); w.end(buf); });
+      const name = str(url.searchParams.get('name'), 120) || file;
+      const r = db.prepare('INSERT INTO media(file,name,mime,size,at,by) VALUES(?,?,?,?,?,?)').run(file, name, type[0], buf.length, now(), user.email);
+      logActivity(user.email, 'media.upload', name);
+      return send(res, 201, { media: { id: Number(r.lastInsertRowid), file, name, mime: type[0], size: buf.length, url: 'uploads/' + file } });
+    }
+    if ((mk = p.match(/^\/api\/admin\/media\/(\d+)$/)) && m === 'DELETE') {
+      const x = db.prepare('SELECT * FROM media WHERE id=?').get(Number(mk[1]));
+      if (!x) return fail(res, 404, 'File not found.');
+      try { unlinkSync(join(UPLOADS, x.file)); } catch {}
+      db.prepare('DELETE FROM media WHERE id=?').run(x.id);
+      logActivity(user.email, 'media.delete', x.name);
+      return send(res, 200, { ok: true });
+    }
+
+    // ----- team (owner only) -----
+    if (p.startsWith('/api/admin/team')) {
+      if (!isOwner(user)) return fail(res, 403, 'Only the owner can manage the team.');
+      if (p === '/api/admin/team' && m === 'GET')
+        return send(res, 200, { team: db.prepare("SELECT * FROM users WHERE role IN ('admin','staff') ORDER BY role, id").all().map(teamUser) });
+      if (p === '/api/admin/team' && m === 'POST') {
+        const b = await body(req), email = str(b.email, 160).toLowerCase(), pass = typeof b.password === 'string' ? b.password : '';
+        if (!isEmail(email)) return fail(res, 400, 'Please enter a valid email.');
+        if (pass.length < 8) return fail(res, 400, 'Password must be at least 8 characters.');
+        if (db.prepare('SELECT 1 FROM users WHERE email=?').get(email)) return fail(res, 409, 'A user with this email already exists.');
+        const r = db.prepare("INSERT INTO users(role,email,pass,status,first_name,created_at) VALUES('staff',?,?,'approved',?,?)").run(email, hashPass(pass), str(b.name, 80), now());
+        logActivity(user.email, 'team.add', email);
+        return send(res, 201, { member: teamUser(db.prepare('SELECT * FROM users WHERE id=?').get(r.lastInsertRowid)) });
+      }
+      if ((mk = p.match(/^\/api\/admin\/team\/(\d+)$/))) {
+        const t = db.prepare("SELECT * FROM users WHERE id=? AND role='staff'").get(Number(mk[1]));
+        if (!t) return fail(res, 404, 'Staff member not found.');
+        if (m === 'PATCH') {
+          const b = await body(req);
+          if (typeof b.password === 'string' && b.password) {
+            if (b.password.length < 8) return fail(res, 400, 'Password must be at least 8 characters.');
+            db.prepare('UPDATE users SET pass=? WHERE id=?').run(hashPass(b.password), t.id);
+            db.prepare('DELETE FROM sessions WHERE user_id=?').run(t.id);
+          }
+          if (typeof b.name === 'string') db.prepare('UPDATE users SET first_name=?, last_name=NULL WHERE id=?').run(str(b.name, 80), t.id);
+          if (b.active === false || b.active === true) {
+            db.prepare('UPDATE users SET status=? WHERE id=?').run(b.active ? 'approved' : 'disabled', t.id);
+            if (!b.active) db.prepare('DELETE FROM sessions WHERE user_id=?').run(t.id);
+          }
+          logActivity(user.email, 'team.update', t.email + (b.password ? ' (password)' : '') + (b.active === false ? ' (turned off)' : b.active === true ? ' (turned on)' : ''));
+          return send(res, 200, { member: teamUser(db.prepare('SELECT * FROM users WHERE id=?').get(t.id)) });
+        }
+        if (m === 'DELETE') {
+          db.prepare('DELETE FROM sessions WHERE user_id=?').run(t.id);
+          db.prepare('DELETE FROM users WHERE id=?').run(t.id);
+          logActivity(user.email, 'team.remove', t.email);
+          return send(res, 200, { ok: true });
+        }
+      }
+    }
     if (p === '/api/admin/orders' && m === 'GET') {
       const rows = db.prepare('SELECT * FROM orders ORDER BY id DESC LIMIT 500').all();
       return send(res, 200, { statuses: STATUSES, orders: rows.map(o => ({ ...o, customer: JSON.parse(o.customer), items: JSON.parse(o.items),
@@ -230,6 +458,7 @@ async function api(req, res, url) {
       if (status && !STATUSES.includes(status)) return fail(res, 400, 'Unknown status.');
       if (status) db.prepare('UPDATE orders SET status=?, updated_at=? WHERE id=?').run(status, now(), o.id);
       if (status || note) db.prepare('INSERT INTO order_events(order_id,status,note,by,at) VALUES(?,?,?,?,?)').run(o.id, status || null, note || null, user.email, now());
+      if (status || note) logActivity(user.email, 'order.update', `${o.ref}${status ? ' → ' + status : ''}`);
       return send(res, 200, { ok: true });
     }
     if (p === '/api/admin/contractors' && m === 'GET') {
@@ -240,6 +469,7 @@ async function api(req, res, url) {
       const b = await body(req), status = str(b.status, 20);
       if (!['approved', 'rejected', 'pending'].includes(status)) return fail(res, 400, 'Unknown status.');
       const r = db.prepare("UPDATE users SET status=?, review_note=?, reviewed_at=? WHERE id=? AND role='contractor'").run(status, str(b.note, 1000), now(), Number(mm[1]));
+      if (r.changes) logActivity(user.email, 'contractor.' + status, db.prepare('SELECT company FROM users WHERE id=?').get(Number(mm[1]))?.company);
       return r.changes ? send(res, 200, { ok: true }) : fail(res, 404, 'Contractor not found.');
     }
     if (p === '/api/admin/prices' && m === 'GET') {
@@ -254,6 +484,7 @@ async function api(req, res, url) {
       db.prepare(`INSERT INTO prices(sku,contractor,retail,updated_at,updated_by) VALUES(?,?,?,?,?)
         ON CONFLICT(sku) DO UPDATE SET contractor=excluded.contractor, retail=excluded.retail, updated_at=excluded.updated_at, updated_by=excluded.updated_by`)
         .run(sku, contractor, retail, now(), user.email);
+      logActivity(user.email, 'price.update', sku);
       return send(res, 200, { price: priceRow(sku) });
     }
   }
@@ -263,15 +494,38 @@ async function api(req, res, url) {
 // ---------- static files ----------
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.pdf': 'application/pdf', '.mp4': 'video/mp4', '.ico': 'image/x-icon' };
+TYPES['.gif'] = 'image/gif';
+function sendFile(req, res, file, cache) {
+  const size = statSync(file).size, type = TYPES[extname(file).toLowerCase()] || 'application/octet-stream';
+  const h = { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Accept-Ranges': 'bytes', 'Cache-Control': cache };
+  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+  if (range && (range[1] || range[2])) { // video players ask for parts of the file
+    let start = range[1] ? Number(range[1]) : size - Number(range[2]), end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+    if (start < 0) start = 0;
+    if (start > end || start >= size) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end(); }
+    res.writeHead(206, { ...h, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 });
+    return req.method === 'HEAD' ? res.end() : createReadStream(file, { start, end }).pipe(res);
+  }
+  res.writeHead(200, { ...h, 'Content-Length': size });
+  return req.method === 'HEAD' ? res.end() : createReadStream(file).pipe(res);
+}
 function serveStatic(req, res, url) {
   let rel = decodeURIComponent(url.pathname);
+  if (rel === '/content.js' || rel === '/catalog.js') {
+    res.writeHead(200, { 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+    return res.end(generatedJs(rel === '/content.js' ? 'content' : 'catalog'));
+  }
+  let mu;
+  if ((mu = rel.match(/^\/uploads\/([a-f0-9]{20}\.(jpg|png|webp|gif|mp4|pdf))$/))) {
+    const file = join(UPLOADS, mu[1]);
+    if (!existsSync(file)) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
+    return sendFile(req, res, file, 'public, max-age=31536000, immutable');
+  }
   if (rel.endsWith('/')) rel += 'index.html';
   const file = normalize(join(SITE, rel));
   if (!file.startsWith(SITE + sep) || rel.split('/').some(s => s.startsWith('.'))) { res.writeHead(404); return res.end('Not found'); }
   if (!existsSync(file) || !statSync(file).isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
-  res.writeHead(200, { 'Content-Type': TYPES[extname(file).toLowerCase()] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff',
-    'Cache-Control': /\.(jpg|png|webp|svg|mp4|pdf)$/.test(file) ? 'public, max-age=86400' : 'no-cache' });
-  createReadStream(file).pipe(res);
+  sendFile(req, res, file, /\.(jpg|png|webp|svg|mp4|pdf)$/.test(file) ? 'public, max-age=86400' : 'no-cache');
 }
 
 export const server = http.createServer(async (req, res) => {

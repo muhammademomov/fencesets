@@ -13,8 +13,8 @@
 <body>
 <header id="hdr"></header>
 <main><section style="padding-top:36px"><div class="wrap">
- <h1 style="font-size:clamp(32px,4vw,46px)">Fence Calculator</h1>
- <p class="mute" style="margin:8px 0 28px">Each kit is one complete section, 6 feet wide. Enter your fence length and we estimate the number of kits.</p>
+ <h1 style="font-size:clamp(32px,4vw,46px)" id="cTitle"></h1>
+ <p class="mute" style="margin:8px 0 28px" id="cIntro"></p>
  <div class="calc">
   <div class="card pad">
    <h3>1. Fence style</h3><select id="style" style="margin:12px 0 24px" aria-label="Fence style"></select>
@@ -29,8 +29,8 @@
    <p class="err" id="lenErr" role="alert"></p>
    <h3 style="margin-top:20px">5. Your layout</h3>
    <div class="seg" id="lay" style="margin-top:12px">
-    <button type="button" class="opt" data-l="straight" aria-pressed="true"><b>One straight run</b><span>No corners, no gates</span></button>
-    <button type="button" class="opt" data-l="custom" aria-pressed="false"><b>Corners, gates or several runs</b><span>Our team reviews it</span></button>
+    <button type="button" class="opt" data-l="straight" aria-pressed="true"><b id="lS"></b><span id="lSh"></span></button>
+    <button type="button" class="opt" data-l="custom" aria-pressed="false"><b id="lC"></b><span id="lCh"></span></button>
    </div>
   </div>
   <aside class="card pad sumbox" aria-live="polite">
@@ -42,10 +42,14 @@
 </div></section></main>
 <footer id="ftr"></footer>
 <script src="catalog.js"></script>
+<script src="content.js"></script>
 <script src="data.js"></script>
 <script src="common.js"></script>
 <script>
 renderChrome('shop');
+const C=CONTENT.calculator||{};
+$('#cTitle').textContent=C.title||'Fence Calculator';$('#cIntro').innerHTML=md(C.intro,true);
+$('#lS').textContent=C.straightLabel;$('#lSh').textContent=C.straightHint;$('#lC').textContent=C.customLabel;$('#lCh').textContent=C.customHint;
 const q=new URLSearchParams(location.search);
 const st={style:STYLE(q.get('style'))?q.get('style'):CATALOG.styles[0].id,h:[4,5,6].includes(+q.get('h'))?+q.get('h'):6,color:null,layout:'straight'};
 $('#style').innerHTML=CATALOG.categories.map(c=>`<optgroup label="${c.name}">${CATALOG.styles.filter(s=>s.category===c.id).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</optgroup>`).join('');
@@ -66,15 +70,15 @@ function calc(){
  const total=ft+inch/12;
  if(total<=0){err.textContent='Fence length must be greater than zero.';return done(html,false)}
  if(!started){started=true;track('calculator_started')}
- const kits=Math.ceil(total/6),p=Prices.of(v.sku);
+ const W=+C.sectionWidth||6,kits=Math.ceil(total*(1+(+C.extraPercent||0)/100)/W),p=Prices.of(v.sku);
  result={sku:v.sku,kits,len:`${ft} ft${inch?` ${inch} in`:""}`};
  html+=`<div class="row"><span>Fence length</span><span>${ft} ft${inch?` ${inch} in`:''}</span></div>
- <div class="row"><span>Sections (6 ft each)</span><span><b>${kits}</b></span></div>
+ <div class="row"><span>Sections (${W} ft each)${+C.extraPercent?` + ${+C.extraPercent}%`:''}</span><span><b>${kits}</b></span></div>
  <div class="row"><span>Fence kits</span><span><b>${kits} × ${v.sku}</b></span></div>
  <div class="row total"><span>Kits estimate</span><span>${p?usd(p.value*kits):'Request a Quote'}</span></div>
  ${p?`<p class="small mute">${kits} × ${usd(p.value)}${p.kind==='contractor'?' (contractor price)':''}. Delivery and tax are confirmed by our team before payment.</p>`:`<p class="small mute">Price is confirmed by our team when you send the request.</p>`}
- <div class="note small" style="margin-top:10px">Each kit includes one post. The end of a run usually needs one more post — our team confirms end posts, mounting parts and the final list when we review your request.</div>`;
- if(st.layout==='custom')html+=`<div class="warn small" style="margin-top:10px"><b>Your project requires a custom quote. Our team will review your requirements.</b> Click Get a Quote and describe your corners, gates and runs in the message.</div>`;
+ ${C.endPostNote?`<div class="note small" style="margin-top:10px">${md(C.endPostNote,true)}</div>`:''}`;
+ if(st.layout==='custom')html+=`<div class="warn small" style="margin-top:10px"><b>${esc(C.customMessage)}</b> ${md(C.customHelp,true)}</div>`;
  if(total>1000)html+=`<div class="warn small" style="margin-top:10px">Large project — our team will review the measurements with you. Contractors: see the <a href="contractors.html">Contractor Program</a>.</div>`;
  done(html,!!st.color);
  if(!st.color)$('#sum').insertAdjacentHTML('beforeend','<p class="err" style="margin-top:8px">Choose a board color to get a quote.</p>');
