@@ -52,7 +52,7 @@ function goQuote(sku, qty, color, note) {
 /* ---------- header & footer ---------- */
 const LOGO = '<a class="brand" href="index.html" aria-label="FenceSets home"><img src="img/logo.svg" alt=""><span class="bt">Fence<em>Sets</em></span></a>';
 function renderChrome(active) {
-  const nav = [['index.html', 'Home', 'home'], ['contractors.html', 'Contractors', 'contractors'], ['support.html', 'Support', 'support']];
+  const nav = [['index.html', 'Home', 'home'], ['diy.html', 'DIY', 'diy'], ['contractors.html', 'Contractors', 'contractors'], ['support.html', 'Support', 'support']];
   const h = $('#hdr');
   if (h) h.innerHTML = `<div class="wrap hbar">${LOGO}
   <nav class="nav" aria-label="Main">${nav.map(([u, t, k]) => `<a href="${u}"${k === active ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
@@ -61,7 +61,7 @@ function renderChrome(active) {
   if (f) f.innerHTML = `<div class="wrap fgrid">
   <div>${LOGO}<p class="mute small" style="margin-top:12px">Complete composite fence kits.<br>One kit = one 6-foot section.</p>
    <p class="small" style="margin-top:12px"><a href="tel:${CONFIG.tel}">${CONFIG.phone}</a><br><a href="mailto:${CONFIG.email}">${CONFIG.email}</a></p></div>
-  <div><h4>Shop</h4><a href="shop.html">All Fence Kits</a>${CATALOG.categories.map(c => `<a href="shop.html?cat=${c.id}">${c.name}</a>`).join('')}<a href="gates.html">Fence Gates</a><a href="calculator.html">Fence Calculator</a><a href="quote.html">Get a Quote</a></div>
+  <div><h4>Shop</h4><a href="diy.html">DIY</a><a href="shop.html">All Fence Kits</a>${CATALOG.categories.map(c => `<a href="shop.html?cat=${c.id}">${c.name}</a>`).join('')}<a href="gates.html">Fence Gates</a><a href="calculator.html">Fence Calculator</a><a href="quote.html">Get a Quote</a></div>
   <div><h4>Contractors</h4><a href="contractors.html">Contractor Program</a><a href="contractors.html#apply">Apply</a><a href="${CONFIG.catalogPdf}" target="_blank" rel="noopener">Catalog (PDF)</a></div>
   <div><h4>Support</h4><a href="support.html#install">Installation</a><a href="support.html#shipping">Shipping</a><a href="support.html#warranty">Warranty</a><a href="support.html#returns">Returns</a><a href="support.html#faq">FAQ</a><a href="support.html#contact">Contact Us</a></div>
  </div><div class="wrap fbot small mute">© ${new Date().getFullYear()} FenceSets · a brand of United Source Group LLC · ${CONFIG.address}</div>`;

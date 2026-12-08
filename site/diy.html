@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DIY — Do It Yourself Composite Fence Kits & Installation | FenceSets</title>
+<meta name="description" content="DIY composite fence kits for homeowners: 10 styles, 4', 5' or 6' tall, 6' wide sections, 4 board colors, matching gates. Installation video and step-by-step instructions.">
+<link rel="icon" href="img/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="hdr"></header>
+<main>
+<section class="hero"><div class="wrap hero-g">
+ <div>
+  <div class="eyebrow">DIY · Do It Yourself</div>
+  <h1>Your Fence. <span class="acc">Made Simple.</span></h1>
+  <p class="desc" style="margin-top:16px">Complete composite fence kits for homeowners. One kit = one 6-foot section with boards, aluminum post, rails and caps. Choose your style, then follow the installation instructions.</p>
+  <div class="cta"><a class="btn" href="#shop">Shop Fence Kits</a><a class="btn ghost" href="#install">Installation Instructions</a></div>
+ </div>
+ <img class="hero-img" src="img/cat/hero-patio.jpg" alt="Composite fence around a backyard patio">
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
+ <div class="sec-h"><h2>How it works</h2></div>
+ <div class="g4 how">
+  <div class="card"><h3>Choose your style</h3><p>Privacy, Semi-Privacy, Decorative or Modern Designs.</p></div>
+  <div class="card"><h3>Pick height &amp; color</h3><p>4', 5' or 6' tall. Coffee, Teak, Black or White boards.</p></div>
+  <div class="card"><h3>Count your kits</h3><p>Our calculator counts the 6-foot sections you need.</p></div>
+  <div class="card"><h3>Get a quote and install</h3><p>Our team confirms price and delivery. Then follow the instructions.</p></div>
+ </div>
+ <div class="cta"><a class="btn" href="calculator.html">Open Fence Calculator</a><a class="btn ghost" href="quote.html">Get a Quote</a></div>
+</div></section>
+
+<section id="shop" style="padding-top:0"><div class="wrap">
+ <div class="sec-h"><div><h2>Shop by Style</h2><p>10 styles · 4', 5' or 6' tall · 6' wide sections · 4 board colors.</p></div><a class="link" href="shop.html">All kits &amp; parts →</a></div>
+ <div class="filters" id="filters" role="group" aria-label="Filter by category"></div>
+ <div class="g3" id="grid"></div>
+ <a class="card gate-promo" href="gates.html">
+  <img src="img/cat/gate-double.jpg" alt="12 foot double gate in a composite fence" loading="lazy">
+  <div><span class="eyebrow">Fence Gates</span><h2>Matching gates</h2><p class="mute">4' and 6' single gates and a 12' double gate. Matte black aluminum frame with composite, tongue-and-groove or Euro slat infill.</p><span class="link">Shop Fence Gates →</span></div>
+ </a>
+</div></section>
+
+<section id="install"><div class="wrap">
+ <div class="sec-h"><div><h2>Installation Instructions</h2><p>Watch the video, then follow the steps.</p></div><a class="link" href="support.html#install">Full installation guide →</a></div>
+ <div class="vid" style="max-width:860px"><video controls playsinline preload="metadata" poster="img/video-poster.jpg"><source src="install-guide.mp4" type="video/mp4"></video></div>
+ <div class="steps three" id="steps"></div>
+ <div class="warn small" style="margin-top:18px"><b>Before you dig:</b> call 811 to mark underground utilities, check your local fence code and permit rules, and set concrete posts below the frost line.</div>
+ <div class="cta"><a class="btn" href="quote.html">Get a Quote</a><a class="btn ghost" href="${CONFIG.catalogPdf}" id="pdf" target="_blank" rel="noopener">Download Catalog (PDF)</a></div>
+</div></section>
+</main>
+<footer id="ftr"></footer>
+<script src="catalog.js"></script>
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script>
+renderChrome('diy');track('view_diy');
+$('#pdf').href=CONFIG.catalogPdf;
+let cat='all';
+function chips(){$('#filters').innerHTML=[['all','All styles'],...CATALOG.categories.map(c=>[c.id,c.name])].map(([k,t])=>`<button class="chip" type="button" data-c="${k}" aria-pressed="${k===cat}">${t}</button>`).join('')}
+function grid(){
+ const list=CATALOG.styles.filter(s=>cat==='all'||s.category===cat);
+ $('#grid').innerHTML=list.map(s=>{const prices=s.variants.map(v=>Prices.of(v.sku)).filter(Boolean).map(p=>p.value);
+  return `<a class="card pcard" href="product.html?style=${s.id}"><img src="${s.photo}" alt="${esc(s.name)} composite fence" loading="lazy"><div class="b">
+  <div class="meta">${CATEGORY(s.category).name} · 4' · 5' · 6' H</div><h3>${esc(s.name)}</h3><p>${esc(s.description)}</p>${dots()}
+  <div class="price">${prices.length?`From ${usd(Math.min(...prices))}<small>per 6' section kit</small>`:`<span class="price-q">Request a Quote</span><small>Price confirmed with your request</small>`}</div></div></a>`}).join('');
+}
+$('#filters').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;cat=b.dataset.c;chips();grid();track('filter',{cat,page:'diy'})});
+const step=(img,n,t)=>`<div class="card step"><img src="img/cat/${img}.jpg" alt="" loading="lazy"><p><b>${n}</b>${t}</p></div>`;
+$('#steps').innerHTML=step('install-a1',1,'Drive the aluminum H-post about 39" (1 m) into the ground with a post driver.')+step('install-a2',2,'Slide the aluminum fence post over the H-post and secure it with screws.')+step('install-3',3,'Set the bottom rail insert and fasten it with L-brackets and screws.')+step('install-4',4,'Slide the WPC boards into the posts one by one.')+step('install-5',5,'Set the top rail insert and fasten it with L-brackets and screws.')+step('install-6',6,'Press the aluminum cap onto each post. Done.');
+chips();grid();
+Prices.load().then(grid);
+</script>
+</body>
+</html>

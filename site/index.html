@@ -19,19 +19,12 @@
   <p class="sub">Everything You Need. One Complete Kit.</p>
   <p class="desc">FenceSets sells complete composite fence kits: co-extruded WPC boards with a matte black aluminum post and rail system. One kit = one 6-foot section, in 10 styles and 3 heights.</p>
   <div class="paths">
-   <a class="card" href="#diy" data-aud="diy"><span class="eyebrow">DIY · Homeowners</span><b>I'm a Homeowner</b><span class="go">Installation Instructions →</span></a>
+   <a class="card" href="diy.html" data-aud="diy"><span class="eyebrow">DIY · Homeowners</span><b>I'm a Homeowner</b><span class="go">Shop DIY →</span></a>
    <a class="card pro" href="contractors.html" data-aud="contractor"><span class="eyebrow">Contractors</span><b>I'm a Contractor</b><span class="go">Get Contractor Pricing →</span></a>
   </div>
   <div class="badges"><span>10 styles</span><span>4' · 5' · 6' tall × 6' wide</span><span>4 board colors</span><span>No painting or staining</span><span>Supplied from Kentucky</span></div>
  </div>
  <img class="hero-img" src="img/cat/hero-cover.jpg" alt="Composite fence with fleur-de-lis lattice bands along a garden" fetchpriority="high">
-</div></section>
-
-<section id="diy" style="padding-top:0"><div class="wrap">
- <div class="sec-h"><div><div class="eyebrow">DIY</div><h2>Installation Instructions</h2><p>Watch the video, then follow the steps. Boards slide into the aluminum posts, rails lock them in place, caps finish the top.</p></div><a class="link" href="support.html#install">Full installation guide →</a></div>
- <div class="vid" style="max-width:860px"><video controls playsinline preload="metadata" poster="img/video-poster.jpg"><source src="install-guide.mp4" type="video/mp4"></video></div>
- <div class="steps three" id="diySteps"></div>
- <div class="warn small" style="margin-top:18px"><b>Before you dig:</b> call 811 to mark underground utilities and check your local fence code and permit rules.</div>
 </div></section>
 
 <section style="padding-top:0"><div class="wrap">
@@ -59,7 +52,7 @@
   <div class="card"><h3>Count your sections</h3><p>One kit covers 6 feet. Our calculator does the math.</p></div>
   <div class="card"><h3>Send your request</h3><p>We confirm availability, price and delivery, then you pay.</p></div>
  </div>
- <div class="cta"><a class="btn" href="calculator.html">Open Fence Calculator</a><a class="btn ghost" href="gates.html">Fence Gates</a></div>
+ <div class="cta"><a class="btn" href="calculator.html">Open Fence Calculator</a><a class="btn ghost" href="diy.html#install">Watch Installation Video</a></div>
 </div></section>
 
 <section style="padding-top:0"><div class="wrap">
@@ -93,8 +86,6 @@ renderChrome('home');track('view_home');
 const catImg={privacy:'liberty-privacy','semi-privacy':'horizon-semi-privacy',decorative:'fleur-lattice',modern:'skyline-slat'};
 $('#cats').innerHTML=CATALOG.categories.map(c=>{const list=CATALOG.styles.filter(s=>s.category===c.id);
  return `<a class="card tile" href="shop.html?cat=${c.id}"><img src="${STYLE(catImg[c.id]).photo}" alt="${esc(STYLE(catImg[c.id]).name)} fence" loading="lazy"><div class="b"><h3>${c.name}</h3><p>${list.map(s=>esc(s.name)).join(' · ')}</p><span class="small mute">${list.length} style${list.length>1?'s':''} →</span></div></a>`}).join('');
-const step=(img,n,t)=>`<div class="card step"><img src="img/cat/${img}.jpg" alt="" loading="lazy"><p><b>${n}</b>${t}</p></div>`;
-$('#diySteps').innerHTML=step('install-a1',1,'Drive the aluminum H-post about 39" (1 m) into the ground with a post driver.')+step('install-a2',2,'Slide the aluminum fence post over the H-post and secure it with screws.')+step('install-3',3,'Set the bottom rail insert and fasten it with L-brackets and screws.')+step('install-4',4,'Slide the WPC boards into the posts one by one.')+step('install-5',5,'Set the top rail insert and fasten it with L-brackets and screws.')+step('install-6',6,'Press the aluminum cap onto each post. Done.');
 $('#faq').innerHTML=FAQ.slice(0,4).map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('');
 $('.contact-row p').textContent=CONFIG.address;
 $('#callBtn').textContent='Call '+CONFIG.phone;$('#callBtn').href='tel:'+CONFIG.tel;$('#mailBtn').href='mailto:'+CONFIG.email;
