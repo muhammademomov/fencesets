@@ -24,7 +24,7 @@ function client() {
     return { status: r.status, data: await r.json().catch(() => null) };
   };
 }
-const customer = { name: 'Test Buyer', email: 'buyer@test.local', phone: '502-555-0100', street: '1 Main St', city: 'Louisville', state: 'KY', zip: '40202' };
+const customer = { first_name: 'Test', last_name: 'Buyer', email: 'buyer@test.local', phone: '502-555-0100' };
 
 test('public prices hide contractor prices; no retail approved → quote', async () => {
   const r = await client()('/api/prices');
@@ -46,8 +46,16 @@ test('DIY order request: saved as New Request, unpriced, validated', async () =>
   assert.equal(r.status, 400, 'invented SKU rejected');
   r = await c('/api/orders', { method: 'POST', body: { customer, type: 'contractor', items: [{ sku: 'USG-LBP-6', qty: 1, color: 'Teak' }] } });
   assert.equal(r.status, 403, 'contractor order needs approval');
-  r = await c('/api/orders', { method: 'POST', body: { customer: { ...customer, zip: '12' }, items: [{ sku: 'USG-LBP-6', qty: 1, color: 'Teak' }] } });
-  assert.equal(r.status, 400, 'bad ZIP rejected');
+  r = await c('/api/orders', { method: 'POST', body: { customer: { ...customer, last_name: '' }, items: [{ sku: 'USG-LBP-6', qty: 1, color: 'Teak' }] } });
+  assert.equal(r.status, 400, 'last name required');
+  r = await c('/api/orders', { method: 'POST', body: { customer, items: [] } });
+  assert.equal(r.status, 400, 'empty request without a message rejected');
+  r = await c('/api/orders', { method: 'POST', body: { customer: { ...customer, notes: 'Need 80 ft, two corners' }, items: [] } });
+  assert.equal(r.status, 201, 'general quote with only a message is accepted (no address, no ZIP)');
+  // contractor application without a password: saved as pending, no login session
+  r = await client()('/api/auth/register', { method: 'POST', body: { company: 'NoPass LLC', first_name: 'Bo', last_name: 'Lee', email: 'bo@nopass.test', phone: '5025550199',
+    address: '3 Elm St, Louisville, KY', ein: '98-7654321', business_type: 'Landscaper' } });
+  assert.equal(r.status, 201); assert.equal(r.data.user.status, 'pending');
 });
 
 test('contractor: register → pending (no prices) → admin approves → sees PDF prices, orders at contractor price', async () => {

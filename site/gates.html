@@ -44,11 +44,11 @@ function draw(){
   ${st.infill==='composite'?`<div class="lbl">Board color: <span class="mute">${st.color||'choose one'}</span></div>${swatches(st.color,'c-'+g.id)}<p class="small mute" style="margin-top:8px">${COLOR_NOTE}</p>`:''}
   <div class="price" style="margin-top:14px">${Prices.label(o.sku)}</div>
   <div class="buyrow"><div class="qty"><button type="button" data-d="-1" data-for="${g.id}" aria-label="Decrease">−</button><input type="number" min="1" max="99" value="1" id="q-${g.id}" aria-label="Quantity"><button type="button" data-d="1" data-for="${g.id}" aria-label="Increase">+</button></div>
-   <button class="btn" type="button" data-add="${g.id}">${Prices.of(o.sku)?'Add to Cart':'Add to Request'}</button></div>
+   <button class="btn" type="button" data-add="${g.id}">${Prices.of(o.sku)?'Order Now':'Get a Quote'}</button></div>
   <p class="small mute" style="margin-top:10px">Frame: matte black aluminum · posts not included</p></div></article>`}).join('');
  $('#postList').innerHTML=CATALOG.gates.posts.map(sku=>{const c=COMPONENT(sku);return `<div class="card pad"><h3 style="font-size:18px">${esc(c.name)}</h3><div class="meta small mute">${sku}</div>
-  <div class="price" style="margin:10px 0">${Prices.label(sku)}</div><div class="addp"><input type="number" min="1" max="99" value="2" aria-label="Quantity" id="q-${sku}"><button class="btn sm" type="button" data-post="${sku}">Add</button></div></div>`}).join('');
- $('#frames').innerHTML=`<thead><tr><th>Frame kit</th><th>Size</th><th>SKU</th><th>Price</th><th></th></tr></thead><tbody>${CATALOG.gates.frames.map(f=>`<tr><td>${esc(f.name)}</td><td>${esc(f.size)}</td><td class="mono">${f.sku}</td><td>${Prices.label(f.sku)}</td><td class="ta-r"><button class="btn sm ghost" type="button" data-frame="${f.sku}">Add</button></td></tr>`).join('')}</tbody>`;
+  <div class="price" style="margin:10px 0">${Prices.label(sku)}</div><div class="addp"><input type="number" min="1" max="99" value="2" aria-label="Quantity" id="q-${sku}"><button class="btn sm" type="button" data-post="${sku}">Quote</button></div></div>`}).join('');
+ $('#frames').innerHTML=`<thead><tr><th>Frame kit</th><th>Size</th><th>SKU</th><th>Price</th><th></th></tr></thead><tbody>${CATALOG.gates.frames.map(f=>`<tr><td>${esc(f.name)}</td><td>${esc(f.size)}</td><td class="mono">${f.sku}</td><td>${Prices.label(f.sku)}</td><td class="ta-r"><button class="btn sm ghost" type="button" data-frame="${f.sku}">Quote</button></td></tr>`).join('')}</tbody>`;
 }
 document.addEventListener('click',e=>{
  const o=e.target.closest('[data-i]');if(o){sel[o.dataset.g].infill=o.dataset.i;draw();return}
@@ -56,10 +56,10 @@ document.addEventListener('click',e=>{
  const a=e.target.closest('[data-add]');if(a){const g=GATE(a.dataset.add),st=sel[g.id],op=g.options.find(x=>x.infill===st.infill),n=+$('#q-'+g.id).value;
   if(!(Number.isInteger(n)&&n>=1&&n<=99)){toast('Enter a quantity from 1 to 99.');return}
   if(st.infill==='composite'&&!st.color){toast('Please choose a board color for the composite infill.');return}
-  Cart.add(op.sku,n,st.color);toast(`${n} × ${g.name} added. Gate posts are sold separately.`,['View cart','cart.html']);return}
+  goQuote(op.sku,n,st.color);return}
  const p=e.target.closest('[data-post]');if(p){const n=+$('#q-'+p.dataset.post).value;if(!(Number.isInteger(n)&&n>=1&&n<=99)){toast('Enter a quantity from 1 to 99.');return}
-  Cart.add(p.dataset.post,n,null);toast(`${n} × gate post added.`,['View cart','cart.html']);return}
- const f=e.target.closest('[data-frame]');if(f){Cart.add(f.dataset.frame,1,null);toast('Gate frame added. Posts and infill are not included.',['View cart','cart.html'])}
+  goQuote(p.dataset.post,n);return}
+ const f=e.target.closest('[data-frame]');if(f){goQuote(f.dataset.frame,1)}
 });
 document.addEventListener('change',e=>{if(e.target.name&&e.target.name.startsWith('c-')){sel[e.target.name.slice(2)].color=e.target.value;draw()}});
 draw();Prices.load().then(draw);

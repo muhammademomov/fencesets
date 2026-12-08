@@ -71,8 +71,8 @@ function draw(){
 }
 function orderDetail(o){
  const c=o.customer;
- return `<div class="odet"><div><h4>Customer</h4><p>${esc(c.name)}${c.company?` · ${esc(c.company)}`:''}<br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a> · <a href="mailto:${esc(c.email)}">${esc(c.email)}</a><br>${esc(c.street)}, ${esc(c.city)}, ${esc(c.state)} ${esc(c.zip)}</p>${c.notes?`<h4>Notes</h4><p>${esc(c.notes)}</p>`:''}</div>
- <div><h4>Items (${o.price_basis} prices)</h4><table class="tbl">${o.items.map(i=>`<tr><td>${i.qty} ×</td><td>${esc(i.name)}<div class="small mute">${esc(i.sku)}${i.color?' · '+esc(i.color):''}</div></td><td class="ta-r">${money(i.lineTotal)}</td></tr>`).join('')}<tr><td></td><td><b>Subtotal</b></td><td class="ta-r"><b>${o.subtotal==null?'To quote':usd(o.subtotal)}</b></td></tr></table>
+ return `<div class="odet"><div><h4>Customer</h4><p>${esc(c.name)}${c.company?` · ${esc(c.company)}`:''}<br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a> · <a href="mailto:${esc(c.email)}">${esc(c.email)}</a>${c.street?`<br>${esc(c.street)}, ${esc(c.city)}, ${esc(c.state)} ${esc(c.zip)}`:''}</p>${c.notes?`<h4>Message</h4><p>${esc(c.notes)}</p>`:''}</div>
+ <div><h4>Items (${o.price_basis} prices)</h4>${o.items.length?'':'<p class="mute small">No product selected — see the message.</p>'}<table class="tbl">${o.items.map(i=>`<tr><td>${i.qty} ×</td><td>${esc(i.name)}<div class="small mute">${esc(i.sku)}${i.color?' · '+esc(i.color):''}</div></td><td class="ta-r">${money(i.lineTotal)}</td></tr>`).join('')}<tr><td></td><td><b>Subtotal</b></td><td class="ta-r"><b>${o.subtotal==null?'To quote':usd(o.subtotal)}</b></td></tr></table>
  <p class="small mute">Check availability, final price, delivery and tax manually before confirming.</p></div>
  <div><h4>Update status</h4><select id="oStatus">${D.statuses.map(s=>`<option${s===o.status?' selected':''}>${s}</option>`).join('')}</select>
  <textarea id="oNote" placeholder="Internal note (e.g. called customer, stock checked)" style="margin-top:8px"></textarea><button class="btn sm" id="saveOrder" style="margin-top:8px">Save</button>

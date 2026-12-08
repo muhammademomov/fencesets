@@ -54,7 +54,7 @@ function render(){
    <p class="small mute" style="margin-top:10px">${COLOR_NOTE} Posts, rails and caps are matte black aluminum.</p>
    <div class="lbl">3. Number of sections</div>
    <div class="buyrow"><div class="qty"><button type="button" data-d="-1" aria-label="Decrease quantity">−</button><input id="qty" type="number" min="1" max="9999" value="1" inputmode="numeric" aria-label="Number of sections"><button type="button" data-d="1" aria-label="Increase quantity">+</button></div>
-    <button class="btn" id="add" type="button">${pr?'Add to Cart':'Add to Quote Request'}</button></div>
+    <button class="btn" id="add" type="button">${pr?'Order Now':'Get a Quote'}</button></div>
    <p class="small" style="margin-top:12px"><a class="link" href="calculator.html?style=${s.id}&h=${h}">Not sure how many? Use the calculator →</a></p>
    <div class="note small" style="margin-top:14px">Sending a request is not a confirmed order. Our team checks availability, final price and delivery, then contacts you. You pay only after confirmation.</div>
    <div class="acc-list" style="margin-top:22px">
@@ -71,7 +71,7 @@ function render(){
  <section style="padding-top:48px"><div class="sec-h"><h2>Other heights &amp; styles</h2></div><div class="g4" id="more"></div></section>`;
  $('#more').innerHTML=CATALOG.styles.filter(x=>x.category===s.category&&x.id!==s.id).concat(CATALOG.styles.filter(x=>x.category!==s.category)).slice(0,4)
   .map(x=>`<a class="card pcard" href="product.html?style=${x.id}"><img src="${x.photo}" alt="" loading="lazy"><div class="b"><div class="meta">${CATEGORY(x.category).name}</div><h3>${esc(x.name)}</h3></div></a>`).join('');
- $('#sticky').innerHTML=`<div><b>${pr?usd(pr.value):'Quote'}</b><div class="small mute">${v.height}' × 6' section</div></div><button class="btn" type="button" id="add2">${pr?'Add to Cart':'Add to Request'}</button>`;
+ $('#sticky').innerHTML=`<div><b>${pr?usd(pr.value):'Quote'}</b><div class="small mute">${v.height}' × 6' section</div></div><button class="btn" type="button" id="add2">${pr?'Order Now':'Get a Quote'}</button>`;
  bind();
 }
 function bind(){
@@ -85,7 +85,7 @@ function add(){
  const n=+$('#qty').value;
  if(!(Number.isInteger(n)&&n>=1&&n<=9999)){toast('Enter a number of sections from 1 to 9999.');return}
  if(!color){toast('Please choose a board color.');$('.sw').scrollIntoView({block:'center'});return}
- Cart.add(V().sku,n,color);toast(`${n} × ${s.name} ${h}' (${color}) added.`,['View cart','cart.html']);
+ goQuote(V().sku,n,color);
 }
 render();
 Prices.load().then(render);

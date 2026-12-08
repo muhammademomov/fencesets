@@ -48,12 +48,12 @@ function parts(){
  $('#partList').innerHTML=`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Part</th><th>SKU</th><th>Price</th><th></th></tr></thead><tbody>${CATALOG.components.map(c=>`<tr>
   <td>${esc(c.name)}${c.unit!=='each'?` <span class="mute small">(${esc(c.unit)})</span>`:''}</td><td class="mono">${c.sku}</td><td>${Prices.label(c.sku)}</td>
   <td class="ta-r"><div class="addp">${c.sku==='USGF109'?`<select aria-label="Board color" data-col="${c.sku}">${CATALOG.colors.map(x=>`<option>${x.name}</option>`).join('')}</select>`:''}
-  <input type="number" min="1" max="9999" value="1" aria-label="Quantity" data-q="${c.sku}"><button class="btn sm" type="button" data-add="${c.sku}">Add</button></div></td></tr>`).join('')}</tbody></table></div>`;
+  <input type="number" min="1" max="9999" value="1" aria-label="Quantity" data-q="${c.sku}"><button class="btn sm" type="button" data-add="${c.sku}">Quote</button></div></td></tr>`).join('')}</tbody></table></div>`;
 }
 $('#filters').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;cat=b.dataset.c;history.replaceState(null,'',cat==='all'?'shop.html':'shop.html?cat='+cat);chips();grid();track('filter',{cat})});
 $('#partList').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;const sku=b.dataset.add,qty=Number($(`[data-q="${sku}"]`).value);
  if(!(Number.isInteger(qty)&&qty>=1&&qty<=9999)){toast('Enter a quantity from 1 to 9999.');return}
- const col=$(`[data-col="${sku}"]`);Cart.add(sku,qty,col?col.value:null);toast(`${qty} × ${COMPONENT(sku).name} added.`,['View cart','cart.html'])});
+ const col=$(`[data-col="${sku}"]`);goQuote(sku,qty,col?col.value:null)});
 chips();grid();parts();
 Prices.load().then(()=>{grid();parts()});
 </script>

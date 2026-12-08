@@ -7,5 +7,5 @@ const FAQ = [
   ['How are the posts installed?', 'Two ways: the i-Post™ Driven System (an aluminum H-post driven about 39" into the ground, no concrete) or concrete-set posts below the frost line. A steel base plate mounts a line post to concrete. Call 811 before you dig.'],
   ['Do gate kits include gate posts?', 'No. Gate kits include the matte black aluminum frame, all hardware and the infill you choose. Gate posts are sold separately: a 4" × 4" aluminum gate post (9\') or a 3.14" × 3.14" gate post (8\'), both with caps.'],
   ['Is my order confirmed when I submit it?', 'No. Submitting an order request is not a confirmed order. Our team manually checks availability, final price and delivery, then contacts you. We ask for payment only after the order is confirmed.'],
-  ['How do contractors get contractor pricing?', 'Apply for a contractor account. After our team approves your business, you can sign in to see contractor pricing and send bulk order requests.'],
+  ['How do contractors get contractor pricing?', 'Apply on the Contractors page. After our team approves your business, we send you contractor pricing and handle your bulk orders.'],
 ];

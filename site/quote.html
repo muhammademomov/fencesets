@@ -1,6 +1,75 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">
-<title>Fence Calculator — FenceSets</title>
-<meta http-equiv="refresh" content="0; url=calculator.html">
-<script>location.replace('calculator.html')</script>
-</head><body><a href="calculator.html">Open the Fence Calculator</a></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Get a Quote — FenceSets</title>
+<meta name="description" content="Get a quote for FenceSets composite fence kits, gates and parts. Leave your name, phone and email and our team contacts you.">
+<link rel="icon" href="img/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="hdr"></header>
+<main><section style="padding-top:36px"><div class="wrap" style="max-width:760px">
+ <h1 style="font-size:clamp(32px,4vw,46px)">Get a Quote</h1>
+ <p class="mute" style="margin:8px 0 22px">Leave your name, phone and email. Our team contacts you with the price and delivery details.</p>
+ <div id="done" hidden></div>
+ <form class="card pad form" id="req" novalidate>
+  <div class="full" id="item"></div>
+  <label class="f">First name *<input name="first_name" autocomplete="given-name" required maxlength="80"></label>
+  <label class="f">Last name *<input name="last_name" autocomplete="family-name" required maxlength="80"></label>
+  <label class="f">Phone *<input name="phone" type="tel" autocomplete="tel" required maxlength="40"></label>
+  <label class="f">Email *<input name="email" type="email" autocomplete="email" required maxlength="160"></label>
+  <label class="f full">Message <span class="mute small" style="font-weight:500">(optional: fence length, corners, gates)</span><textarea name="notes" maxlength="2000"></textarea></label>
+  <div class="full note small">Sending this form is a quote request, not a payment. Nothing is charged online. Our team confirms the price and delivery with you first.</div>
+  <div class="full"><button class="btn" type="submit" id="send">Get a Quote</button> <span class="err" id="rErr" role="alert"></span></div>
+ </form>
+ <p class="small mute" style="margin-top:16px">Prefer to talk? Call <a id="ph"></a> or email <a id="em"></a>.</p>
+</div></section></main>
+<footer id="ftr"></footer>
+<script src="catalog.js"></script>
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script>
+renderChrome('quote');
+$('#ph').textContent=CONFIG.phone;$('#ph').href='tel:'+CONFIG.tel;$('#em').textContent=CONFIG.email;$('#em').href='mailto:'+CONFIG.email;
+const q=new URLSearchParams(location.search),it=q.get('sku')?ITEM(q.get('sku')):null;
+let qty=Math.max(1,Math.min(9999,parseInt(q.get('qty'))||1)),color=CATALOG.colors.some(c=>c.name===q.get('color'))?q.get('color'):'';
+if(q.get('note'))$('#req').notes.value=q.get('note');
+function drawItem(){
+ if(!it){$('#item').innerHTML=`<p class="mute small">No product selected — tell us what you need in the message, or <a href="shop.html">choose a fence kit</a>.</p>`;return}
+ $('#item').innerHTML=`<div class="citem"><a href="${it.url}"><img src="${it.img}" alt=""></a>
+  <div><b>${esc(it.name)}</b><div class="small mute">${esc(it.detail||'')} · ${it.sku}</div>
+  ${it.colorRequired?`<label class="small" style="display:block;margin-top:8px">Board color * <select id="col" style="width:auto;margin-left:6px"><option value="">Choose…</option>${CATALOG.colors.map(c=>`<option${c.name===color?' selected':''}>${c.name}</option>`).join('')}</select></label>`:''}
+  <div class="small" style="margin-top:8px">Price: ${Prices.label(it.sku)}</div></div>
+  <div class="qty"><button type="button" data-d="-1" aria-label="Decrease quantity">−</button><input id="qty" type="number" min="1" max="9999" value="${qty}" aria-label="Quantity"><button type="button" data-d="1" aria-label="Increase quantity">+</button></div></div>
+  ${it.kind==='gate'?'<p class="warn small" style="margin-top:10px">Gate posts are not included in gate kits. Ask us about posts in the message.</p>':''}`;
+}
+$('#item').addEventListener('click',e=>{const d=e.target.closest('[data-d]');if(d){qty=Math.max(1,Math.min(9999,qty+(+d.dataset.d)));$('#qty').value=qty}});
+$('#item').addEventListener('change',e=>{if(e.target.id==='qty')qty=Math.max(1,Math.min(9999,Math.floor(+e.target.value)||1)),e.target.value=qty;if(e.target.id==='col')color=e.target.value});
+$('#req').onsubmit=async e=>{e.preventDefault();const f=e.target,er=$('#rErr');er.textContent='';
+ const v=n=>f[n].value.trim();
+ if(!v('first_name')||!v('last_name')){er.textContent='Please enter your first and last name.';return}
+ if(v('phone').replace(/\D/g,'').length<10){er.textContent='Please enter a phone number with at least 10 digits.';return}
+ if(!/^\S+@\S+\.\S+$/.test(v('email'))){er.textContent='Please enter a valid email.';return}
+ if(it&&it.colorRequired&&!color){er.textContent='Please choose a board color.';return}
+ if(!it&&!v('notes')){er.textContent='Please tell us what you need in the message.';return}
+ const btn=$('#send');btn.disabled=true;btn.textContent='Sending…';
+ try{
+  const r=await api('/api/orders',{method:'POST',body:{customer:{first_name:v('first_name'),last_name:v('last_name'),phone:v('phone'),email:v('email'),notes:v('notes')},
+   items:it?[{sku:it.sku,qty,color:it.colorRequired?color:null}]:[]}});
+  track('quote_request',{ref:r.ref,sku:it&&it.sku});
+  f.hidden=true;$('#done').hidden=false;
+  $('#done').innerHTML=`<div class="card pad"><div class="eyebrow">Request received</div><h2>Thank you, ${esc(v('first_name'))}!</h2>
+   <p class="mute" style="margin-top:12px">Your reference is <b>${esc(r.ref)}</b>. Our team will contact you at <b>${esc(v('phone'))}</b> or <b>${esc(v('email'))}</b> with the price and delivery details. Nothing has been charged.</p>
+   <div class="cta"><a class="btn ghost" href="index.html">Back to Home</a></div></div>`;
+  scrollTo(0,0);
+ }catch(x){er.innerHTML=x.status===400?esc(x.message):`We could not send your request online. Please call <a href="tel:${CONFIG.tel}">${CONFIG.phone}</a> or email <a href="mailto:${CONFIG.email}">${CONFIG.email}</a>.`}
+ finally{btn.disabled=false;btn.textContent='Get a Quote'}
+};
+drawItem();Prices.load().then(drawItem);
+</script>
+</body>
+</html>

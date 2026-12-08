@@ -116,7 +116,8 @@ async function notify(subject, text, data) {
 
 // ---------- validation of order lines ----------
 function validateItems(raw, basis) {
-  if (!Array.isArray(raw) || !raw.length) throw Object.assign(new Error('Your request has no items.'), { code: 400 });
+  if (raw == null) return [];
+  if (!Array.isArray(raw)) throw Object.assign(new Error('Invalid items.'), { code: 400 });
   if (raw.length > 60) throw Object.assign(new Error('Too many lines in one request.'), { code: 400 });
   return raw.map(x => {
     const it = ITEMS.get(str(x.sku, 40));
@@ -156,12 +157,13 @@ async function api(req, res, url) {
     if (!isEmail(f.email)) return fail(res, 400, 'Please enter a valid email.');
     if (!/^\d{2}-?\d{7}$/.test(f.ein)) return fail(res, 400, 'EIN should be 9 digits, e.g. 12-3456789.');
     if (f.phone.replace(/\D/g, '').length < 10) return fail(res, 400, 'Please enter a phone number with at least 10 digits.');
-    if (pass.length < 8) return fail(res, 400, 'Password must be at least 8 characters.');
-    if (db.prepare('SELECT 1 FROM users WHERE email=?').get(f.email)) return fail(res, 409, 'An account with this email already exists. Please sign in.');
+    if (pass && pass.length < 8) return fail(res, 400, 'Password must be at least 8 characters.');
+    if (db.prepare('SELECT 1 FROM users WHERE email=?').get(f.email)) return fail(res, 409, 'We already have an application with this email. Our team will contact you.');
     const r = db.prepare(`INSERT INTO users(role,email,pass,status,company,first_name,last_name,phone,address,ein,business_type,website,created_at)
-      VALUES('contractor',?,?,'pending',?,?,?,?,?,?,?,?,?)`).run(f.email, hashPass(pass), f.company, f.first_name, f.last_name, f.phone, f.address, f.ein, f.business_type, f.website, now());
+      VALUES('contractor',?,?,'pending',?,?,?,?,?,?,?,?,?)`).run(f.email, pass ? hashPass(pass) : '!', f.company, f.first_name, f.last_name, f.phone, f.address, f.ein, f.business_type, f.website, now());
     notify(`New contractor application: ${f.company}`, `${f.first_name} ${f.last_name} <${f.email}>, ${f.phone}\n${f.business_type}\nReview it in the admin panel.`, { type: 'contractor_application' });
-    return send(res, 201, { user: publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(r.lastInsertRowid)) }, { 'Set-Cookie': startSession(res, r.lastInsertRowid) });
+    const created = { user: publicUser(db.prepare('SELECT * FROM users WHERE id=?').get(r.lastInsertRowid)) };
+    return pass ? send(res, 201, created, { 'Set-Cookie': startSession(res, r.lastInsertRowid) }) : send(res, 201, created);
   }
 
   if (p === '/api/auth/login' && m === 'POST') {
@@ -181,14 +183,18 @@ async function api(req, res, url) {
   if (p === '/api/orders' && m === 'POST') {
     if (rateLimited(ip, 'order', 10)) return fail(res, 429, 'Too many requests. Please call us.');
     const b = await body(req), c = b.customer || {};
-    const customer = { name: str(c.name, 120), email: str(c.email, 160), phone: str(c.phone, 40), street: str(c.street, 200), city: str(c.city, 80),
-      state: str(c.state, 40), zip: str(c.zip, 10), notes: str(c.notes, 2000), project: str(c.project, 500) };
-    if (!customer.name || !isEmail(customer.email) || customer.phone.replace(/\D/g, '').length < 10) return fail(res, 400, 'Please enter your name, a valid email and a phone number.');
-    if (!customer.street || !customer.city || !customer.state || !/^\d{5}(-\d{4})?$/.test(customer.zip)) return fail(res, 400, 'Please enter the full delivery address with a 5-digit ZIP code.');
+    // Quote request: first name, last name, phone and email only (no address, no ZIP).
+    const first = str(c.first_name, 80), last = str(c.last_name, 80);
+    const customer = { first_name: first, last_name: last, name: str(c.name, 120) || [first, last].filter(Boolean).join(' '),
+      email: str(c.email, 160), phone: str(c.phone, 40), notes: str(c.notes, 2000) };
+    if (!first || !last) return fail(res, 400, 'Please enter your first and last name.');
+    if (customer.phone.replace(/\D/g, '').length < 10) return fail(res, 400, 'Please enter a phone number with at least 10 digits.');
+    if (!isEmail(customer.email)) return fail(res, 400, 'Please enter a valid email.');
     const contractor = approvedContractor(user);
     if (b.type === 'contractor' && !contractor) return fail(res, 403, 'Contractor ordering needs an approved contractor account.');
     const basis = contractor ? 'contractor' : 'retail';
     const items = validateItems(b.items, basis);
+    if (!items.length && !customer.notes) return fail(res, 400, 'Please tell us what you need in the message.');
     const priced = items.every(i => i.lineTotal != null);
     const subtotal = priced ? Math.round(items.reduce((a, i) => a + i.lineTotal, 0) * 100) / 100 : null;
     if (contractor) Object.assign(customer, { company: user.company });
@@ -197,7 +203,7 @@ async function api(req, res, url) {
       .run(ref, contractor ? 'contractor' : 'diy', user?.id ?? null, JSON.stringify(customer), JSON.stringify(items), subtotal, basis, 'New Request', t, t);
     db.prepare('INSERT INTO order_events(order_id,status,note,by,at) VALUES(?,?,?,?,?)').run(r.lastInsertRowid, 'New Request', 'Submitted on website', customer.email, t);
     notify(`New ${contractor ? 'contractor' : 'DIY'} order request ${ref}`,
-      `${customer.name} · ${customer.phone} · ${customer.email}\n${customer.street}, ${customer.city}, ${customer.state} ${customer.zip}\n\n` +
+      `${customer.name} · ${customer.phone} · ${customer.email}\n${customer.notes ? customer.notes + '\n' : ''}\n` +
       items.map(i => `${i.qty} × ${i.sku} ${i.name}${i.color ? ' — ' + i.color : ''}`).join('\n') + `\n\nSubtotal: ${subtotal == null ? 'to be quoted' : '$' + subtotal.toFixed(2)}`, { type: 'order', ref });
     return send(res, 201, { ref, status: 'New Request', subtotal, items });
   }

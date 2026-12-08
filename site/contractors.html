@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Contractor Program — Contractor Pricing on Fence Kits | FenceSets</title>
-<meta name="description" content="Contractors, builders and dealers: apply for a FenceSets contractor account to see contractor pricing on complete composite fence section kits and send bulk order requests.">
+<meta name="description" content="Contractors, builders and dealers: apply to the FenceSets contractor program for contractor pricing on complete composite fence section kits and bulk orders.">
 <link rel="icon" href="img/logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -17,8 +17,8 @@
  <div>
   <div class="eyebrow">Contractor Program</div>
   <h1>Better Projects. <span class="acc">Better Pricing.</span></h1>
-  <p class="desc" style="margin-top:16px">Contractor pricing on complete section kits for contractors, builders and dealers. Apply once — after approval, sign in to see your price list and send bulk order requests.</p>
-  <div class="cta"><a class="btn" href="#apply">Apply for Contractor Account</a><a class="btn ghost" href="account.html">Contractor Sign In</a></div>
+  <p class="desc" style="margin-top:16px">Contractor pricing on complete section kits for contractors, builders and dealers. Apply once — after approval, our team sends you the contractor price list and handles your bulk orders.</p>
+  <div class="cta"><a class="btn" href="#apply">Apply Now</a><a class="btn ghost" href="quote.html">Get a Quote</a></div>
  </div>
  <img class="hero-img" src="img/cat/hero-about.jpg" alt="Long composite fence run installed beside a house">
 </div></section>
@@ -28,8 +28,8 @@
  <div class="g4 how">
   <div class="card"><h3>Apply</h3><p>Company details and EIN. Takes about 2 minutes.</p></div>
   <div class="card"><h3>We verify</h3><p>Our team reviews your business information.</p></div>
-  <div class="card"><h3>Get approved</h3><p>Sign in to see contractor pricing on every kit, gate and part.</p></div>
-  <div class="card"><h3>Order in bulk</h3><p>Send bulk order requests and track them in your account.</p></div>
+  <div class="card"><h3>Get approved</h3><p>We send you contractor pricing on every kit, gate and part.</p></div>
+  <div class="card"><h3>Order in bulk</h3><p>Send bulk orders through the quote form or call our team.</p></div>
  </div>
 </div></section>
 
@@ -40,8 +40,8 @@
 
 <section id="apply" style="padding-top:0"><div class="wrap" style="max-width:820px">
  <div class="card pad">
-  <h2>Apply for Contractor Account</h2>
-  <p class="mute" style="margin:8px 0 20px">For contractors, builders and dealers. We review every application. Already applied? <a href="account.html">Sign in</a>.</p>
+  <h2>Apply to the Contractor Program</h2>
+  <p class="mute" style="margin:8px 0 20px">For contractors, builders and dealers. We review every application.</p>
   <form class="form" id="app" novalidate>
    <label class="f full">Company name *<input name="company" autocomplete="organization" required></label>
    <label class="f">First name *<input name="first_name" autocomplete="given-name" required></label>
@@ -52,7 +52,6 @@
    <label class="f">EIN *<input name="ein" inputmode="numeric" required placeholder="12-3456789"></label>
    <label class="f">Business type *<select name="business_type" required><option value="">Select…</option><option>Fence contractor</option><option>General contractor / builder</option><option>Landscaper</option><option>Dealer / retailer</option><option>Property manager</option><option>Other</option></select></label>
    <label class="f full">Website (optional)<input name="website" type="url" placeholder="https://"></label>
-   <label class="f full">Create a password * <span class="mute small" style="font-weight:500">At least 8 characters. You will use it to sign in.</span><input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
    <div class="full"><button class="btn" type="submit" id="aBtn">Submit Application</button> <span class="err" id="aErr" role="alert"></span></div>
   </form>
   <div id="aOk" hidden></div>
@@ -73,11 +72,10 @@ $('#app').onsubmit=async e=>{e.preventDefault();const f=e.target,er=$('#aErr');e
  if(!/^\S+@\S+\.\S+$/.test(f.email.value)){er.textContent='Please enter a valid email.';f.email.focus();return}
  if(f.phone.value.replace(/\D/g,'').length<10){er.textContent='Please enter a phone number with at least 10 digits.';f.phone.focus();return}
  if(!/^\d{2}-?\d{7}$/.test(f.ein.value.trim())){er.textContent='EIN should be 9 digits, e.g. 12-3456789.';f.ein.focus();return}
- if(f.password.value.length<8){er.textContent='Password must be at least 8 characters.';f.password.focus();return}
  const b=$('#aBtn');b.disabled=true;
  try{await api('/api/auth/register',{method:'POST',body:Object.fromEntries(new FormData(f))});
   track('contractor_apply');f.hidden=true;$('#aOk').hidden=false;
-  $('#aOk').innerHTML='<div class="note"><b>Application received.</b> Status: <b>Pending</b>. Our team will review your business information. You can sign in any time to check your status; contractor pricing appears in your account after approval.</div><div class="cta"><a class="btn" href="account.html">Go to my account</a></div>'}
+  $('#aOk').innerHTML='<div class="note"><b>Application received.</b> Status: <b>Pending</b>. Our team will review your business information. After approval we contact you with contractor pricing.</div>'}
  catch(x){er.innerHTML=x.status&&x.status<500&&x.status!==404?esc(x.message):`Applications are not connected online yet. Please call <a href="tel:${CONFIG.tel}">${CONFIG.phone}</a>.`}
  finally{b.disabled=false}};
 </script>

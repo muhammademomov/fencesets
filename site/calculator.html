@@ -36,7 +36,7 @@
   <aside class="card pad sumbox" aria-live="polite">
    <h3>Your estimate</h3>
    <div id="sum" style="margin-top:12px"></div>
-   <button class="btn block" id="toCart" style="margin-top:16px" disabled>Add to Cart</button>
+   <button class="btn block" id="toCart" style="margin-top:16px" disabled>Get a Quote</button>
   </aside>
  </div>
 </div></section></main>
@@ -67,17 +67,17 @@ function calc(){
  if(total<=0){err.textContent='Fence length must be greater than zero.';return done(html,false)}
  if(!started){started=true;track('calculator_started')}
  const kits=Math.ceil(total/6),p=Prices.of(v.sku);
- result={sku:v.sku,kits};
+ result={sku:v.sku,kits,len:`${ft} ft${inch?` ${inch} in`:""}`};
  html+=`<div class="row"><span>Fence length</span><span>${ft} ft${inch?` ${inch} in`:''}</span></div>
  <div class="row"><span>Sections (6 ft each)</span><span><b>${kits}</b></span></div>
  <div class="row"><span>Fence kits</span><span><b>${kits} × ${v.sku}</b></span></div>
  <div class="row total"><span>Kits estimate</span><span>${p?usd(p.value*kits):'Request a Quote'}</span></div>
  ${p?`<p class="small mute">${kits} × ${usd(p.value)}${p.kind==='contractor'?' (contractor price)':''}. Delivery and tax are confirmed by our team before payment.</p>`:`<p class="small mute">Price is confirmed by our team when you send the request.</p>`}
  <div class="note small" style="margin-top:10px">Each kit includes one post. The end of a run usually needs one more post — our team confirms end posts, mounting parts and the final list when we review your request.</div>`;
- if(st.layout==='custom')html+=`<div class="warn small" style="margin-top:10px"><b>Your project requires a custom quote. Our team will review your requirements.</b> Add the kits, then describe your corners, gates and runs in the notes when you send the request.</div>`;
+ if(st.layout==='custom')html+=`<div class="warn small" style="margin-top:10px"><b>Your project requires a custom quote. Our team will review your requirements.</b> Click Get a Quote and describe your corners, gates and runs in the message.</div>`;
  if(total>1000)html+=`<div class="warn small" style="margin-top:10px">Large project — our team will review the measurements with you. Contractors: see the <a href="contractors.html">Contractor Program</a>.</div>`;
  done(html,!!st.color);
- if(!st.color)$('#sum').insertAdjacentHTML('beforeend','<p class="err" style="margin-top:8px">Choose a board color to add these kits.</p>');
+ if(!st.color)$('#sum').insertAdjacentHTML('beforeend','<p class="err" style="margin-top:8px">Choose a board color to get a quote.</p>');
  track('calculator_completed',{sku:v.sku,kits});
 }
 $('#style').onchange=e=>{st.style=e.target.value;drawOpts();calc()};
@@ -85,7 +85,7 @@ $('#hSel').onclick=e=>{const b=e.target.closest('[data-h]');if(b){st.h=+b.datase
 $('#lay').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;st.layout=b.dataset.l;$$('#lay .opt').forEach(x=>x.setAttribute('aria-pressed',x===b));calc()};
 document.addEventListener('change',e=>{if(e.target.name==='color'){st.color=e.target.value;$('#cName').textContent=st.color;calc()}});
 ['ft','inch'].forEach(i=>$('#'+i).addEventListener('input',calc));
-$('#toCart').onclick=()=>{if(!result||!st.color)return;Cart.add(result.sku,result.kits,st.color);toast(`${result.kits} × ${STYLE(st.style).name} ${st.h}' (${st.color}) added.`,['View cart','cart.html'])};
+$('#toCart').onclick=()=>{if(!result||!st.color)return;goQuote(result.sku,result.kits,st.color,`Fence length: ${result.len||''} · Layout: ${st.layout==='custom'?'corners, gates or several runs (custom quote)':'one straight run'}`)};
 drawOpts();calc();Prices.load().then(calc);
 </script>
 </body>
