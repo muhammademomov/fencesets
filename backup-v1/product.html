@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WPC Fence — FenceSets</title>
+<link rel="icon" href="img/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.ptitle{padding:clamp(40px,6vw,72px) 0 clamp(28px,4vw,40px);background:radial-gradient(100% 120% at 80% 0%,#1d3a2f 0%,var(--bg) 70%);border-bottom:1px solid var(--line)}
+.crumb{font-size:14px;color:var(--mute);margin-top:12px}.crumb a{color:var(--mute)}.crumb a:hover{color:var(--mint)}
+.pg{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:clamp(28px,4vw,48px);align-items:start;padding-top:40px;padding-bottom:80px}
+@media(max-width:960px){.pg{grid-template-columns:minmax(0,1fr)}}
+.hero-img{width:100%;border-radius:var(--r);border:1px solid var(--line);aspect-ratio:3/2;object-fit:cover}
+.lead{font-size:clamp(20px,2.2vw,24px);font-weight:600;line-height:1.35;margin:28px 0 14px;color:var(--ink)}
+.txt p{color:#c4ceca;margin:0 0 14px}
+.pg h2{font-size:clamp(26px,3vw,34px);margin:48px 0 18px}
+.opt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:0;padding:0;overflow:hidden;margin-bottom:16px}
+.opt img{width:100%;height:100%;min-height:240px;object-fit:cover;background:#0d1311}
+.opt .b{padding:24px}
+.opt h3{font-size:21px;margin-bottom:8px}
+.opt p{color:var(--mute);margin:0 0 10px;font-size:15px}
+.chk{list-style:none;padding:0;margin:0}
+.chk li{position:relative;padding:5px 0 5px 26px}
+.chk li::before{content:"✓";position:absolute;left:0;color:var(--mint);font-weight:800}
+.buy{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.buy .pr{font-size:28px;font-weight:800}.buy .pr small{font-size:14px;color:var(--mute);font-weight:500}
+.buy .btn{min-height:46px}
+details.box{margin-top:12px;font-size:14px;color:var(--mute)}details.box summary{cursor:pointer;color:var(--mint);font-weight:600}
+details.box ul{margin:8px 0 0;padding-left:18px}
+@media(max-width:680px){.opt{grid-template-columns:minmax(0,1fr)}.opt img{min-height:0;aspect-ratio:4/3;height:auto}}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media(max-width:680px){.two{grid-template-columns:minmax(0,1fr)}}
+.two .card h2{margin:0 0 12px;font-size:22px}
+.spec{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.spec th,.spec td{text-align:left;padding:14px 18px;border-bottom:1px solid var(--line);vertical-align:top}
+.spec th{background:#17221e;color:var(--mint);font-size:14px;text-transform:uppercase;letter-spacing:.06em}
+.spec td:first-child{color:var(--mute);width:40%}
+.spec tr:last-child td{border-bottom:0}
+.colors{display:flex;flex-wrap:wrap;gap:12px}
+.colors div{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;color:var(--mute);width:88px;text-align:center}
+.colors i{width:64px;height:64px;border-radius:14px;border:1px solid rgba(255,255,255,.15);display:block}
+.dl{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:40px}
+.side{position:sticky;top:86px;display:flex;flex-direction:column;gap:16px}
+@media(max-width:960px){.side{position:static}}
+.side h4{font-size:18px;margin-bottom:12px}
+.plist{list-style:none;margin:0;padding:0}
+.plist a{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:15px}
+.plist a:hover,.plist a.on{color:var(--mint)}
+.plist a::after{content:"→"}
+.side .ct{font-size:15px;color:#c4ceca;line-height:1.7}
+.promo{display:block;border-radius:var(--r);overflow:hidden;border:1px solid var(--line)}
+.promo img{width:100%}
+</style>
+</head>
+<body>
+
+<header><div class="wrap">
+ <a class="brand" href="index.html"><img src="img/logo.svg" alt=""><span class="bt">Fence<em>Sets</em></span></a>
+ <nav class="links"><a href="index.html#sets">Products</a><a href="index.html#install">How to install</a><a href="index.html#contractors">Contractors</a><a href="index.html#faq">FAQ</a></nav>
+ <a class="btn" href="index.html#quote">Order</a>
+</div></header>
+
+<section class="ptitle"><div class="wrap">
+ <h1 id="pTitle" style="font-size:clamp(34px,5vw,56px)"></h1>
+ <div class="crumb"><a href="index.html">FenceSets</a> &gt; <span id="pCrumb"></span></div>
+</div></section>
+
+<main class="wrap pg">
+ <article id="pMain"></article>
+ <aside class="side">
+  <div class="card"><h4>Our Products</h4><ul class="plist" id="pList"></ul></div>
+  <div class="card"><h4>Contact Details</h4><div class="ct" id="pContact"></div></div>
+  <a class="promo" href="index.html#quote"><img src="img/usg/shared.jpg" alt="Ready to build your perfect fence? Get your custom quote now." loading="lazy"></a>
+ </aside>
+</main>
+
+<footer><div class="wrap">
+ <a class="brand" href="index.html"><img src="img/logo.svg" alt=""><span class="bt">Fence<em>Sets</em></span></a>
+ <div>1746 Watterson Trail, Jeffersontown, KY 40299<br>1660 W Hill St, Louisville, KY 40210</div>
+ <div><span id="fContact"></span><div style="font-size:13px">FenceSets is a brand of United Source Group LLC</div></div>
+</div></footer>
+
+<script src="data.js"></script>
+<script>{
+const $=s=>document.querySelector(s);
+const p=PROD(new URLSearchParams(location.search).get('p'))||PRODUCTS[0];
+const L=p.line&&LINES.find(l=>l[0]===p.line);
+document.title=p.title+' — FenceSets';
+$('#pTitle').textContent=p.title;$('#pCrumb').textContent=p.title;
+const li=a=>a.map(t=>`<li>${t}</li>`).join('');
+const opt=o=>{const s=o.set&&SET(o.set);
+ return `<div class="card opt"><img src="${s?`img/${s[0]}.jpg`:o.img}" alt="${o.t}" loading="lazy"><div class="b"><h3>${o.t}</h3><p>${o.d}</p><ul class="chk">${li(o.b)}</ul>
+ ${s?`<details class="box"><summary>What's in this box</summary><ul>${li([`${s[5]} × ${lineName(s[1])} WPC fence panels`,...BASE,...s[6]])}</ul></details>
+ <div class="buy"><div class="pr">${usd(s[4])} <small>/ set (1.8 × 1.8 m)</small></div><a class="btn" href="index.html?set=${s[0]}#quote">Order this set</a></div>`:''}</div></div>`};
+$('#pMain').innerHTML=`<img class="hero-img" src="${p.img}" alt="${p.title}">
+<p class="lead">${p.tagline}</p><div class="txt">${p.overview.map(t=>`<p>${t}</p>`).join('')}</div>
+<h2>${p.optTitle}</h2>${p.options.map(opt).join('')}
+${p.panelPrice?`<div class="card"><div class="buy" style="margin:0;padding:0;border:0"><div class="pr">${usd(p.panelPrice)} <small>/ panel (150 or 300 × 1800 mm)</small></div><a class="btn" href="index.html#quote">Order panels</a></div></div>`:''}
+<div class="two" style="margin-top:48px"><div class="card"><h2>Key Features</h2><ul class="chk">${li(p.features)}</ul></div><div class="card"><h2>Applications</h2><ul class="chk">${li(p.apps)}</ul></div></div>
+<h2>What's Included</h2><div class="card"><p class="mute" style="margin:0 0 10px">${p.panelPrice?'Each panel includes:':'Each standard set (1.8m × 1.8m) includes:'}</p><ul class="chk">${li(p.included)}</ul></div>
+${L?`<h2>Colors</h2><div class="colors">${L[3].map(([n,h])=>`<div><i style="background:${h}"></i>${n}</div>`).join('')}</div><p class="mute" style="font-size:14px">Shades on screen are approximate. Ask us for a sample.</p>`:''}
+<h2>Technical Specifications</h2><table class="spec"><tr><th>Specification</th><th>Details</th></tr>${p.specs.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>
+<div class="card dl"><div><h3 style="font-size:20px">Download Our Products Catalog</h3><p class="mute" style="margin:4px 0 0">All sets, parts and sizes in one PDF.</p></div><a class="btn ghost" href="wpc-fence-catalog.pdf" target="_blank" rel="noopener">Download PDF</a></div>
+<div class="card dl" style="margin-top:16px;border-color:#2f5a48"><div><h3 style="font-size:20px">Contractor or dealer?</h3><p class="mute" style="margin:4px 0 0">−20% on orders of ${CONFIG.proMinSets}+ sets. Business only.</p></div><a class="btn" href="index.html?type=pro#quote">Apply</a></div>`;
+$('#pList').innerHTML=PRODUCTS.map(x=>`<li><a href="product.html?p=${x.slug}"${x===p?' class="on"':''}>${x.title}</a></li>`).join('');
+const contact=`${CONFIG.email}<br>${CONFIG.phone}`;
+$('#pContact').innerHTML=contact+'<br>1746 Watterson Trail, Jeffersontown, KY 40299<br>1660 W Hill St, Louisville, KY 40210';
+$('#fContact').innerHTML=contact;
+}</script>
+</body>
+</html>

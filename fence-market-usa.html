@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Рынок композитных заборов</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: деловой отчёт, как полоса бизнес-газеты: вывод сверху, цифры, потом что делать.
+   IDEA: спецификация забора — горизонтальные доски-ламели между чёрными алюминиевыми столбами.
+   PICTURE: график цен за секцию 6×6 ft, где каждая полоса — композитная доска своего цвета.
+   COLOUR and TYPE: матовый чёрный алюминий, тик и кофе (цвета досок USG), белый фон; Manrope.
+   LAYOUT: вывод + график на первом экране, затем таблица конкурентов, удержание, наши предложения. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbfaf7,#141210);--ink:light-dark(#1c1916,#efe9e1);--mute:light-dark(#6b625a,#a99e93);
+ --line:light-dark(#e4ddd3,#2e2924);--card:light-dark(#fff,#1d1a17);
+ --alu:light-dark(#1f1f1f,#0b0b0b);--teak:#b9773f;--coffee:#6a4126;--bad:#b3261e;--good:#2f6b3a;
+ --us:light-dark(#b9773f,#d69455)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,48px);line-height:1.08;margin:0 0 14px;text-wrap:balance;font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.15;margin:0 0 14px;text-wrap:balance;font-weight:800}
+h3{font-size:17px;margin:0 0 6px}
+p{max-width:70ch;margin:0 0 12px}
+.mute{color:var(--mute)}.small{font-size:13px}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:start}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0}
+.kpi{border-top:3px solid var(--alu);padding-top:8px}
+.kpi b{display:block;font-size:clamp(22px,2.6vw,30px);white-space:nowrap}
+.kpi span{font-size:13px;color:var(--mute)}
+/* chart = fence */
+.fence{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:18px 18px 12px;position:relative}
+.fence::before,.fence::after{content:"";position:absolute;top:0;bottom:0;width:8px;background:var(--alu)}
+.fence::before{left:0;border-radius:6px 0 0 6px}.fence::after{right:0;border-radius:0 6px 6px 0}
+.row{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:10px;align-items:center;margin:5px 4px}
+.row .n{font-size:13px;line-height:1.25}
+.slat{height:24px;position:relative}
+.slat i{display:block;height:100%;border-radius:2px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.08) 0 3px,transparent 3px 11px),var(--c,var(--coffee))}
+.slat em{position:absolute;top:50%;transform:translateY(-50%);font-style:normal;font-size:13px;font-weight:600;white-space:nowrap;padding-left:6px}
+.row.us .n{font-weight:800}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin:10px 4px 0}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+.nav{display:flex;gap:18px;overflow-x:auto;padding:12px max(5vw,16px);border-bottom:1px solid var(--line);font-size:14px;font-weight:600}
+.nav a{flex:none;color:var(--ink);text-decoration:none}.nav a:hover{color:var(--teak)}
+@media(min-width:900px){.nav{position:sticky;top:0;background:var(--bg);z-index:5}}
+table{width:100%;border-collapse:collapse;font-size:14px;background:var(--card)}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.p{white-space:nowrap;font-weight:600}
+tr.us td{background:color-mix(in srgb,var(--teak) 12%,transparent)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px 18px}
+.card ul,.card ol{margin:6px 0 0;padding-left:20px}.card li{margin:4px 0}
+.alert{border-left:6px solid var(--bad);background:color-mix(in srgb,var(--bad) 8%,var(--card))}
+.dark{background:var(--alu);color:#f3eee7}.dark .mute{color:#b6aca1}.dark .card{background:#2a2724;border-color:#3a3632;color:#f3eee7}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--teak) 22%,transparent);margin-right:4px}
+.src{font-size:13px;color:var(--mute)}.src a{color:inherit;overflow-wrap:anywhere}
+a{color:var(--teak)}
+pre,.scroll{overflow-x:auto}html{scroll-padding-top:72px}
+@media(max-width:900px){.hero,.grid3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.grid2,.kpis{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,1fr)}.row .n{margin-top:4px}
+ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+
+<header class="band"><div class="wrap hero">
+ <div>
+  <p class="mute small">Исследование рынка · США · декабрь 2026</p>
+  <h1>Композитные заборы на алюминиевых столбах: USG по цене в середине рынка, но проигрывает в доверии и сервисе</h1>
+  <p>Подрядная цена USG за секцию 6×6 ft (≈$160–307) ниже розничных брендов из Home Depot ($318–520) и Trex (~$510), но выше китайских онлайн-магазинов (~$250 за комплект и $90–130 оптом FOB). Конкуренты удерживают клиентов гарантией на 20–25 лет, открытыми ценами, образцами, отзывами и сетью установщиков. У USG сейчас на сайте нет ни цен, ни гарантии, ни отзывов.</p>
+  <div class="kpis">
+   <div class="kpi"><b>$37.5/фут</b><span>USG, подрядная цена, Liberty Privacy 6 ft (материалы)</span></div>
+   <div class="kpi"><b>$55–85/фут</b><span>Trex, только материалы</span></div>
+   <div class="kpi"><b>+$10–25/фут</b><span>установка сверху</span></div>
+  </div>
+ </div>
+ <figure class="fence" style="margin:0">
+  <h3 style="margin:0 4px 10px">Цена одной секции 6 ft × 6 ft, $</h3>
+  <div id="chart"></div>
+  <div class="legend">
+   <span style="--c:var(--us)">USG (подрядная цена)</span>
+   <span style="--c:#8a8178">Китай: опт и онлайн-магазины</span>
+   <span style="--c:var(--coffee)">Бренды в розничных сетях</span>
+  </div>
+  <figcaption class="small mute" style="margin:8px 4px 0">Цены с сайтов продавцов (без даты, часть — «акционные»). Где столбы не входят, это отмечено. Slipfence указан по канадскому RONA и, вероятно, в CAD.</figcaption>
+ </figure>
+</div></header>
+
+<nav class="nav scroll">
+ <a href="#players">Кто продаёт</a><a href="#diff">Чем отличаются</a><a href="#retain">Как удерживают клиентов</a><a href="#usg">USG: сильные и слабые стороны</a><a href="#offer">Что мы можем предложить</a><a href="#src">Источники</a>
+</nav>
+
+<section class="band" id="players"><div class="wrap">
+ <h2>Кто ещё продаёт такие заборы и почём</h2>
+ <p class="mute">Сегмент: доски WPC/композит, которые вставляются в пазы алюминиевых столбов (модульная система, «DIY-комплект»). Цены указаны за секцию 6×6 ft, если не сказано иное.</p>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Компания</th><th>Сегмент / канал</th><th>Цена</th><th>Гарантия</th><th>Чем берут клиента</th></tr></thead>
+  <tbody id="tbl"></tbody>
+ </table></div>
+</div></section>
+
+<section class="band" id="diff" style="padding-top:0"><div class="wrap">
+ <h2>Чем они отличаются друг от друга</h2>
+ <div class="grid3">
+  <div class="card"><h3>1. Материал доски</h3><p>Главное техническое отличие. <b>Соэкструзия (ASA/капстокная оболочка)</b> меньше выцветает и пачкается, это премиум. <b>Обычная WPC с тиснением</b> без оболочки дешевле, но выцветание — самая частая жалоба покупателей. SimTek — вообще не WPC, а полиэтилен с минеральным наполнителем «под камень».</p></div>
+  <div class="card"><h3>2. Столбы и монтаж</h3><p>У всех столбы из алюминия 6063-T5. Различаются способом установки: бетонирование, площадка на бетон (surface mount), забивной столб без бетона. Trex и Slipfence продают столбы отдельно, поэтому реальная цена секции выше той, что на ценнике.</p></div>
+  <div class="card"><h3>3. Канал продаж</h3><p><b>Big-box</b> (Home Depot, Lowe's, Sam's): известный бренд и возврат в течение 90 дней. <b>Дилеры и установщики</b> (Trex, Greenwood): выше цена, проект «под ключ». <b>Shopify-магазины</b> с китайскими комплектами: дёшево, но возврат с удержанием 20%, а доставка занимает 2–14 дней.</p></div>
+  <div class="card"><h3>4. Дизайн</h3><p>Большинство продаёт 1–3 стиля (privacy / semi-privacy / с решёткой). У Veranda/Infinity и USG стилей много, включая декоративные алюминиевые вставки. Цвета почти везде одни и те же: коричневый, тик, серый, чёрный.</p></div>
+  <div class="card"><h3>5. Гарантия</h3><p>Стандарт рынка: <b>25 лет для дома и 10 лет для бизнеса</b> (Trex, Nature's Composites, Slipfence). Greenwood даёт 20/25 лет. У китайских онлайн-магазинов гарантия обычно не указана.</p></div>
+  <div class="card"><h3>6. Прозрачность цены</h3><p>Big-box и онлайн-магазины показывают цену. Greenwood и USG — только по запросу. Покупатель-самоделкин обычно уходит туда, где цену видно сразу.</p></div>
+ </div>
+</div></section>
+
+<section class="band dark" id="retain"><div class="wrap">
+ <h2>Как конкуренты удерживают клиентов</h2>
+ <p class="mute">Покупают забор один раз в 15–25 лет, поэтому «удержание» здесь значит три вещи: довести клиента до покупки, сделать так, чтобы он докупал (калитки, продление, ремонт), и получить от него рекомендации. Подрядчики, наоборот, покупают постоянно, и их удерживают совсем иначе.</p>
+ <div class="grid2">
+  <div class="card"><h3>Частные покупатели</h3><ul>
+   <li><b>Длинная письменная гарантия</b> (25 лет) — основной аргумент Trex и Nature's Composites.</li>
+   <li><b>Набор образцов</b> (Greenwood «Sample Pack»; у WallPanelHouse образцы продаются отдельными товарами).</li>
+   <li><b>Калькулятор забора и конструктор дизайна</b>, AI-ассистент на сайте (Greenwood).</li>
+   <li><b>Рассрочка</b>: страница финансирования у Greenwood, скидка $50 по карте Home Depot.</li>
+   <li><b>Отзывы и значки доверия</b>: отзывы Google, BBB, членство в AFA, фотогалерея готовых работ.</li>
+   <li><b>Лёгкий возврат</b>: 90 дней в Home Depot.</li>
+   <li>Подписка по email и SMS, видеоинструкции на YouTube.</li>
+  </ul></div>
+  <div class="card"><h3>Подрядчики и дилеры</h3><ul>
+   <li><b>Партнёрские программы</b>: «Partner With GWF», регистрация оптовика на WallPanelHouse, дистрибьютор Trex Fencing FDS.</li>
+   <li><b>Передача заявок</b>: Greenwood отправляет клиентов из других штатов к местным установщикам и упоминает «40+ независимых установщиков».</li>
+   <li><b>Присутствие в Home Depot</b>: доверие к бренду, и подрядчик может забрать товар в магазине рядом.</li>
+   <li>Спецификации, CSI-документация для архитекторов (Trex), каталоги в PDF.</li>
+  </ul></div>
+ </div>
+</div></section>
+
+<section class="band" id="usg"><div class="wrap">
+ <h2>USG: сильные стороны есть, но сайт отпугивает</h2>
+ <div class="grid2">
+  <div class="card"><h3 style="color:var(--good)">Сильные стороны</h3><ul>
+   <li>Соэкструзия с оболочкой ASA. По материалу это уровень премиум-брендов, а цена ниже.</li>
+   <li><b>i-Post™: забивной столб без бетона.</b> Почти ни у кого такого нет, а для монтажника это экономия часов на каждой секции.</li>
+   <li>10 стилей, 3 высоты, калитки до 12 ft, поворотный узел на любой угол, площадка на бетон.</li>
+   <li>Полный цикл: замер, дизайн, поставка, монтаж через Preferred Installers.</li>
+   <li>Местная привязка: вставки с лилией (символ Луисвилля), склад в Кентукки.</li>
+   <li>Открытый поэлементный прайс для подрядчиков.</li>
+  </ul></div>
+  <div class="card alert"><h3 style="color:var(--bad)">Срочно исправить (по проверке страницы сайта)</h3><ul>
+   <li>Противоречивые контакты: номер +880, адрес Gmail, mailto ведёт на другой адрес. В шапке указан Fall River, MA, в подвале — Кентукки.</li>
+   <li>Остатки шаблона: текст про страховое агентство, слово «Industrie» в подвале и копирайте.</li>
+   <li>Нет цен, нет гарантии, нет отзывов, нет информации о доставке. Связаться можно только через форму «Get a quote».</li>
+   <li>Опечатка в адресе формы (/get-qoute/).</li>
+  </ul><p class="small" style="margin-top:8px">Для американского покупателя каждый из этих пунктов — повод закрыть сайт. Исправить их дешевле, чем любая реклама.</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="offer" style="padding-top:0"><div class="wrap">
+ <h2>Что мы можем предложить клиентам</h2>
+ <p class="mute">Позиция: «премиальная соэкструзия по цене середины рынка, с местным складом, монтажом без бетона и гарантией». Предложения ниже — наши рекомендации, цифры в них нужно проверить по своей себестоимости.</p>
+ <div class="grid3" id="offers"></div>
+
+ <h3 style="margin-top:28px">Ориентир цен (предложение)</h3>
+ <div class="scroll"><table>
+  <thead><tr><th>Кому</th><th>Секция 6×6 Liberty Privacy</th><th>За фут</th><th>С кем сравнивают</th></tr></thead>
+  <tbody>
+   <tr><td>Подрядчик (текущий прайс)</td><td class="p">$225</td><td class="p">$37.5</td><td>Онлайн-магазины с китайскими комплектами ~$250</td></tr>
+   <tr><td>Подрядчик, объём от 20 секций</td><td class="p">≈$200–210</td><td class="p">≈$34</td><td>Чтобы не уходили на оптовый импорт</td></tr>
+   <tr><td>Частный покупатель, материалы</td><td class="p">≈$299–329</td><td class="p">≈$50–55</td><td>Nature's Composites $341–358, Veranda $330+, Trex ~$510</td></tr>
+   <tr><td>Частный покупатель, с монтажом</td><td class="p">—</td><td class="p">≈$65–80</td><td>Композит с монтажом $50–100+/фут</td></tr>
+  </tbody>
+ </table></div>
+ <p class="small mute">Монтаж без бетона (i-Post) — отличный повод удерживать цену с установкой у нижней границы диапазона.</p>
+</div></section>
+
+<section class="band" id="src" style="padding-top:0"><div class="wrap src">
+ <h3 style="color:var(--ink)">Источники</h3>
+ <p>Файлы: USG Contractor Pricing 2026, United Source Group Fence Catalog 2026, Details Catalogue of WPC Fence.</p>
+ <p id="srcs"></p>
+ <p>Ограничения: цены взяты с сайтов продавцов, даты не указаны. «Акционные» цены могут быть завышенной «старой» ценой со скидкой. Цены Greenwood не опубликованы. Рейтинг 4.9 и A+ у BBB известны только из краткого пересказа страницы. Независимых исследований выцветания WPC-заборов не нашлось.</p>
+</div></section>
+
+<script>{
+const C={us:'var(--us)',cn:'#8a8178',br:'var(--coffee)'};
+const bars=[
+ ['Китай, опт FOB (без доставки и пошлин)',90,130,'cn','$90–130'],
+ ['Treslam (склад в США)',130,130,'cn','от $130'],
+ ['USG, подрядная цена (все 10 стилей)',160,307,'us','$160–307'],
+ ['USG Liberty Privacy 6 ft',225,225,'us','$225'],
+ ['Онлайн-магазины (WallPanelHouse, NewGen, NewMotifs)',249,250,'cn','≈$249–250'],
+ ['SimTek, панель без столбов',233,242,'br','$233–242'],
+ ['Select Surfaces, Sam\'s (без столбов)',280,280,'br','$280'],
+ ['Nature\'s Composites, Home Depot',318,358,'br','$318–358'],
+ ['Veranda / EuroFence, Home Depot',330,520,'br','$330–520'],
+ ['LH EP, комплект Home Depot',447,447,'br','$447'],
+ ['Trex Seclusions (со столбами)',510,560,'br','≈$510–560'],
+ ['Slipfence, 2 столба (RONA, CAD)',986,986,'br','$986']];
+const max=1000;
+document.getElementById('chart').innerHTML=bars.map(([n,a,b,k,l])=>`<div class="row${k==='us'?' us':''}"><div class="n">${n}</div><div class="slat"><i style="--c:${C[k]};width:${b/max*100}%"></i><em style="left:${Math.min(b/max*100,82)}%">${l}</em></div></div>`).join('');
+
+const rows=[
+ ['United Source Group (мы)','Кентукки; подрядчики + монтаж «под ключ»','$160–307 (подрядчик)','не указана','ASA-соэкструзия, i-Post без бетона, 10 стилей',1],
+ ['Greenwood Fence (GWF)','Иллинойс; дилеры, Home Depot, своя установка','по запросу','20 лет дом / 10 бизнес (на плитках сайта до 25 лет и пожизненная)','Образцы, калькулятор, конструктор, рассрочка, AI-чат, отзывы Google, BBB, партнёрская программа'],
+ ['WallPanelHouse и похожие магазины','Shopify, импорт, частные покупатели + оптовая регистрация','столб $89 (по акции, обычная $189); калитка 3×6 $478; комплект ≈$249','не указана','Цены «со скидкой 50%»; возврат 10 дней с удержанием 20%'],
+ ['Trex Fencing (Seclusions, Horizons)','Национальный бренд; дистрибьютор FDS, дилеры','≈$510–560 со столбами; $55/фут материалы','25 лет дом / 10 бизнес','Сила бренда, сеть дилеров, документация для архитекторов'],
+ ['Nature\'s Composites','Home Depot','$318–358','25 лет дом / 10 бизнес','Полка Home Depot, возврат 90 дней, скидка по карте'],
+ ['Veranda / Infinity EuroFence','Home Depot, Lowe\'s, Global Industrial','$330–520; «стартовая» секция $839','—','Много стилей с алюминиевыми решётками; производство в США/Канаде'],
+ ['SimTek','Home Depot, дилеры','$233–242 за панель; $70–90/фут с монтажом','—','Вид «под камень», известная марка'],
+ ['Slipfence','Lowe\'s, RONA','$986 за комплект с 2 столбами (RONA)','25 лет','Горизонтальные доски, до 8 ft в высоту'],
+ ['Select Surfaces','Sam\'s Club','$279.98, столбы отдельно','—','Бесплатная доставка для участников Plus'],
+ ['LH EP, Mondaria, NewTechWood','Маркетплейсы Home Depot','$398–447 за комплект','—','Комплекты «всё в одном»']];
+document.getElementById('tbl').innerHTML=rows.map(r=>`<tr${r[5]?' class="us"':''}><td><b>${r[0]}</b></td><td>${r[1]}</td><td class="p" style="white-space:normal">${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('');
+
+const offers=[
+ ['Доверие','Привести сайт в порядок',['Единые контакты (телефон 502, домен-почта, адрес в KY)','Убрать текст шаблона','Страница гарантии: 25 лет дом / 10 бизнес на ASA-доску, если это подтвердит завод','Профиль Google Business и сбор отзывов после каждого монтажа']],
+ ['Цена','Показать цены открыто',['Розничная цена за секцию и за фут прямо на сайте','Онлайн-калькулятор: длина + стиль + калитки = смета за 1 минуту','Это обходит Greenwood, у которого цены только по запросу']],
+ ['Продукт','i-Post как главный аргумент',['«Без бетона. Секция за 20 минут.» Видео 60 секунд','Для подрядчика: меньше часов на объекте, больше объектов в неделю','Сравнительная таблица с Trex: материал, цена, гарантия']],
+ ['Скорость','Местный склад',['Самовывоз в Jeffersontown, доставка за 1–3 дня по KY/IN/OH/TN','Против 2–14 дней у импортных онлайн-магазинов','Образцы досок бесплатно или за $10, которые засчитываются в заказ']],
+ ['Подрядчики','Программа, которая удерживает',['Уровни скидок по годовому объёму (например, Silver / Gold)','Передача заявок с сайта Preferred Installers','Резерв товара на объект, кредит net-30 для проверенных','Готовые материалы: баннер, фото, смета под их логотип']],
+ ['Повторные продажи','Расширять чек',['Калитки, декинг в тех же цветах, освещение столбов','Пакет для одобрения HOA (спецификации и фото)','Реферальный бонус клиенту, например $100 за приведённого соседа','Напоминание через 1 год: осмотр и мойка']]];
+document.getElementById('offers').innerHTML=offers.map(([t,h,l])=>`<div class="card"><span class="tag">${t}</span><h3 style="margin-top:8px">${h}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('');
+
+const S=[
+ ['USG — Regular embossed panels','https://unitedsourcegroupllc.com/regular-embossed-fence-panels/'],
+ ['WallPanelHouse — 6 ft post','https://wallpanelhouse.com/products/6-ft-above-ground-fence-post-set-of-1'],
+ ['Greenwood Fence','https://greenwoodfence.com/'],
+ ['Mecofence — WPC prices 2026','https://mecofence.com/blog/wpc-fence-prices-wholesale-guide-2026/'],
+ ['Treslam — WPC prices 2026','https://www.treslam.com/blog/wpc-fence-prices-wholesale-guide-2026'],
+ ['NewGen Depot','https://www.newgendepot.com/products/composite-wpc-fence-panels-direct-pricing'],
+ ['NewMotifs','https://newmotifs.com/products/wpc-composite-fence-panels-aluminum-post-complete-sets-6x6-or-8x6-feet'],
+ ['Trex — цена панели','https://trex-fencing-fds.helpscoutdocs.com/article/106-how-much-is-a-panel-of-fence'],
+ ['Trex — стоимость материалов','https://trex-fencing-fds.helpscoutdocs.com/article/386-what-are-the-material-costs-for-a-fence'],
+ ['SimTek vs Trex','https://todayshomeowner.com/fence/reviews/simtek-vs-trex/'],
+ ['Home Depot — SimTek','https://homedepot.com/b/Lumber-Composites/FastenMaster/SimTek/Waddell/YARDGARD/N-5yc1vZbqpgZ3dlZ580Z64dZbusZ1z1fk82'],
+ ['Home Depot — Nature\'s Composites','https://homedepot.com/p/Natures-Composites-Composite-Modern-Horizontal-Privacy-Full-Size-Fence-6-ft-H-x-6-ft-W-Timber-Brown-100301TB60600/331239953'],
+ ['Home Depot — LH EP kit','https://homedepot.com/p/LH-EP-Complete-Kit-6-ft-x-6-ft-Wood-Grain-Castle-Gray-WPC-Composite-Fence-Panel-w-Pronged-Holders-Post-Kits-1-set-WPCF1001-C03PHR/329234161'],
+ ['Home Depot — EuroFence','https://www.homedepot.com/p/EuroFence-Euro-Style-6-ft-H-x-6-ft-W-Lattice-Top-King-Cedar-Aluminum-Composite-Horizontal-Fence-Section-EF-03401/205618118'],
+ ['Global Industrial — Infinity Estate','https://www.globalindustrial.com/p/estate-6w-x-6h-black-rose-aluminum-composite-horizontal-fence-starter-sec-surface-mt-ef-es2226'],
+ ['RONA — Slipfence','https://www.rona.ca/discover-rona-plus%2f../en/product/slipfence-6-x-6-ft-ash-horizontal-composite-fence-panel-kit-with-2-posts-hcpa62p376-332103436'],
+ ['Sam\'s Club — Select Surfaces','https://www.samsclub.com/p/select-surfaces-composite-fence-panel-kit/P03021428'],
+ ['HomeGuide — стоимость композитного забора','https://homeguide.com/costs/composite-fencing-cost'],
+ ['Frame It All — FAQ о выцветании','https://frameitall.com/pages/faq-fencing']];
+document.getElementById('srcs').innerHTML=S.map(([t,u])=>`<a href="${u}">${t}</a>`).join(' · ');
+}</script>
+</body>
+</html>

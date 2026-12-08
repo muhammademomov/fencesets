@@ -1,0 +1,8 @@
+.DS_Store
+node_modules/
+video/out/
+.remotion/
+.claude/settings.local.json
+share/*.zip
+*.log
+.env*

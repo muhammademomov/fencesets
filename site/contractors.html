@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contractor Program — Exclusive Pricing on Fence Kits | FenceSets</title>
+<meta name="description" content="Verified contractors and dealers get exclusive pricing on complete composite fence kits. Apply for a FenceSets contractor account.">
+<link rel="canonical" href="https://fencesets.com/contractors.html">
+<link rel="icon" href="img/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="hdr"></header>
+<main>
+<section class="hero"><div class="wrap hero-g">
+ <div>
+  <div class="eyebrow">Contractor Program</div>
+  <h1>Better Projects. <span class="acc">Better Pricing.</span></h1>
+  <p class="desc" style="margin-top:16px">Get exclusive contractor pricing on complete composite fence kits.</p>
+  <div class="cta"><a class="btn" href="#apply">Apply for Contractor Account</a><a class="btn ghost" href="wpc-fence-catalog.pdf" target="_blank" rel="noopener">Download Catalog (PDF)</a></div>
+ </div>
+ <img class="hero-img" src="img/usg/embossed.jpg" alt="Long composite fence installed with FenceSets kits">
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
+ <div class="g4 why">
+  <div class="card"><b><span id="disc"></span> off retail</b><p>Exclusive business pricing on all fence kits.</p></div>
+  <div class="card"><b><span class="minSets"></span>+ sets per order</b><p>Contractor pricing applies to volume orders.</p></div>
+  <div class="card"><b>Faster installs</b><p>Bolt-down base and modular kits mean fewer labor hours per section.</p></div>
+  <div class="card"><b>Ready for your clients</b><p>Catalog, spec sheets and an installation video you can share.</p></div>
+ </div>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
+ <div class="sec-h"><h2>How it works</h2></div>
+ <div class="g4 how">
+  <div class="card"><h3>Apply</h3><p>Company details and EIN. Takes about 2 minutes.</p></div>
+  <div class="card"><h3>We verify</h3><p>Our team checks your business information.</p></div>
+  <div class="card"><h3>Get approved</h3><p>You receive your contractor price list by email.</p></div>
+  <div class="card"><h3>Order in bulk</h3><p>Order <span class="minSets"></span>+ sets at contractor pricing.</p></div>
+ </div>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
+ <div class="sec-h"><div><h2>Product catalog</h2><p>8 kit configurations in 2 materials. Retail prices shown — your contractor price is sent after approval.</p></div><a class="link" href="shop.html">Browse all kits →</a></div>
+ <div class="g4" id="cat"></div>
+</div></section>
+
+<section id="apply" style="padding-top:0"><div class="wrap" style="max-width:820px">
+ <div class="card pad">
+  <h2>Apply for Contractor Account</h2>
+  <p class="mute" style="margin:8px 0 20px">For contractors, builders and dealers. We review every application.</p>
+  <form class="form" id="app" novalidate>
+   <label class="f full">Company name *<input name="company" autocomplete="organization" required></label>
+   <label class="f">First name *<input name="first_name" autocomplete="given-name" required></label>
+   <label class="f">Last name *<input name="last_name" autocomplete="family-name" required></label>
+   <label class="f">Business email *<input name="email" type="email" autocomplete="email" required></label>
+   <label class="f">Phone *<input name="phone" type="tel" autocomplete="tel" required></label>
+   <label class="f full">Business address *<input name="address" autocomplete="street-address" required placeholder="Street, city, state, ZIP"></label>
+   <label class="f">EIN *<input name="ein" inputmode="numeric" required placeholder="12-3456789"></label>
+   <label class="f">Business type *<select name="business_type" required><option value="">Select…</option><option>Fence contractor</option><option>General contractor / builder</option><option>Landscaper</option><option>Dealer / retailer</option><option>Property manager</option><option>Other</option></select></label>
+   <label class="f full">Website (optional)<input name="website" type="url" placeholder="https://"></label>
+   <div class="full"><button class="btn" type="submit">Submit Application</button> <span class="err" id="aErr" role="alert"></span></div>
+  </form>
+  <div id="aOk" hidden></div>
+ </div>
+</div></section>
+</main>
+<footer id="ftr"></footer>
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script>
+renderChrome('contractors');track('select_audience',{audience:'contractor'});
+$('#disc').textContent=Math.round(CONFIG.proDiscount*100)+'%';$$('.minSets').forEach(e=>e.textContent=CONFIG.proMinSets);
+$('#cat').innerHTML=SETS.map(s=>{const it=ITEM(s[0]);return `<a class="card pcard" href="product.html?p=${s[0]}"><img src="${it.img}" alt="" loading="lazy"><div class="b"><div class="meta">${it.style} · ${it.material}</div><h3>${s[2]}</h3><p>${s[3]}</p><div class="small mute">Retail ${usd(it.price)} / section</div></div></a>`}).join('');
+$('#app').onsubmit=async e=>{e.preventDefault();const f=e.target,er=$('#aErr');er.textContent='';
+ const req=['company','first_name','last_name','email','phone','address','ein','business_type'];const miss=req.find(n=>!f[n].value.trim());
+ if(miss){er.textContent='Please fill in all required fields.';f[miss].focus();return}
+ if(!/^\S+@\S+\.\S+$/.test(f.email.value)){er.textContent='Please enter a valid email.';f.email.focus();return}
+ if(!/^\d{2}-?\d{7}$/.test(f.ein.value.trim())){er.textContent='EIN should be 9 digits, e.g. 12-3456789.';f.ein.focus();return}
+ const data=Object.fromEntries(new FormData(f));data.type='Contractor application';
+ if(!CONFIG.formEndpoint){er.innerHTML=`Applications are not connected yet. Please call <a href="tel:5029197005">${CONFIG.phone}</a>.`;return}
+ try{const r=await fetch(CONFIG.formEndpoint,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(data)});if(!r.ok)throw 0;
+  track('contractor_apply');f.hidden=true;$('#aOk').hidden=false;$('#aOk').innerHTML='<div class="note"><b>Application received.</b> We will review your business information and email you. Status: <b>Pending</b>.</div>'}
+ catch(x){er.textContent='Something went wrong. Please try again or call '+CONFIG.phone+'.'}};
+</script>
+</body>
+</html>

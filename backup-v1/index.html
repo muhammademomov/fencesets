@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FenceSets — Composite Fence Sets · DIY &amp; Contractors</title>
+<meta name="description" content="WPC composite fence sets. One box = one 1.8 × 1.8 m section. Contractor pricing on volume orders.">
+<link rel="icon" href="img/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header><div class="wrap">
+ <a class="brand" href="#top"><img src="img/logo.svg" alt=""><span class="bt">Fence<em>Sets</em></span></a>
+ <nav class="links"><a href="#diy">DIY</a><a href="#contractors">Contractors</a><a href="#sets">Products</a><a href="#install">How to install</a><a href="#faq">FAQ</a></nav>
+ <a class="btn" href="#quote">Order</a>
+</div></header>
+
+<main id="top">
+<section class="hero"><div class="wrap">
+ <div class="rv">
+  <div class="who">
+   <a href="#diy" class="w diy"><b>DIY</b><span>Build it yourself · 3 easy steps</span><i>→</i></a>
+   <a href="#contractors" class="w pro"><b>Contractors</b><span>−20% on volume orders</span><i>→</i></a>
+  </div>
+  <h1>Composite fence. <span class="m">One box = one section.</span></h1>
+  <div class="facts"><span>1.8 × 1.8 m (≈ 6 × 6 ft)</span><span>Everything in the box</span><span>No paint, ever</span><span>Ships from Kentucky</span></div>
+  <div class="cta"><a class="btn" href="#sets">See fences &amp; prices</a><a class="btn ghost" href="#install">How to install</a></div>
+ </div>
+ <div class="stage rv" aria-label="Animation: a fence section being assembled"><span class="badge">1 box = 1 section</span><div class="ground"></div><div class="fence" id="fence"></div></div>
+</div></section>
+
+<section id="start" class="paths"><div class="wrap grid g2">
+ <div class="card path rv" id="diy">
+  <div class="tag">DIY · for your home</div>
+  <h2>Your fence in 3 steps</h2>
+  <ol class="st">
+   <li><b>Choose a fence</b><span>8 styles · see photos and prices</span></li>
+   <li><b>Enter your fence length</b><span>We count the sets and the price for you</span></li>
+   <li><b>Send your order</b><span>We confirm total and shipping within 1 business day</span></li>
+  </ol>
+  <ul class="ok3"><li>Step-by-step install guide</li><li id="warr">Warranty</li><li>Return within <span id="retDays">30</span> days (you pay shipping both ways)</li></ul>
+  <a class="btn" href="#sets">Choose my fence →</a>
+ </div>
+ <div class="card path pro rv" id="contractors">
+  <div class="tag">Contractors · for business</div>
+  <h2><span class="m">−20%</span> on volume orders</h2>
+  <ol class="st">
+   <li><b>Apply</b><span>Company name + EIN · takes 2 minutes</span></li>
+   <li><b>Get approved</b><span>Your contractor price list within 1 business day</span></li>
+   <li><b>Order <span class="minSets">20</span>+ sets at −20%</b><span>Ships from Kentucky · reorder anytime</span></li>
+  </ol>
+  <ul class="ok3"><li>Fast install: bolt-down base, modular sets</li><li>Full catalog with specs for your clients</li><li>Business only · we check every account</li></ul>
+  <a class="btn" href="#quote" data-type="pro">Apply now →</a>
+ </div>
+</div></section>
+
+<section id="sets" style="background:var(--bg2)"><div class="wrap">
+ <div class="why rv">
+  <div><b>💧</b>Won't rot, crack or swell</div>
+  <div><b>☀️</b>UV-stable, color stays</div>
+  <div><b>🖌️</b>No paint, no stain</div>
+  <div><b>🔩</b>Aluminum frame</div>
+  <div><b>🧩</b>Modular, DIY install</div>
+ </div>
+ <h2 class="rv" style="margin-top:56px">Our products &amp; prices</h2>
+ <div id="setList"></div>
+ <p class="inbox rv"><b>In every box:</b> boards · aluminum column · metal base · 4 bolts · 2 rails · cover line · cap · skirt cover. <a href="wpc-fence-catalog.pdf" target="_blank" rel="noopener">Catalog (PDF)</a></p>
+</div></section>
+
+<section id="install" class="light"><div class="wrap">
+ <h2 class="rv">How to install</h2>
+ <div class="vid rv"><video controls playsinline preload="metadata" poster="img/video-poster.jpg"><source src="install-guide.mp4" type="video/mp4"></video></div>
+ <div class="steps" id="steps"></div>
+ <p class="note rv">Before you dig, call 811. Tools you need: drill, wrench and level.</p>
+</div></section>
+
+<section id="quote" style="background:var(--bg2)"><div class="wrap" style="max-width:780px">
+ <h2 class="rv" id="qTitle">Order your fence</h2>
+ <div class="seg rv" id="typeSeg" role="group" aria-label="I am"><button type="button" data-t="diy" aria-pressed="true">DIY</button><button type="button" data-t="pro" aria-pressed="false">Contractor</button></div>
+ <form class="form card rv" id="form" novalidate>
+  <p class="pro-note">Contractor price applies to orders of <span class="minSets">20</span>+ sets after we check your business.</p>
+  <label class="f pro-only"><span>Company *</span><input name="company" autocomplete="organization"></label>
+  <label class="f pro-only"><span>EIN / resale certificate *</span><input name="ein"></label>
+  <label class="f"><span>Name *</span><input name="name" autocomplete="name"></label>
+  <label class="f"><span>Phone *</span><input name="phone" type="tel" autocomplete="tel"></label>
+  <label class="f"><span>Email *</span><input name="email" type="email" autocomplete="email"></label>
+  <label class="f"><span>ZIP code *</span><input name="zip" inputmode="numeric" autocomplete="postal-code" maxlength="10"></label>
+  <label class="f"><span>Fence set</span><select name="set" id="fSet"></select></label>
+  <label class="f diy-only"><span>Fence length (feet)</span><input name="feet" type="number" min="1" inputmode="numeric" placeholder="e.g. 60"></label>
+  <label class="f"><span>How many sets? <span class="pro-hint">(min <span class="minSets">20</span>)</span></span><input name="sets" type="number" min="1" inputmode="numeric"></label>
+  <div class="est full diy-only" id="est" hidden></div>
+  <label class="f full"><span>Message</span><textarea name="notes"></textarea></label>
+  <div class="full" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button class="btn" type="submit" id="sendBtn">Send order</button><span class="mute" id="fErr" style="font-size:14px"></span></div>
+ </form>
+ <div class="ok" id="ok" role="status"><h3>Thank you!</h3><p class="mute" id="okTxt"></p><pre id="okPre"></pre><button class="btn ghost" id="copyBtn" type="button">Copy</button></div>
+</div></section>
+
+<section id="faq"><div class="wrap" style="max-width:780px">
+ <h2 class="rv">FAQ</h2>
+ <div class="faq rv" id="faqList"></div>
+</div></section>
+</main>
+
+
+<footer><div class="wrap">
+ <a class="brand" href="#top"><img src="img/logo.svg" alt=""><span class="bt">Fence<em>Sets</em></span></a>
+ <div>1746 Watterson Trail, Jeffersontown, KY 40299<br>1660 W Hill St, Louisville, KY 40210</div>
+ <div>(502) 919-7005 · info@UnitedSourceGroupllc.com<div style="font-size:13px">FenceSets is a brand of United Source Group LLC</div></div>
+</div></footer>
+
+<script src="data.js"></script>
+<script>{
+const plan=`<svg viewBox="0 0 300 150" role="img" aria-label="Columns every 1.8 m"><line x1="20" y1="70" x2="280" y2="70" stroke="#c9302c" stroke-width="2" stroke-dasharray="6 5"/>${[40,140,240].map(x=>`<rect x="${x-9}" y="61" width="18" height="18" rx="2" fill="#151515"/>`).join('')}<path d="M40 104h100M140 104h100M40 98v12M140 98v12M240 98v12" stroke="#1c8a5b" stroke-width="2"/><text x="90" y="128" text-anchor="middle" font-size="15" font-weight="700" fill="#1c8a5b" font-family="Onest,sans-serif">1.8 m</text><text x="190" y="128" text-anchor="middle" font-size="15" font-weight="700" fill="#1c8a5b" font-family="Onest,sans-serif">1.8 m</text></svg>`;
+const STEPS=[[plan,'Mark a spot every 1.8 m.'],['step-b1','No patio? Pour a small concrete footing.'],['part-base','Bolt the base down (4 bolts).',1],['step-a2','Slide the column on.'],['step-s3','Put in the bottom rail.'],['step-s4','Slide the boards in.'],['step-s5','Put on the top rail.'],['step-s6','Add the cover line and cap. Done!']];
+const FAQ=[['How many sets do I need?','Fence length ÷ 1.8 m, rounded up. Add 1 extra column at each end of the fence.'],['Do I need concrete?','Yes. The base bolts onto a concrete patio or a small concrete footing.'],['Why can\'t I get the contractor price?',`It is a volume price for businesses: ${CONFIG.proMinSets}+ sets per order, with a company and EIN.`],['Can I return it?',`Yes, unused sets within ${CONFIG.returnDays} days. You pay shipping both ways.`]];
+
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const usd=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+const N=9;$('#fence').innerHTML=`<div class="post l"><div class="cap"></div></div><div class="post r"><div class="cap"></div></div><div class="boards"><div class="rail top"></div>${Array.from({length:N},(_,i)=>`<div class="board" style="animation-delay:${(.9+(N-1-i)*.2).toFixed(2)}s"></div>`).join('')}<div class="rail"></div></div>`;
+const sw=c=>`<div class="sw">${c.map(([n,h])=>`<i style="background:${h}" title="${n}"></i>`).join('')}</div>`;
+$('#setList').innerHTML=`<div class="prods">${PRODUCTS.map(p=>{const L=p.line&&LINES.find(l=>l[0]===p.line);return `<a class="card prod rv" href="product.html?p=${p.slug}"><img src="${p.img}" alt="${p.title}" loading="lazy"><div class="b"><div class="ln">${L?L[1]:'Aluminum'}</div><h3>${p.title}</h3><p class="mute">${p.tagline}</p>
+<ul class="cfg">${p.panelPrice?`<li><span>Carving panel 150 or 300 × 1800 mm</span><b>${usd(p.panelPrice)}<small> / panel</small></b></li>`:prodSets(p).map(s=>`<li><span>${s[2]} · ${s[3]}</span><b>${usd(s[4])}<small> / set</small></b></li>`).join('')}</ul>
+${L?sw(L[3]):''}<span class="btn ghost sm">View product →</span></div></a>`}).join('')}</div>`;
+$('#steps').innerHTML=STEPS.map(([img,t,c])=>`<div class="step rv"><div class="pic">${img.startsWith('<svg')?img:`<img src="img/${img}.jpg" alt="" loading="lazy"${c?' class="contain"':''}>`}</div><p>${t}</p></div>`).join('');
+$$('.minSets').forEach(e=>e.textContent=CONFIG.proMinSets);
+$('#retDays').textContent=CONFIG.returnDays;
+if(CONFIG.warrantyYears)$('#warr').textContent=CONFIG.warrantyYears+'-year warranty';
+$('#fSet').innerHTML=LINES.map(([k,name])=>`<optgroup label="${name}">${SETS.filter(s=>s[1]===k).map(s=>`<option>${name} · ${s[2]}</option>`).join('')}</optgroup>`).join('')+'<option>Not sure</option>';
+{const q=new URLSearchParams(location.search).get('set');const s=q&&SET(q);if(s)$('#fSet').value=lineName(s[1])+' · '+s[2];if(new URLSearchParams(location.search).get('type')==='pro')setTimeout(()=>setType('pro'))}
+$('#faqList').innerHTML=FAQ.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('');
+
+let TYPE='diy';
+const setType=t=>{TYPE=t;$$('#typeSeg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.t===t));$('#form').classList.toggle('pro',t==='pro');$('#form').sets.min=t==='pro'?CONFIG.proMinSets:1;
+ $('#qTitle').textContent=t==='pro'?'Apply for contractor pricing':'Order your fence';$('#sendBtn').textContent=t==='pro'?'Apply':'Send order';calc()};
+const SETNAMES=SETS.map(s=>[lineName(s[1])+' · '+s[2],s]);
+const calc=()=>{const f=$('#form'),e=$('#est');if(TYPE==='pro'){e.hidden=true;return}
+ const ft=+f.feet.value||0;if(ft>0){f.sets.value=Math.ceil(ft/5.906)}
+ const n=+f.sets.value||0,s=(SETNAMES.find(x=>x[0]===f.set.value)||[])[1];
+ if(!n||!s){e.hidden=true;return}
+ const tot=n*s[4]+P.endPost;e.hidden=false;
+ e.innerHTML=`<b>${n} set${n>1?'s':''}</b> × ${usd(s[4])} + 1 end post ${usd(P.endPost)} = <b class="m">${usd(tot)}</b><small>Estimate before shipping. We confirm the final total within 1 business day.</small>`};
+['input','change'].forEach(ev=>$('#form').addEventListener(ev,e=>{if(e.target.name==='sets')$('#form').feet.value='';calc()}));
+$$('#typeSeg button').forEach(b=>b.addEventListener('click',()=>setType(b.dataset.t)));
+$$('a[data-type]').forEach(a=>a.addEventListener('click',()=>setType(a.dataset.type)));
+$('#form').addEventListener('submit',async e=>{
+ e.preventDefault();const fm=e.currentTarget,err=$('#fErr');
+ const need=['name','phone','email','zip'].concat(TYPE==='pro'?['company','ein']:[]);
+ const miss=need.filter(n=>!fm[n].value.trim());
+ if(miss.length||!/^\S+@\S+\.\S+$/.test(fm.email.value)){err.textContent='Please fill in all fields with *.';fm[miss[0]||'email'].focus();return}
+ if(TYPE==='pro'&&(+fm.sets.value||0)<CONFIG.proMinSets){err.textContent=`Contractor orders start at ${CONFIG.proMinSets} sets.`;fm.sets.focus();return}
+ err.textContent='';
+ const data={type:TYPE==='pro'?'Contractor':'DIY'};
+ [...fm.elements].forEach(el=>{if(!el.name||!el.value)return;const lb=el.closest('label');if(lb&&getComputedStyle(lb).display==='none')return;data[el.name]=el.value});
+ const text=Object.entries(data).map(([k,v])=>`${k}: ${v}`).join('\n');
+ let sent=false;
+ if(CONFIG.formEndpoint){try{const r=await fetch(CONFIG.formEndpoint,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(data)});sent=r.ok}catch(x){}}
+ fm.style.display='none';$('#ok').classList.add('show');$('#okPre').textContent=text;
+ if(sent)$('#okTxt').textContent='We got it. We will call you within 1 business day.';
+ else{$('#okTxt').textContent=`Your email app will open. If not, copy this and send it to ${CONFIG.email} or call ${CONFIG.phone}.`;
+  location.href=`mailto:${CONFIG.email}?subject=${encodeURIComponent((TYPE==='pro'?'Contractor order':'Fence order')+' — '+data.name)}&body=${encodeURIComponent(text)}`}
+});
+$('#copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#okPre').textContent);$('#copyBtn').textContent='Copied ✓'}catch(e){}});
+
+if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target)}}),{threshold:.1});$$('.rv').forEach(el=>io.observe(el))}else $$('.rv').forEach(el=>el.classList.add('in'));
+}</script>
+</body>
+</html>

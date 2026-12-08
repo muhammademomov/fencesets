@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your Cart — FenceSets</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="img/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="hdr"></header>
+<main><section style="padding-top:36px"><div class="wrap">
+ <h1 style="font-size:clamp(32px,4vw,46px)">Your Cart</h1>
+ <div class="calc" style="margin-top:24px">
+  <div class="card pad"><div id="items"></div></div>
+  <aside class="card pad sumbox">
+   <h3>Order summary</h3>
+   <div id="sum" style="margin-top:12px"></div>
+   <div id="checkout" style="margin-top:16px"></div>
+  </aside>
+ </div>
+</div></section></main>
+<footer id="ftr"></footer>
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script>
+renderChrome('cart');
+function draw(){
+ const c=Cart.get();
+ if(!c.length){$('#items').innerHTML=`<p class="mute">Your cart is empty.</p><div class="cta"><a class="btn" href="shop.html">Shop Fence Kits</a><a class="btn ghost" href="calculator.html">Fence Calculator</a></div>`;$('#sum').innerHTML='';$('#checkout').innerHTML='';return}
+ $('#items').innerHTML=c.map((x,i)=>{const it=ITEM(x.id);return `<div class="citem"><a href="product.html?p=${x.id}"><img src="${it.img}" alt=""></a>
+  <div><a href="product.html?p=${x.id}" style="color:var(--ink);font-weight:700;text-decoration:none">${esc(it.name)}${it.kind==='kit'?' Fence Kit':''}</a>
+   <div class="meta">${it.kind==='kit'?`${it.style} · ${it.material} · Color: ${esc(x.color||'—')}`:'Accessory'} · ${usd(it.price)} each</div>
+   <div style="display:flex;gap:14px;align-items:center;margin-top:8px"><div class="qty"><button type="button" data-i="${i}" data-d="-1" aria-label="Decrease">−</button><input type="number" min="1" max="999" value="${x.qty}" data-q="${i}" aria-label="Quantity"><button type="button" data-i="${i}" data-d="1" aria-label="Increase">+</button></div><button class="rm" data-rm="${i}">Remove</button></div></div>
+  <div class="lt">${usd(it.price*x.qty)}</div></div>`}).join('');
+ const kits=c.filter(x=>ITEM(x.id).kind==='kit').reduce((a,x)=>a+x.qty,0),acc=c.filter(x=>ITEM(x.id).kind!=='kit');
+ const kitSub=c.filter(x=>ITEM(x.id).kind==='kit').reduce((a,x)=>a+ITEM(x.id).price*x.qty,0),accSub=acc.reduce((a,x)=>a+ITEM(x.id).price*x.qty,0);
+ const posts=c.filter(x=>x.id==='end-post').reduce((a,x)=>a+x.qty,0);
+ $('#sum').innerHTML=`<div class="row"><span>Fence kits (${kits})</span><span>${usd(kitSub)}</span></div><div class="row"><span>Additional components</span><span>${usd(accSub)}</span></div><div class="row"><span>Shipping</span><span>Quoted by ZIP</span></div><div class="row"><span>Sales tax</span><span>At checkout</span></div><div class="row total"><span>Subtotal</span><span>${usd(kitSub+accSub)}</span></div>
+ ${kits&&!posts?`<div class="note small" style="margin-top:10px">Most fences need 1 <a href="product.html?p=end-post">End Post Kit</a> per run. <button class="rm" id="addPost" style="color:var(--acc)">Add 1 end post</button></div>`:''}`;
+ $('#checkout').innerHTML=`<div class="warn small"><b>Online checkout is coming soon.</b> Send us this cart and we will confirm shipping and the final total by email before you pay.</div>
+  <form id="req" class="form" style="grid-template-columns:1fr;margin-top:14px" novalidate>
+   <label class="f">Full name<input name="name" autocomplete="name" required></label>
+   <label class="f">Email<input name="email" type="email" autocomplete="email" required></label>
+   <label class="f">Phone<input name="phone" type="tel" autocomplete="tel"></label>
+   <label class="f">Delivery ZIP code<input name="zip" inputmode="numeric" autocomplete="postal-code" maxlength="10" required></label>
+   <button class="btn block" type="submit">Request Shipping Quote</button><p class="err" id="rErr" role="alert"></p>
+  </form>`;
+ $('#addPost')&&($('#addPost').onclick=()=>{Cart.add('end-post',1);draw()});
+ $('#req').onsubmit=submit;
+}
+$('#items').addEventListener('click',e=>{const d=e.target.closest('[data-d]'),r=e.target.closest('[data-rm]');const c=Cart.get();
+ if(d){const i=+d.dataset.i;Cart.set(i,c[i].qty+(+d.dataset.d));draw()}if(r){Cart.remove(+r.dataset.rm);draw()}});
+$('#items').addEventListener('change',e=>{const q=e.target.closest('[data-q]');if(q){Cart.set(+q.dataset.q,q.value);draw()}});
+async function submit(e){e.preventDefault();const f=e.target,er=$('#rErr');er.textContent='';
+ if(!f.name.value.trim()||!/^\S+@\S+\.\S+$/.test(f.email.value)||!/^\d{5}(-\d{4})?$/.test(f.zip.value.trim())){er.textContent='Please enter your name, a valid email and a 5-digit ZIP code.';return}
+ const items=Cart.get().map(x=>({id:x.id,name:ITEM(x.id).name,color:x.color,qty:x.qty}));
+ const payload={type:'DIY cart quote',name:f.name.value.trim(),email:f.email.value.trim(),phone:f.phone.value.trim(),zip:f.zip.value.trim(),items,estimated_subtotal:usd(Cart.subtotal())};
+ track('begin_checkout',{value:Cart.subtotal()});
+ if(!CONFIG.formEndpoint){er.innerHTML=`Online ordering is not connected yet. Please call <a href="tel:5029197005">${CONFIG.phone}</a> or email ${CONFIG.email}.`;return}
+ try{const r=await fetch(CONFIG.formEndpoint,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload)});if(!r.ok)throw 0;
+  $('#checkout').innerHTML=`<div class="note"><b>Thank you!</b> We received your cart and will email your shipping quote and final total. Nothing has been charged.</div>`}
+ catch(x){er.textContent='Something went wrong. Please try again or call '+CONFIG.phone+'.'}}
+draw();
+window.addEventListener('storage',draw);
+</script>
+</body>
+</html>

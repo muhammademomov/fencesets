@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Support — Installation, Shipping, Returns & FAQ | FenceSets</title>
+<meta name="description" content="How to install a FenceSets composite fence kit, shipping, warranty, returns, FAQ and contact.">
+<link rel="canonical" href="https://fencesets.com/support.html">
+<link rel="icon" href="img/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="hdr"></header>
+<main>
+<section id="install" style="padding-top:36px"><div class="wrap">
+ <h1 style="font-size:clamp(32px,4vw,46px)">Installation</h1>
+ <p class="mute" style="margin:8px 0 20px">8 steps per section. Tools: drill, wrench and level. Call 811 before you dig.</p>
+ <div class="vid"><video controls playsinline preload="metadata" poster="img/video-poster.jpg"><source src="install-guide.mp4" type="video/mp4"></video></div>
+ <div class="steps" id="steps"></div>
+</div></section>
+
+<section id="shipping" style="padding-top:0"><div class="wrap g3">
+ <div class="card pad"><h2 style="font-size:24px">Shipping</h2><p class="mute" style="margin-top:10px">Kits ship from Kentucky. Shipping depends on your ZIP code and order size. We quote shipping before you pay and never charge shipping you have not seen.</p></div>
+ <div class="card pad" id="warranty"><h2 style="font-size:24px">Warranty</h2><p class="mute" style="margin-top:10px" id="wTxt"></p></div>
+ <div class="card pad" id="returns"><h2 style="font-size:24px">Returns</h2><p class="mute" style="margin-top:10px" id="rTxt"></p></div>
+</div></section>
+
+<section id="faq" style="padding-top:0"><div class="wrap" style="max-width:820px">
+ <h2>FAQ</h2><div class="faq" id="faqList" style="margin-top:12px"></div>
+</div></section>
+
+<section id="contact" style="padding-top:0"><div class="wrap" style="max-width:820px">
+ <div class="card pad"><h2>Contact</h2>
+  <p style="margin-top:12px"><b>Phone:</b> <a href="tel:5029197005" id="ph"></a><br><b>Email:</b> <a id="em"></a></p>
+  <p class="mute">1746 Watterson Trail, Jeffersontown, KY 40299<br>1660 W Hill St, Louisville, KY 40210</p>
+ </div>
+</div></section>
+</main>
+<footer id="ftr"></footer>
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script src="faq.js"></script>
+<script>
+renderChrome('support');
+const STEPS=[['step-b1','Prepare a concrete patio or small footing.'],['part-base','Bolt the base down (4 bolts). Check level.'],['step-a2','Slide the column over the base.'],['step-s3','Set the bottom rail.'],['step-s4','Slide the boards in.'],['step-s5','Put on the top rail.'],['step-s6','Add the cover line and cap.'],['usg/embossed','Repeat for each section. Add an end post.']];
+$('#steps').innerHTML=STEPS.map(([i,t],k)=>`<div class="card step"><img src="img/${i}.jpg" alt="" loading="lazy"${i==='part-base'?' style="object-fit:contain;background:#fff;padding:10px"':''}><p><b>${k+1}</b>${t}</p></div>`).join('');
+$('#wTxt').innerHTML=CONFIG.warrantyYears?`${CONFIG.warrantyYears}-year limited warranty.`:'Warranty terms are being finalized. Contact us for details.';
+$('#rTxt').textContent=`Unused kits can be returned within ${CONFIG.returnDays} days. The buyer pays shipping both ways.`;
+$('#faqList').innerHTML=FAQ.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('');
+$('#ph').textContent=CONFIG.phone;$('#em').textContent=CONFIG.email;$('#em').href='mailto:'+CONFIG.email;
+</script>
+</body>
+</html>

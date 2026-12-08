@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Get a Quote — Build Your Fence | FenceSets</title>
+<meta name="description" content="Build your composite fence in 5 quick steps: material, design, length, color and contact. Get an instant estimate.">
+<link rel="canonical" href="https://fencesets.com/quote.html">
+<link rel="icon" href="img/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="hdr"></header>
+<main><section style="padding-top:36px"><div class="wrap" style="max-width:920px">
+ <div id="intro">
+  <h1 style="font-size:clamp(32px,4vw,46px)">Get a Quote</h1>
+  <p class="mute" style="margin:8px 0 24px">Build your fence in 5 quick steps and see your estimate right away.</p>
+ </div>
+ <div class="card pad wiz" id="wiz">
+  <div class="wz-top"><span id="wzStep" class="small mute"></span><div class="wz-bar"><i id="wzFill"></i></div></div>
+  <div id="wzBody"></div>
+  <p class="err" id="wzErr" role="alert"></p>
+  <div class="wz-nav"><button class="btn ghost" type="button" id="back">Back</button><button class="btn" type="button" id="next">Next</button></div>
+ </div>
+ <div id="result" hidden></div>
+</div></section></main>
+<footer id="ftr"></footer>
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script>
+renderChrome('quote');
+const q=new URLSearchParams(location.search);
+const st={mat:null,kit:null,ft:'',inch:'',color:null,name:'',phone:'',email:''};
+const pre=ITEM(q.get('p')||'');
+if(pre&&pre.kind==='kit'){st.mat=pre.line;st.kit=pre.id;
+ if(pre.colors.some(c=>c[0]===q.get('color')))st.color=q.get('color');
+ if(/^\d+$/.test(q.get('ft')||''))st.ft=q.get('ft');if(/^\d+$/.test(q.get('inch')||''))st.inch=q.get('inch')}
+const STEPS=['Fence type','Design','Length','Color','Your details'];
+let step=0;
+const total=()=>(Number(st.ft)||0)+(Number(st.inch)||0)/12;
+const ok=[()=>!!st.mat,()=>!!st.kit,()=>total()>0,()=>!!st.color,()=>true];
+while(step<4&&ok[step]())step++;
+const MATS=[['cx','Co-Extrusion','Premium board with a protective shell. 8 colors.','img/board-cx2.jpg'],['em','Regular Embossed','Natural wood-grain texture. Best value. 6 colors.','img/board-em.jpg']];
+
+function draw(){
+ $('#wzStep').textContent=`Step ${step+1} of 5 · ${STEPS[step]}`;
+ $('#wzFill').style.width=((step+1)/5*100)+'%';
+ $('#back').style.visibility=step?'visible':'hidden';
+ $('#next').textContent=step===4?'Get My Quote':'Next';
+ $('#wzErr').textContent='';
+ let h='';
+ if(step===0)h=`<h2>Select fence type</h2><div class="pick g2">${MATS.map(([k,t,d,img])=>`<button type="button" class="pk" data-mat="${k}" aria-pressed="${st.mat===k}"><img src="${img}" alt=""><b>${t}</b><span>${d}</span><span class="from">From ${usd(Math.min(...SETS.filter(s=>s[1]===k).map(s=>s[4])))} / section</span></button>`).join('')}</div>`;
+ if(step===1){const list=SETS.filter(s=>s[1]===st.mat);
+  h=`<h2>Select fence design</h2><p class="mute">${lineName(st.mat)} · one kit = one 6 × 6 ft section</p><div class="pick g2">${list.map(s=>{const it=ITEM(s[0]);return `<button type="button" class="pk" data-kit="${s[0]}" aria-pressed="${st.kit===s[0]}"><img src="${it.img}" alt=""><b>${it.style.replace(' Fence','')} — ${s[2]}</b><span>${s[3]}</span><span class="from">${usd(s[4])} / section</span></button>`}).join('')}</div>`}
+ if(step===2)h=`<h2>Enter fence length</h2><p class="mute">Total length of your fence line. One section is about 5 ft 11 in wide.</p>
+  <div class="len"><label class="f">Feet<input id="ft" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 60" value="${esc(st.ft)}"></label><label class="f">Inches<input id="inch" type="number" min="0" max="11" step="1" inputmode="numeric" placeholder="0" value="${esc(st.inch)}"></label></div>
+  <p class="small mute" id="lenHint"></p>`;
+ if(step===3){const it=ITEM(st.kit);h=`<h2>Select fence color</h2><p class="mute">${esc(it.name)} · <span id="cName">${esc(st.color||'Choose a color')}</span></p>${swatches(it.colors,st.color||'__none','color')}<p class="small mute" style="margin-top:12px">Colors on screen are approximate. Ask us for a free sample.</p>`}
+ if(step===4)h=`<h2>Your contact details</h2><p class="mute">We show your estimate right away and email you a copy.</p>
+  <form class="form" id="cf" novalidate style="margin-top:8px"><label class="f full">Full name<input name="name" autocomplete="name" value="${esc(st.name)}" required></label>
+  <label class="f">Phone<input name="phone" type="tel" autocomplete="tel" value="${esc(st.phone)}" required></label>
+  <label class="f">Email<input name="email" type="email" autocomplete="email" value="${esc(st.email)}" required></label></form>`;
+ $('#wzBody').innerHTML=h;
+ if(step===2){['ft','inch'].forEach(i=>$('#'+i).addEventListener('input',e=>{st[i]=e.target.value.trim();hint()}));hint();$('#ft').focus()}
+ if(step===4)$('#cf').onsubmit=e=>{e.preventDefault();go(1)};
+}
+function hint(){const t=total();$('#lenHint').textContent=t>0?`≈ ${Math.ceil(t/SECTION_FT)} fence kits + 1 end post`:''}
+$('#wzBody').addEventListener('click',e=>{const b=e.target.closest('.pk');if(!b)return;
+ if(b.dataset.mat){if(st.mat!==b.dataset.mat){st.mat=b.dataset.mat;st.kit=null;st.color=null}}
+ if(b.dataset.kit){if(st.kit!==b.dataset.kit){st.kit=b.dataset.kit;st.color=null}}
+ track('quote_select',{step:STEPS[step]});go(1)});
+document.addEventListener('change',e=>{if(e.target.name==='color'){st.color=e.target.value;$('#cName').textContent=st.color}});
+function go(d){
+ const er=$('#wzErr');
+ if(d>0){
+  if(step===2){const bad=v=>v!==''&&!/^\d+$/.test(v);if(bad(st.ft)||bad(st.inch)||Number(st.inch)>11){er.textContent='Enter whole feet and inches (0–11).';return}}
+  if(step===4){const f=$('#cf');st.name=f.name.value.trim();st.phone=f.phone.value.trim();st.email=f.email.value.trim();
+   if(!st.name){er.textContent='Please enter your full name.';f.name.focus();return}
+   if(st.phone.replace(/\D/g,'').length<10){er.textContent='Please enter a phone number with at least 10 digits.';f.phone.focus();return}
+   if(!/^\S+@\S+\.\S+$/.test(st.email)){er.textContent='Please enter a valid email.';f.email.focus();return}
+   return finish()}
+  if(!ok[step]()){er.textContent=['Please choose a fence type.','Please choose a design.','Enter your fence length.','Please choose a color.'][step];return}
+ }
+ step=Math.max(0,Math.min(4,step+d));draw();$('#wiz').scrollIntoView({block:'nearest'});
+}
+$('#next').onclick=()=>go(1);$('#back').onclick=()=>go(-1);
+
+function finish(){
+ const it=ITEM(st.kit),ep=ITEM('end-post'),t=total();
+ const kits=Math.ceil(t/SECTION_FT),posts=CONFIG.endPostPerRun;
+ const kitSub=kits*it.price,postSub=posts*ep.price,sub=kitSub+postSub;
+ const d=new Date(),pad=n=>String(n).padStart(2,'0');
+ const no=`FS-${String(d.getFullYear()).slice(2)}${pad(d.getMonth()+1)}${pad(d.getDate())}-${Math.floor(1000+Math.random()*9000)}`;
+ const len=`${Number(st.ft)||0} ft${Number(st.inch)?` ${Number(st.inch)} in`:''}`;
+ const payload={type:'Online quote',quote:no,name:st.name,phone:st.phone,email:st.email,kit:it.name,color:st.color,length:len,kits,end_posts:posts,estimated_subtotal:usd(sub)};
+ track('generate_lead',{value:sub});
+ if(CONFIG.formEndpoint)fetch(CONFIG.formEndpoint,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload)}).catch(()=>{});
+ const mail=`mailto:${CONFIG.email}?subject=${encodeURIComponent('Quote '+no)}&body=${encodeURIComponent(Object.entries(payload).map(([k,v])=>k+': '+v).join('\n'))}`;
+ $('#wiz').hidden=true;$('#intro').hidden=true;
+ const r=$('#result');r.hidden=false;
+ r.innerHTML=`<div class="card inv">
+  <div class="inv-h"><div><div class="eyebrow">Estimate</div><h1 style="font-size:clamp(28px,3.4vw,38px)">Your fence quote</h1></div><div class="small mute inv-meta">Quote <b>${no}</b><br>${d.toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'})}</div></div>
+  <div class="inv-g">
+   <div><h4>Prepared for</h4><p>${esc(st.name)}<br>${esc(st.phone)}<br>${esc(st.email)}</p></div>
+   <div><h4>Your fence</h4><p>${esc(it.material)} · ${esc(it.style)}<br>${esc(SET(st.kit)[2])} · ${esc(st.color)}<br>Length: ${len}</p></div>
+   <img src="${it.img}" alt="">
+  </div>
+  <table class="inv-t"><thead><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead><tbody>
+   <tr><td>${esc(it.name)} Fence Kit<div class="small mute">Color: ${esc(st.color)} · 1 kit = 1 section</div></td><td>${kits}</td><td>${usd(it.price)}</td><td>${usd(kitSub)}</td></tr>
+   <tr><td>End Post Kit<div class="small mute">Finishes the end of the fence run</div></td><td>${posts}</td><td>${usd(ep.price)}</td><td>${usd(postSub)}</td></tr>
+  </tbody></table>
+  <div class="inv-sum">
+   <div class="row"><span>Product subtotal</span><span>${usd(sub)}</span></div>
+   <div class="row"><span>Shipping</span><span>Quoted by ZIP</span></div>
+   <div class="row"><span>Sales tax</span><span>Not included</span></div>
+   <div class="row total"><span>Estimated total</span><span>${usd(sub)}</span></div>
+  </div>
+  <p class="small mute" style="margin-top:14px">This is an estimate, not a final invoice. We confirm shipping and the final price before you pay. Nothing has been charged.</p>
+  <div class="cta no-print"><a class="btn" href="${mail}">Email this quote to us</a><button class="btn ghost" type="button" id="pr">Print / Save PDF</button><button class="btn ghost" type="button" id="again">Start a new quote</button></div>
+  <p class="small mute no-print" style="margin-top:12px">Questions? Call <b>${CONFIG.phone}</b> or email <b>${CONFIG.email}</b>.</p>
+ </div>`;
+ $('#pr').onclick=()=>{try{window.print()}catch(x){}};
+ $('#again').onclick=()=>{Object.assign(st,{mat:null,kit:null,ft:'',inch:'',color:null});step=0;r.hidden=true;$('#wiz').hidden=false;$('#intro').hidden=false;draw()};
+ r.scrollIntoView({block:'start'});
+}
+draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shop Composite Fence Kits — FenceSets</title>
+<meta name="description" content="Shop complete composite fence kits: privacy, semi-open and decorative. Co-Extrusion and Regular Embossed. Price per complete 6 × 6 ft section.">
+<link rel="canonical" href="https://fencesets.com/shop.html">
+<link rel="icon" href="img/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="hdr"></header>
+<main>
+<section style="padding-top:36px"><div class="wrap">
+ <div class="sec-h"><div><h1 style="font-size:clamp(32px,4vw,46px)" id="h1">Shop Fence Kits</h1><p>Prices are per complete 6 × 6 ft section. Not sure how many? <a href="calculator.html">Use the calculator</a>.</p>
+  <div class="cta" style="margin-top:18px"><a class="btn" href="quote.html">Get a Quote</a><a class="btn ghost" href="calculator.html">Open Fence Calculator</a><a class="btn ghost" href="support.html#install">Watch installation video</a></div></div></div>
+ <div class="filters" role="group" aria-label="Style" id="fStyle"></div>
+ <div class="filters" role="group" aria-label="Material" id="fMat" style="margin-top:-10px"></div>
+ <div class="g4" id="grid"></div>
+ <p class="mute small" id="empty" hidden>No kits match these filters.</p>
+
+ <div class="sec-h" style="margin-top:56px"><div><h2>Accessories</h2><p>End post kits and decorative panels.</p></div></div>
+ <div class="g3" id="acc"></div>
+</div></section>
+</main>
+<footer id="ftr"></footer>
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script>
+renderChrome('shop');
+const q=new URLSearchParams(location.search);
+let style=STYLES.some(s=>s[0]===q.get('style'))?q.get('style'):'all', mat=['cx','em'].includes(q.get('material'))?q.get('material'):'all';
+const chips=(el,opts,cur,fn)=>{el.innerHTML=opts.map(([k,t])=>`<button class="chip" data-k="${k}" aria-pressed="${k===cur}">${t}</button>`).join('');el.onclick=e=>{const b=e.target.closest('.chip');if(b)fn(b.dataset.k)}};
+function draw(){
+ chips($('#fStyle'),[['all','All styles'],...STYLES.map(s=>[s[0],s[1]])],style,k=>{style=k;sync();track('view_category',{style:k})});
+ chips($('#fMat'),[['all','All materials'],['cx','Co-Extrusion'],['em','Regular Embossed']],mat,k=>{mat=k;sync()});
+ const list=SETS.filter(s=>(style==='all'||styleOf(s[0])[0]===style)&&(mat==='all'||s[1]===mat));
+ $('#h1').textContent=style==='all'?'Shop Fence Kits':STYLES.find(s=>s[0]===style)[1];
+ $('#grid').innerHTML=list.map(s=>{const it=ITEM(s[0]);return `<a class="card pcard" href="product.html?p=${s[0]}"><img src="${it.img}" alt="${esc(it.name)} fence kit" loading="lazy"><div class="b"><div class="meta">${it.style} · ${it.material}</div><h3>${s[2]}</h3><p>${s[3]}</p>${dots(it.colors)}<div class="price" style="margin-top:6px">${usd(it.price)}<small>per complete 6 × 6 ft section</small></div><span class="btn ghost" style="margin-top:8px;min-height:42px">View Details</span></div></a>`}).join('');
+ $('#empty').hidden=list.length>0;
+}
+function sync(){const u=new URLSearchParams();if(style!=='all')u.set('style',style);if(mat!=='all')u.set('material',mat);history.replaceState(null,'','shop.html'+(u+''?'?'+u:''));draw()}
+draw();
+$('#acc').innerHTML=ACCESSORIES.map(([id,n,d,p,img])=>`<div class="card pcard"><img src="${img}" alt="${n}" loading="lazy" style="aspect-ratio:3/2;object-fit:contain;background:#fff;padding:12px"><div class="b"><h3>${n}</h3><p>${d}</p><div class="price">${usd(p)}<small>each</small></div><a class="btn ghost" href="product.html?p=${id}" style="margin-top:8px;min-height:44px">View Details</a></div></div>`).join('');
+</script>
+</body>
+</html>

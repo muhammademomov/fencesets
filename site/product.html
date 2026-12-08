@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fence Kit — FenceSets</title>
+<meta name="description" content="Complete composite fence kit. One box = one 6 × 6 ft section.">
+<link rel="icon" href="img/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="has-sticky">
+<header id="hdr"></header>
+<main class="wrap" id="main"></main>
+<div class="sticky-buy" id="sticky"></div>
+<footer id="ftr"></footer>
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script>
+renderChrome('shop');
+let id=new URLSearchParams(location.search).get('p')||'';
+/* old collection links (product.html?p=coex …) → first matching kit */
+const OLD={coex:'cx-deco150',privacy:'cx-privacy',semi:'cx-semi',embossed:'em-privacy',carving:'carving-300'};
+if(OLD[id])id=OLD[id];
+const it=ITEM(id);
+if(!it){$('#main').innerHTML='<section><h1>Product not found</h1><p><a href="shop.html">Back to shop</a></p></section>';throw 0}
+track('view_product',{id});
+const li=a=>`<ul class="chk">${a.map(t=>`<li>${t}</li>`).join('')}</ul>`;
+const det=(t,b,open)=>`<details${open?' open':''}><summary>${t}</summary><div class="in">${b}</div></details>`;
+const shipTxt=`<p>Kits ship from Kentucky. Shipping cost depends on your ZIP code and order size. We quote shipping before you pay and never charge shipping you have not seen.</p>`;
+const warrTxt=CONFIG.warrantyYears?`<p>${CONFIG.warrantyYears}-year limited warranty.</p>`:`<p>Warranty terms are being finalized. <a href="support.html#contact">Contact us</a> for details.</p>`;
+const retTxt=`<p>Unused kits can be returned within ${CONFIG.returnDays} days. The buyer pays shipping both ways.</p>`;
+let gallery,buy,info,title,crumbs;
+
+if(it.kind==='kit'){
+ const s=SET(id),pr=PROD(SET_PRODUCT[id]),st=styleOf(id);
+ title=`${it.name} Fence Kit`;
+ document.title=`${title} — ${usd(it.price)} per section | FenceSets`;
+ gallery=[...new Set([it.img,`img/${id}.jpg`,pr.img,s[1]==='cx'?'img/board-cx2.jpg':'img/board-em.jpg'])];
+ const board=id==='em-hollow'?'150 × 25 mm':'160 × 20 mm';
+ const specs=[['Section size','1800 × 1800 mm (≈ 5 ft 11 in × 5 ft 11 in)'],['Style',st[1]],['Material',`${it.material} WPC`],['Boards per kit',s[5]],['Board size',board],['Frame','Aluminum alloy'],['Column','70 × 70 mm aluminum'],['Base','Metal, bolts to concrete'],['Colors',`${it.colors.length} options`],['Installation','Modular DIY system'],['Use','Outdoor · residential & commercial']];
+ crumbs=`<a href="shop.html">Shop</a> › <a href="shop.html?style=${st[0]}">${st[1]}</a> › ${esc(it.name)}`;
+ buy=`<div class="kv"><span>Style: <b>${st[1]}</b></span><span>Material: <b>${it.material}</b></span></div>
+  <div style="font-weight:700;margin-bottom:10px">Color: <span id="cName" class="mute" style="font-weight:600"></span></div>${swatches(it.colors,null,'color')}
+  <p class="small mute" style="margin-top:10px">Colors on screen are approximate.</p>`;
+ info=det("What's Included",`<p>One kit = one complete section:</p>${li([`${s[5]} × ${it.material} WPC fence boards`,...BASE,...s[6]])}<p class="small" style="margin-top:10px">Finishing a fence run? Add one <a href="product.html?p=end-post">End Post Kit</a> per run.</p>`,true)
+  +det('Key Features',li(pr.features))
+  +det('Technical Specifications',`<table class="spec">${specs.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>`)
+  +det('Installation Guide',`<p>8 simple steps with a drill, wrench and level.</p><p><a href="support.html#install">Watch the installation video →</a></p>`)
+  +det('Shipping Information',shipTxt)+det('Warranty',warrTxt)+det('Returns',retTxt)
+  +`<div style="margin-top:28px"><h3>About this style</h3><p class="mute" style="margin-top:8px">${pr.overview[0]}</p><p class="mute">${pr.overview[2]||''}</p></div>`;
+}else{
+ title=it.name;document.title=`${title} — FenceSets`;
+ gallery=[it.img];crumbs=`<a href="shop.html">Shop</a> › Accessories › ${esc(it.name)}`;
+ buy=`<p class="mute">${it.short}</p>`;
+ info=id==='end-post'?det("What's Included",li(['1 × Aluminum alloy column (70 × 70 mm)','1 × Metal base','1 × Column cap','4 × Expansion bolts']),true)+det('When do I need it?','<p>Each fence kit includes one column. A straight fence of N sections needs N + 1 columns, so add one End Post Kit at the end of each separate run.</p>')
+  :det('Details',li(PROD('carving').features),true)+det('Technical Specifications',`<table class="spec">${PROD('carving').specs.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>`);
+ info+=det('Shipping Information',shipTxt)+det('Returns',retTxt);
+}
+
+$('#main').innerHTML=`<div class="crumb">${crumbs}</div>
+<div class="pdp">
+ <div class="gal"><img class="main" id="gMain" src="${gallery[0]}" alt="${esc(title)}">${gallery.length>1?`<div class="thumbs">${gallery.map((g,i)=>`<button type="button" aria-pressed="${!i}" data-g="${g}" aria-label="Image ${i+1}"><img src="${g}" alt=""></button>`).join('')}</div>`:''}</div>
+ <div class="buybox">
+  <h1>${esc(title)}</h1>
+  <div class="pp">${usd(it.price)} <small>${it.kind==='kit'?'per complete 6 × 6 ft section':'each'}</small></div>
+  ${buy}
+  <div class="buyrow"><a class="btn" id="add" href="quote.html">Get a Quote</a></div>
+  ${it.kind==='kit'?`<p style="margin-top:14px"><a class="link" href="calculator.html?p=${id}">How many kits do I need? Use the calculator →</a></p>`:''}
+  <div class="acc-list" style="margin-top:22px">${info}</div>
+ </div>
+</div>`;
+$('#sticky').innerHTML=`<div><b>${usd(it.price)}</b><div class="small mute">${it.kind==='kit'?'per section':'each'}</div></div><a class="btn" id="add2" href="quote.html">Get a Quote</a>`;
+
+const color=()=>{const c=$('input[name=color]:checked');return c?c.value:null};
+const qlink=()=>it.kind==='kit'?`quote.html?p=${id}${color()?'&color='+encodeURIComponent(color()):''}`:'quote.html';
+const showColor=()=>{const c=color();if($('#cName'))$('#cName').textContent=c||'';$('#add').href=$('#add2').href=qlink()};
+showColor();
+document.addEventListener('change',e=>{if(e.target.name==='color'){showColor();track('select_color',{id,color:color()})}});
+$('.thumbs')&&$('.thumbs').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;$('#gMain').src=b.dataset.g;$$('.thumbs button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+</script>
+</body>
+</html>

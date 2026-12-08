@@ -1,0 +1,35 @@
+# FenceSets
+
+Website for **FenceSets**, a brand of United Source Group LLC (Kentucky): complete WPC composite fence kits (1 box = 1 section, 6 × 6 ft).
+
+## Structure
+
+| Folder | What it is |
+|---|---|
+| `site/` | Static website (vanilla HTML/CSS/JS): home, shop, product pages, fence calculator, cart, contractor program, support |
+| `video/` | Remotion project for the installation video (`site/install-guide.mp4`) |
+| `share/` | Screenshots, catalog PDF and the feedback prompt |
+| `backup-v1/` | Previous (dark) version of the site |
+
+## Run locally
+
+```bash
+python3 -m http.server 8765 --directory site
+```
+
+Open http://localhost:8765
+
+## Re-render the video
+
+```bash
+cd video && npm install
+npx remotion render src/index.ts InstallGuide ../site/install-guide.mp4 --codec=h264 --crf=26
+```
+
+## Settings
+
+Prices, discount, contacts and the form endpoint live in `CONFIG` in `site/data.js`.
+
+## Status
+
+Phase 1 done: catalog, product pages, calculator and browser cart. Online checkout, accounts, the contractor portal and the admin panel still need a backend (Phase 2+).
