@@ -6,3 +6,7 @@ video/out/
 share/*.zip
 *.log
 .env*
+# server data (orders, accounts) and private price data — never publish
+server/data/
+server/.env
+catalog/catalog.json

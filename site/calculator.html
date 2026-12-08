@@ -3,9 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fence Calculator — How Many Kits Do I Need? | FenceSets</title>
-<meta name="description" content="Enter your fence length and get the number of composite fence kits, end posts and an estimated price.">
-<link rel="canonical" href="https://fencesets.com/calculator.html">
+<title>Fence Calculator — How Many Sections Do I Need? | FenceSets</title>
+<meta name="description" content="Enter your fence length to estimate how many 6-foot FenceSets kits you need.">
 <link rel="icon" href="img/logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -15,103 +14,79 @@
 <header id="hdr"></header>
 <main><section style="padding-top:36px"><div class="wrap">
  <h1 style="font-size:clamp(32px,4vw,46px)">Fence Calculator</h1>
- <p class="mute" style="margin:8px 0 28px">Choose your fence and enter the length. We count the kits for you.</p>
+ <p class="mute" style="margin:8px 0 28px">Each kit is one complete section, 6 feet wide. Enter your fence length and we estimate the number of kits.</p>
  <div class="calc">
-  <div class="card pad" id="form">
-   <h3>1. Fence style</h3><div class="seg" id="cStyle" style="margin:12px 0 24px"></div>
-   <h3>2. Material</h3><div class="seg" id="cMat" style="margin:12px 0 24px"></div>
-   <div id="cfgWrap"><h3>3. Kit</h3><div class="seg" id="cCfg" style="margin:12px 0 24px"></div></div>
-   <h3><span id="nColor">4</span>. Color: <span id="cName" class="mute" style="font-weight:600"></span></h3><div id="cColor" style="margin:12px 0 24px"></div>
-   <h3><span id="nLen">5</span>. Total fence length</h3>
+  <div class="card pad">
+   <h3>1. Fence style</h3><select id="style" style="margin:12px 0 24px" aria-label="Fence style"></select>
+   <h3>2. Height</h3><div class="seg" id="hSel" style="margin:12px 0 24px"></div>
+   <h3>3. Board color: <span id="cName" class="mute" style="font-weight:600"></span></h3><div id="cSel" style="margin:12px 0 8px"></div>
+   <p class="small mute" style="margin-bottom:24px" id="cNote"></p>
+   <h3>4. Total fence length</h3>
    <div style="display:flex;gap:12px;margin:12px 0 6px;max-width:360px">
     <label class="f" style="flex:1">Feet<input id="ft" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 60"></label>
     <label class="f" style="flex:1">Inches<input id="inch" type="number" min="0" max="11" step="1" inputmode="numeric" placeholder="0"></label>
    </div>
    <p class="err" id="lenErr" role="alert"></p>
-   <details style="margin-top:12px"><summary class="link" style="cursor:pointer">Advanced: runs and corners</summary>
-    <div class="form" style="margin-top:14px;max-width:420px">
-     <label class="f">Separate fence runs<input id="runs" type="number" min="1" max="20" value="1" inputmode="numeric"></label>
-     <label class="f">Corners<input id="corners" type="number" min="0" max="20" value="0" inputmode="numeric"></label>
-    </div>
-    <p class="small mute" style="margin-top:10px">A "run" is a fence line with its own two ends. Gates are not sold yet. <a href="support.html#contact">Contact us</a> for gate openings.</p>
-   </details>
+   <h3 style="margin-top:20px">5. Your layout</h3>
+   <div class="seg" id="lay" style="margin-top:12px">
+    <button type="button" class="opt" data-l="straight" aria-pressed="true"><b>One straight run</b><span>No corners, no gates</span></button>
+    <button type="button" class="opt" data-l="custom" aria-pressed="false"><b>Corners, gates or several runs</b><span>Our team reviews it</span></button>
+   </div>
   </div>
   <aside class="card pad sumbox" aria-live="polite">
-   <h3>Your project</h3>
+   <h3>Your estimate</h3>
    <div id="sum" style="margin-top:12px"></div>
-   <a class="btn block" id="toQuote" style="margin-top:16px" href="quote.html">Get a Quote for This Project</a>
-   <button class="btn ghost block" id="save" style="margin-top:10px" disabled>Save My Project</button>
-   <p class="small mute" id="saved" style="margin-top:8px"></p>
+   <button class="btn block" id="toCart" style="margin-top:16px" disabled>Add to Cart</button>
   </aside>
  </div>
 </div></section></main>
 <footer id="ftr"></footer>
+<script src="catalog.js"></script>
 <script src="data.js"></script>
 <script src="common.js"></script>
 <script>
 renderChrome('shop');
-const SAVE_KEY='fs_project_v1';
-const pre=ITEM(new URLSearchParams(location.search).get('p')||'');
-let saved=null;try{saved=JSON.parse(localStorage.getItem(SAVE_KEY))}catch(e){}
-const st={style:'privacy',mat:'cx',kit:null,color:null};
-if(pre&&pre.kind==='kit'){st.style=styleOf(pre.id)[0];st.mat=pre.line;st.kit=pre.id}
-else if(saved&&ITEM(saved.kit)){Object.assign(st,{style:styleOf(saved.kit)[0],mat:ITEM(saved.kit).line,kit:saved.kit,color:saved.color});$('#ft').value=saved.ft||'';$('#inch').value=saved.inch||'';$('#runs').value=saved.runs||1;$('#corners').value=saved.corners||0}
-let started=false;
-const opts=(el,list,cur,key)=>{el.innerHTML=list.map(([k,t,d])=>`<button type="button" class="opt" aria-pressed="${k===cur}" data-k="${k}"><b>${t}</b>${d?`<span>${d}</span>`:''}</button>`).join('');el.onclick=e=>{const b=e.target.closest('.opt');if(b){st[key]=b.dataset.k;if(key!=='kit')st.kit=null;if(key!=='color')st.color=st.color;draw()}}};
-function kitsFor(){return STYLES.find(s=>s[0]===st.style)[3].filter(id=>SET(id)[1]===st.mat)}
-function draw(){
- opts($('#cStyle'),STYLES.map(s=>[s[0],s[1],s[2]]),st.style,'style');
- const mats=[['cx','Co-Extrusion','Premium · 8 colors'],['em','Regular Embossed','Best value · 6 colors']].filter(m=>STYLES.find(s=>s[0]===st.style)[3].some(id=>SET(id)[1]===m[0]));
- if(!mats.some(m=>m[0]===st.mat))st.mat=mats[0][0];
- opts($('#cMat'),mats,st.mat,'mat');
- const kits=kitsFor();if(!kits.includes(st.kit))st.kit=kits[0];
- $('#cfgWrap').hidden=kits.length<2;$('#nColor').textContent=kits.length<2?3:4;$('#nLen').textContent=kits.length<2?4:5;
- opts($('#cCfg'),kits.map(id=>[id,SET(id)[2],`${SET(id)[3]} · ${usd(SET(id)[4])}`]),st.kit,'kit');
- const cols=ITEM(st.kit).colors;if(!cols.some(c=>c[0]===st.color))st.color=cols[0][0];
- $('#cColor').innerHTML=swatches(cols,st.color,'color');$('#cName').textContent=st.color;
- calc();
+const q=new URLSearchParams(location.search);
+const st={style:STYLE(q.get('style'))?q.get('style'):CATALOG.styles[0].id,h:[4,5,6].includes(+q.get('h'))?+q.get('h'):6,color:null,layout:'straight'};
+$('#style').innerHTML=CATALOG.categories.map(c=>`<optgroup label="${c.name}">${CATALOG.styles.filter(s=>s.category===c.id).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</optgroup>`).join('');
+$('#style').value=st.style;$('#cNote').textContent=COLOR_NOTE;
+const V=()=>STYLE(st.style).variants.find(v=>v.height===st.h);
+function drawOpts(){
+ $('#hSel').innerHTML=[4,5,6].map(h=>`<button type="button" class="opt" data-h="${h}" aria-pressed="${h===st.h}"><b>${h}' tall</b><span>${STYLE(st.style).code&&`USG-${STYLE(st.style).code}-${h}`}</span></button>`).join('');
+ $('#cSel').innerHTML=swatches(st.color);$('#cName').textContent=st.color||'choose one';
 }
-document.addEventListener('change',e=>{if(e.target.name==='color'){st.color=e.target.value;$('#cName').textContent=st.color;track('select_color',{id:st.kit,color:st.color});calc()}});
-['ft','inch','runs','corners'].forEach(i=>$('#'+i).addEventListener('input',calc));
-let result=null;
+let result=null,started=false;
 function calc(){
- const ftv=$('#ft').value.trim(),inv=$('#inch').value.trim();
- const ft=ftv===''?0:Number(ftv),inch=inv===''?0:Number(inv),runs=Number($('#runs').value)||1,corners=Number($('#corners').value)||0;
- const err=$('#lenErr');err.textContent='';result=null;
- const it=ITEM(st.kit);
- let html=`<div class="row"><span>Fence</span><span>${it.style}</span></div><div class="row"><span>Kit</span><span>${it.name}</span></div><div class="row"><span>Color</span><span>${st.color}</span></div>`;
- const bad=v=>!Number.isFinite(v)||v<0||!Number.isInteger(v);
- if(ftv===''&&inv===''){$('#sum').innerHTML=html+`<p class="small mute" style="margin-top:12px">Enter your fence length to see how many kits you need.</p>`;btns(false);return}
- if(bad(ft)||bad(inch)||inch>11){err.textContent='Enter whole feet and inches (0–11).';$('#sum').innerHTML=html;btns(false);return}
- if(!Number.isInteger(runs)||runs<1||runs>20||!Number.isInteger(corners)||corners<0||corners>20){err.textContent='Runs: 1–20. Corners: 0–20.';$('#sum').innerHTML=html;btns(false);return}
+ const s=STYLE(st.style),v=V(),ftv=$('#ft').value.trim(),inv=$('#inch').value.trim(),err=$('#lenErr');err.textContent='';result=null;
+ let html=`<div class="row"><span>Style</span><span>${esc(s.name)}</span></div><div class="row"><span>Kit</span><span>${v.sku} · ${v.height}' × 6'</span></div><div class="row"><span>Color</span><span>${st.color||'—'}</span></div>`;
+ const ft=ftv===''?0:Number(ftv),inch=inv===''?0:Number(inv),bad=x=>!Number.isFinite(x)||x<0||!Number.isInteger(x);
+ const done=(h,on)=>{$('#sum').innerHTML=h;$('#toCart').disabled=!on};
+ if(ftv===''&&inv==='')return done(html+`<p class="small mute" style="margin-top:12px">Enter your fence length to see how many kits you need.</p>`,false);
+ if(bad(ft)||bad(inch)||inch>11){err.textContent='Enter whole feet and inches (0–11).';return done(html,false)}
  const total=ft+inch/12;
- if(total<=0){err.textContent='Fence length must be greater than zero.';$('#sum').innerHTML=html;btns(false);return}
+ if(total<=0){err.textContent='Fence length must be greater than zero.';return done(html,false)}
  if(!started){started=true;track('calculator_started')}
- const segments=runs+corners;
- /* each straight segment is rounded up separately → conservative estimate adds up to 1 kit per extra segment */
- const kits=Math.ceil(total/SECTION_FT)+(segments-1);
- const posts=runs*CONFIG.endPostPerRun;
- const ep=ITEM('end-post');
- const kitSub=kits*it.price,postSub=posts*ep.price,sub=kitSub+postSub;
- result={kit:st.kit,color:st.color,kits,posts};
+ const kits=Math.ceil(total/6),p=Prices.of(v.sku);
+ result={sku:v.sku,kits};
  html+=`<div class="row"><span>Fence length</span><span>${ft} ft${inch?` ${inch} in`:''}</span></div>
- <div class="row"><span>Fence kits (sections)</span><span><b>${kits}</b></span></div>
- <div class="row"><span>End post kits</span><span><b>${posts}</b></span></div>
- <div class="row"><span>Kits subtotal</span><span>${kits} × ${usd(it.price)} = ${usd(kitSub)}</span></div>
- <div class="row"><span>Additional components</span><span>${posts} × ${usd(ep.price)} = ${usd(postSub)}</span></div>
- <div class="row"><span>Product subtotal</span><span><b>${usd(sub)}</b></span></div>
- <div class="row"><span>Shipping</span><span>Quoted by ZIP</span></div>
- <div class="row"><span>Sales tax</span><span>At checkout</span></div>
- <div class="row total"><span>Estimated subtotal</span><span>${usd(sub)}</span></div>
- <p class="small mute" style="margin-top:8px">Not a final delivered price: shipping and tax are added before payment.</p>`;
- if(corners>0)html+=`<div class="warn small" style="margin-top:10px">Corners: we added up to 1 extra kit per corner, because each straight side is rounded up. Send us your side lengths and we will confirm the exact count.</div>`;
- if(total>1500)html+=`<div class="warn small" style="margin-top:10px">Large project — we will review the measurements with you. Contractors: see the <a href="contractors.html">Contractor Program</a>.</div>`;
- if(!CONFIG.endPostRuleConfirmed)html+=`<p class="small mute" style="margin-top:8px">End posts: 1 per separate fence run.</p>`;
- $('#sum').innerHTML=html;btns(true);track('calculator_completed',{kits,posts});
+ <div class="row"><span>Sections (6 ft each)</span><span><b>${kits}</b></span></div>
+ <div class="row"><span>Fence kits</span><span><b>${kits} × ${v.sku}</b></span></div>
+ <div class="row total"><span>Kits estimate</span><span>${p?usd(p.value*kits):'Request a Quote'}</span></div>
+ ${p?`<p class="small mute">${kits} × ${usd(p.value)}${p.kind==='contractor'?' (contractor price)':''}. Delivery and tax are confirmed by our team before payment.</p>`:`<p class="small mute">Price is confirmed by our team when you send the request.</p>`}
+ <div class="note small" style="margin-top:10px">Each kit includes one post. The end of a run usually needs one more post — our team confirms end posts, mounting parts and the final list when we review your request.</div>`;
+ if(st.layout==='custom')html+=`<div class="warn small" style="margin-top:10px"><b>Your project requires a custom quote. Our team will review your requirements.</b> Add the kits, then describe your corners, gates and runs in the notes when you send the request.</div>`;
+ if(total>1000)html+=`<div class="warn small" style="margin-top:10px">Large project — our team will review the measurements with you. Contractors: see the <a href="contractors.html">Contractor Program</a>.</div>`;
+ done(html,!!st.color);
+ if(!st.color)$('#sum').insertAdjacentHTML('beforeend','<p class="err" style="margin-top:8px">Choose a board color to add these kits.</p>');
+ track('calculator_completed',{sku:v.sku,kits});
 }
-const btns=on=>{$('#save').disabled=!on;const u=new URLSearchParams({p:st.kit,color:st.color});if(on){u.set('ft',$('#ft').value.trim()||'0');if($('#inch').value.trim())u.set('inch',$('#inch').value.trim())}$('#toQuote').href='quote.html?'+u};
-$('#save').onclick=()=>{localStorage.setItem(SAVE_KEY,JSON.stringify({kit:st.kit,color:st.color,ft:$('#ft').value,inch:$('#inch').value,runs:$('#runs').value,corners:$('#corners').value}));$('#saved').textContent='Saved on this device. It will be here when you come back.'};
-draw();
+$('#style').onchange=e=>{st.style=e.target.value;drawOpts();calc()};
+$('#hSel').onclick=e=>{const b=e.target.closest('[data-h]');if(b){st.h=+b.dataset.h;drawOpts();calc()}};
+$('#lay').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;st.layout=b.dataset.l;$$('#lay .opt').forEach(x=>x.setAttribute('aria-pressed',x===b));calc()};
+document.addEventListener('change',e=>{if(e.target.name==='color'){st.color=e.target.value;$('#cName').textContent=st.color;calc()}});
+['ft','inch'].forEach(i=>$('#'+i).addEventListener('input',calc));
+$('#toCart').onclick=()=>{if(!result||!st.color)return;Cart.add(result.sku,result.kits,st.color);toast(`${result.kits} × ${STYLE(st.style).name} ${st.h}' (${st.color}) added.`,['View cart','cart.html'])};
+drawOpts();calc();Prices.load().then(calc);
 </script>
 </body>
 </html>

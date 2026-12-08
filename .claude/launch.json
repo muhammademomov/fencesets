@@ -1,11 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    {
-      "name": "fence-site",
-      "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "8765", "--directory", "site"],
-      "port": 8765
-    }
+    { "name": "fence-site", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "8765", "--directory", "site"], "port": 8765 },
+    { "name": "fencesets-server", "runtimeExecutable": "node", "runtimeArgs": ["--env-file=server/.env", "server/server.mjs"], "port": 8787 }
   ]
 }

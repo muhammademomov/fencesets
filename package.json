@@ -1,0 +1,12 @@
+{
+  "name": "fencesets",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node server/server.mjs",
+    "dev": "node --env-file=server/.env server/server.mjs",
+    "build:catalog": "node tools/build-catalog.mjs",
+    "test": "node --test tests/api.test.mjs"
+  }
+}

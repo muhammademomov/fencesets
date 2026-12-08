@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fence Gates — 4', 6' Single and 12' Double Gate Kits | FenceSets</title>
+<meta name="description" content="Matte black aluminum gate kits that match every FenceSets style: 4' and 6' single gates and a 12' double gate with composite, tongue-and-groove or Euro slat infill. Gate posts sold separately.">
+<link rel="icon" href="img/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="hdr"></header>
+<main><section style="padding-top:36px"><div class="wrap">
+ <div class="crumb" style="padding-top:0;margin-bottom:12px"><a href="shop.html">Shop</a> › Fence Gates</div>
+ <h1 style="font-size:clamp(32px,4vw,46px)">Fence Gates</h1>
+ <p class="mute" style="margin:8px 0 18px;max-width:720px">Matte black aluminum gate frames that match every fence style. Each gate kit includes the frame and all hardware. Choose the infill to match your fence.</p>
+ <div class="warn" style="margin-bottom:24px"><b>Gate posts are not included.</b> Gate posts are sold separately — see <a href="#posts">Gate posts</a> below.</div>
+ <div class="g3" id="gates"></div>
+
+ <div id="posts" style="margin-top:48px">
+  <div class="sec-h"><div><h2>Gate posts</h2><p>Sold separately. Both come with caps. Our team confirms which posts your opening needs.</p></div></div>
+  <div class="g2" id="postList"></div>
+ </div>
+
+ <div style="margin-top:48px">
+  <div class="sec-h"><div><h2>Gate frames only</h2><p>Frame kits without infill. Gate posts and infills are sold separately.</p></div></div>
+  <div class="card pad"><div class="tbl-wrap"><table class="tbl" id="frames"></table></div></div>
+ </div>
+</div></section></main>
+<footer id="ftr"></footer>
+<script src="catalog.js"></script>
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script>
+renderChrome('shop');track('view_gates');
+const sel={};CATALOG.gates.kits.forEach(g=>sel[g.id]={infill:'composite',color:null});
+function draw(){
+ $('#gates').innerHTML=CATALOG.gates.kits.map(g=>{const st=sel[g.id],o=g.options.find(o=>o.infill===st.infill);
+  return `<article class="card gcard" id="${g.id}"><img src="${g.photo}" alt="${esc(g.name)}" loading="lazy"><div class="b">
+  <h3>${esc(g.name)}</h3><div class="meta">${esc(g.size)}</div><p class="mute small">${esc(g.use)}</p>
+  <div class="lbl">Infill</div><div class="seg col">${g.options.map(x=>`<button type="button" class="opt" aria-pressed="${x.infill===st.infill}" data-g="${g.id}" data-i="${x.infill}"><b>${esc(INFILL(x.infill).name)}</b><span>${esc(x.label)} · ${x.sku}</span></button>`).join('')}</div>
+  ${st.infill==='composite'?`<div class="lbl">Board color: <span class="mute">${st.color||'choose one'}</span></div>${swatches(st.color,'c-'+g.id)}<p class="small mute" style="margin-top:8px">${COLOR_NOTE}</p>`:''}
+  <div class="price" style="margin-top:14px">${Prices.label(o.sku)}</div>
+  <div class="buyrow"><div class="qty"><button type="button" data-d="-1" data-for="${g.id}" aria-label="Decrease">−</button><input type="number" min="1" max="99" value="1" id="q-${g.id}" aria-label="Quantity"><button type="button" data-d="1" data-for="${g.id}" aria-label="Increase">+</button></div>
+   <button class="btn" type="button" data-add="${g.id}">${Prices.of(o.sku)?'Add to Cart':'Add to Request'}</button></div>
+  <p class="small mute" style="margin-top:10px">Frame: matte black aluminum · posts not included</p></div></article>`}).join('');
+ $('#postList').innerHTML=CATALOG.gates.posts.map(sku=>{const c=COMPONENT(sku);return `<div class="card pad"><h3 style="font-size:18px">${esc(c.name)}</h3><div class="meta small mute">${sku}</div>
+  <div class="price" style="margin:10px 0">${Prices.label(sku)}</div><div class="addp"><input type="number" min="1" max="99" value="2" aria-label="Quantity" id="q-${sku}"><button class="btn sm" type="button" data-post="${sku}">Add</button></div></div>`}).join('');
+ $('#frames').innerHTML=`<thead><tr><th>Frame kit</th><th>Size</th><th>SKU</th><th>Price</th><th></th></tr></thead><tbody>${CATALOG.gates.frames.map(f=>`<tr><td>${esc(f.name)}</td><td>${esc(f.size)}</td><td class="mono">${f.sku}</td><td>${Prices.label(f.sku)}</td><td class="ta-r"><button class="btn sm ghost" type="button" data-frame="${f.sku}">Add</button></td></tr>`).join('')}</tbody>`;
+}
+document.addEventListener('click',e=>{
+ const o=e.target.closest('[data-i]');if(o){sel[o.dataset.g].infill=o.dataset.i;draw();return}
+ const d=e.target.closest('[data-d]');if(d){const i=$('#q-'+d.dataset.for);i.value=Math.max(1,Math.min(99,(+i.value||1)+(+d.dataset.d)));return}
+ const a=e.target.closest('[data-add]');if(a){const g=GATE(a.dataset.add),st=sel[g.id],op=g.options.find(x=>x.infill===st.infill),n=+$('#q-'+g.id).value;
+  if(!(Number.isInteger(n)&&n>=1&&n<=99)){toast('Enter a quantity from 1 to 99.');return}
+  if(st.infill==='composite'&&!st.color){toast('Please choose a board color for the composite infill.');return}
+  Cart.add(op.sku,n,st.color);toast(`${n} × ${g.name} added. Gate posts are sold separately.`,['View cart','cart.html']);return}
+ const p=e.target.closest('[data-post]');if(p){const n=+$('#q-'+p.dataset.post).value;if(!(Number.isInteger(n)&&n>=1&&n<=99)){toast('Enter a quantity from 1 to 99.');return}
+  Cart.add(p.dataset.post,n,null);toast(`${n} × gate post added.`,['View cart','cart.html']);return}
+ const f=e.target.closest('[data-frame]');if(f){Cart.add(f.dataset.frame,1,null);toast('Gate frame added. Posts and infill are not included.',['View cart','cart.html'])}
+});
+document.addEventListener('change',e=>{if(e.target.name&&e.target.name.startsWith('c-')){sel[e.target.name.slice(2)].color=e.target.value;draw()}});
+draw();Prices.load().then(draw);
+</script>
+</body>
+</html>

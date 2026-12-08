@@ -14,57 +14,78 @@
 <header id="hdr"></header>
 <main><section style="padding-top:36px"><div class="wrap">
  <h1 style="font-size:clamp(32px,4vw,46px)">Your Cart</h1>
- <div class="calc" style="margin-top:24px">
-  <div class="card pad"><div id="items"></div></div>
-  <aside class="card pad sumbox">
-   <h3>Order summary</h3>
-   <div id="sum" style="margin-top:12px"></div>
-   <div id="checkout" style="margin-top:16px"></div>
-  </aside>
+ <div id="done" hidden></div>
+ <div class="calc" style="margin-top:24px" id="cartWrap">
+  <div>
+   <div class="card pad"><div id="items"></div></div>
+   <form class="card pad form" id="req" novalidate style="margin-top:20px" hidden>
+    <div class="full"><h2 style="font-size:26px">Send your order request</h2><p class="mute" style="margin:6px 0 0" id="who"></p></div>
+    <label class="f">Full name *<input name="name" autocomplete="name" required></label>
+    <label class="f">Phone *<input name="phone" type="tel" autocomplete="tel" required></label>
+    <label class="f full">Email *<input name="email" type="email" autocomplete="email" required></label>
+    <label class="f full">Delivery street address *<input name="street" autocomplete="street-address" required></label>
+    <label class="f">City *<input name="city" autocomplete="address-level2" required></label>
+    <div class="form" style="gap:14px"><label class="f">State *<input name="state" autocomplete="address-level1" maxlength="40" required></label><label class="f">ZIP *<input name="zip" inputmode="numeric" autocomplete="postal-code" maxlength="10" required></label></div>
+    <label class="f full">Project notes (corners, gates, several runs, delivery questions)<textarea name="notes" maxlength="2000"></textarea></label>
+    <div class="full note small"><b>This is an order request, not a confirmed order.</b> Our team manually checks availability, final price and delivery, then contacts you to confirm. We ask for payment only after the order is confirmed. Nothing is charged now.</div>
+    <div class="full"><button class="btn" type="submit" id="send">Submit Order Request</button> <span class="err" id="rErr" role="alert"></span></div>
+   </form>
+  </div>
+  <aside class="card pad sumbox"><h3>Summary</h3><div id="sum" style="margin-top:12px"></div></aside>
  </div>
 </div></section></main>
 <footer id="ftr"></footer>
+<script src="catalog.js"></script>
 <script src="data.js"></script>
 <script src="common.js"></script>
 <script>
 renderChrome('cart');
+let me=null;
 function draw(){
  const c=Cart.get();
- if(!c.length){$('#items').innerHTML=`<p class="mute">Your cart is empty.</p><div class="cta"><a class="btn" href="shop.html">Shop Fence Kits</a><a class="btn ghost" href="calculator.html">Fence Calculator</a></div>`;$('#sum').innerHTML='';$('#checkout').innerHTML='';return}
- $('#items').innerHTML=c.map((x,i)=>{const it=ITEM(x.id);return `<div class="citem"><a href="product.html?p=${x.id}"><img src="${it.img}" alt=""></a>
-  <div><a href="product.html?p=${x.id}" style="color:var(--ink);font-weight:700;text-decoration:none">${esc(it.name)}${it.kind==='kit'?' Fence Kit':''}</a>
-   <div class="meta">${it.kind==='kit'?`${it.style} · ${it.material} · Color: ${esc(x.color||'—')}`:'Accessory'} · ${usd(it.price)} each</div>
-   <div style="display:flex;gap:14px;align-items:center;margin-top:8px"><div class="qty"><button type="button" data-i="${i}" data-d="-1" aria-label="Decrease">−</button><input type="number" min="1" max="999" value="${x.qty}" data-q="${i}" aria-label="Quantity"><button type="button" data-i="${i}" data-d="1" aria-label="Increase">+</button></div><button class="rm" data-rm="${i}">Remove</button></div></div>
-  <div class="lt">${usd(it.price*x.qty)}</div></div>`}).join('');
- const kits=c.filter(x=>ITEM(x.id).kind==='kit').reduce((a,x)=>a+x.qty,0),acc=c.filter(x=>ITEM(x.id).kind!=='kit');
- const kitSub=c.filter(x=>ITEM(x.id).kind==='kit').reduce((a,x)=>a+ITEM(x.id).price*x.qty,0),accSub=acc.reduce((a,x)=>a+ITEM(x.id).price*x.qty,0);
- const posts=c.filter(x=>x.id==='end-post').reduce((a,x)=>a+x.qty,0);
- $('#sum').innerHTML=`<div class="row"><span>Fence kits (${kits})</span><span>${usd(kitSub)}</span></div><div class="row"><span>Additional components</span><span>${usd(accSub)}</span></div><div class="row"><span>Shipping</span><span>Quoted by ZIP</span></div><div class="row"><span>Sales tax</span><span>At checkout</span></div><div class="row total"><span>Subtotal</span><span>${usd(kitSub+accSub)}</span></div>
- ${kits&&!posts?`<div class="note small" style="margin-top:10px">Most fences need 1 <a href="product.html?p=end-post">End Post Kit</a> per run. <button class="rm" id="addPost" style="color:var(--acc)">Add 1 end post</button></div>`:''}`;
- $('#checkout').innerHTML=`<div class="warn small"><b>Online checkout is coming soon.</b> Send us this cart and we will confirm shipping and the final total by email before you pay.</div>
-  <form id="req" class="form" style="grid-template-columns:1fr;margin-top:14px" novalidate>
-   <label class="f">Full name<input name="name" autocomplete="name" required></label>
-   <label class="f">Email<input name="email" type="email" autocomplete="email" required></label>
-   <label class="f">Phone<input name="phone" type="tel" autocomplete="tel"></label>
-   <label class="f">Delivery ZIP code<input name="zip" inputmode="numeric" autocomplete="postal-code" maxlength="10" required></label>
-   <button class="btn block" type="submit">Request Shipping Quote</button><p class="err" id="rErr" role="alert"></p>
-  </form>`;
- $('#addPost')&&($('#addPost').onclick=()=>{Cart.add('end-post',1);draw()});
- $('#req').onsubmit=submit;
+ if(!c.length){$('#items').innerHTML=`<p class="mute">Your cart is empty.</p><div class="cta"><a class="btn" href="shop.html">Shop Fence Kits</a><a class="btn ghost" href="calculator.html">Fence Calculator</a></div>`;$('#sum').innerHTML='';$('#req').hidden=true;return}
+ $('#req').hidden=false;
+ $('#items').innerHTML=c.map((x,i)=>{const it=ITEM(x.sku),p=Prices.of(x.sku);return `<div class="citem"><a href="${it.url}"><img src="${it.img}" alt=""></a>
+  <div><a href="${it.url}" class="cname">${esc(it.name)}</a>
+   <div class="meta">${esc(it.detail)} · ${x.sku}${x.color?` · Color: <b>${esc(x.color)}</b>`:''}</div>
+   <div class="meta">${p?`${usd(p.value)} each${p.kind==='contractor'?' · contractor price':''}`:'Price: Request a Quote'}</div>
+   <div style="display:flex;gap:14px;align-items:center;margin-top:8px"><div class="qty"><button type="button" data-i="${i}" data-d="-1" aria-label="Decrease">−</button><input type="number" min="1" max="9999" value="${x.qty}" data-q="${i}" aria-label="Quantity"><button type="button" data-i="${i}" data-d="1" aria-label="Increase">+</button></div><button class="rm" type="button" data-rm="${i}">Remove</button></div></div>
+  <div class="lt">${p?usd(p.value*x.qty):'Quote'}</div></div>`}).join('');
+ const priced=c.every(x=>Prices.of(x.sku)),sub=c.reduce((a,x)=>a+(Prices.of(x.sku)?.value||0)*x.qty,0);
+ const kits=c.filter(x=>ITEM(x.sku).kind==='kit').reduce((a,x)=>a+x.qty,0),gates=c.filter(x=>ITEM(x.sku).kind==='gate').reduce((a,x)=>a+x.qty,0);
+ const hasPost=c.some(x=>CATALOG.gates.posts.includes(x.sku));
+ $('#sum').innerHTML=`<div class="row"><span>Fence kits (sections)</span><span>${kits}</span></div>${gates?`<div class="row"><span>Gate kits</span><span>${gates}</span></div>`:''}
+  <div class="row"><span>Items</span><span>${c.length}</span></div>
+  <div class="row"><span>Delivery</span><span>Confirmed by our team</span></div><div class="row"><span>Sales tax</span><span>Confirmed by our team</span></div>
+  <div class="row total"><span>${priced?'Estimated subtotal':'Price'}</span><span>${priced?usd(sub):'Request a Quote'}</span></div>
+  ${priced?'':'<p class="small mute">Our team sends you the price after reviewing your request.</p>'}
+  ${gates&&!hasPost?`<div class="warn small" style="margin-top:10px">Gate posts are not included in gate kits. <a href="gates.html#posts">Add gate posts</a> or ask us in the notes.</div>`:''}`;
 }
-$('#items').addEventListener('click',e=>{const d=e.target.closest('[data-d]'),r=e.target.closest('[data-rm]');const c=Cart.get();
+$('#items').addEventListener('click',e=>{const d=e.target.closest('[data-d]'),r=e.target.closest('[data-rm]'),c=Cart.get();
  if(d){const i=+d.dataset.i;Cart.set(i,c[i].qty+(+d.dataset.d));draw()}if(r){Cart.remove(+r.dataset.rm);draw()}});
-$('#items').addEventListener('change',e=>{const q=e.target.closest('[data-q]');if(q){Cart.set(+q.dataset.q,q.value);draw()}});
-async function submit(e){e.preventDefault();const f=e.target,er=$('#rErr');er.textContent='';
- if(!f.name.value.trim()||!/^\S+@\S+\.\S+$/.test(f.email.value)||!/^\d{5}(-\d{4})?$/.test(f.zip.value.trim())){er.textContent='Please enter your name, a valid email and a 5-digit ZIP code.';return}
- const items=Cart.get().map(x=>({id:x.id,name:ITEM(x.id).name,color:x.color,qty:x.qty}));
- const payload={type:'DIY cart quote',name:f.name.value.trim(),email:f.email.value.trim(),phone:f.phone.value.trim(),zip:f.zip.value.trim(),items,estimated_subtotal:usd(Cart.subtotal())};
- track('begin_checkout',{value:Cart.subtotal()});
- if(!CONFIG.formEndpoint){er.innerHTML=`Online ordering is not connected yet. Please call <a href="tel:5029197005">${CONFIG.phone}</a> or email ${CONFIG.email}.`;return}
- try{const r=await fetch(CONFIG.formEndpoint,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(payload)});if(!r.ok)throw 0;
-  $('#checkout').innerHTML=`<div class="note"><b>Thank you!</b> We received your cart and will email your shipping quote and final total. Nothing has been charged.</div>`}
- catch(x){er.textContent='Something went wrong. Please try again or call '+CONFIG.phone+'.'}}
+$('#items').addEventListener('change',e=>{const q=e.target.closest('[data-q]');if(q){Cart.set(+q.dataset.q,+q.value);draw()}});
+$('#req').onsubmit=async e=>{e.preventDefault();const f=e.target,er=$('#rErr');er.textContent='';
+ const v=n=>f[n].value.trim();
+ if(!v('name')||!/^\S+@\S+\.\S+$/.test(v('email'))||v('phone').replace(/\D/g,'').length<10){er.textContent='Please enter your name, a valid email and a phone number with at least 10 digits.';return}
+ if(!v('street')||!v('city')||!v('state')||!/^\d{5}(-\d{4})?$/.test(v('zip'))){er.textContent='Please enter the full delivery address with a 5-digit ZIP code.';return}
+ const btn=$('#send');btn.disabled=true;btn.textContent='Sending…';
+ try{
+  const r=await api('/api/orders',{method:'POST',body:{type:me&&me.role==='contractor'&&me.status==='approved'?'contractor':'diy',
+   customer:{name:v('name'),email:v('email'),phone:v('phone'),street:v('street'),city:v('city'),state:v('state'),zip:v('zip'),notes:v('notes')},
+   items:Cart.get().map(x=>({sku:x.sku,qty:x.qty,color:x.color}))}});
+  track('order_request',{ref:r.ref,value:r.subtotal});Cart.clear();
+  $('#cartWrap').hidden=true;$('#done').hidden=false;
+  $('#done').innerHTML=`<div class="card pad" style="max-width:720px;margin-top:20px"><div class="eyebrow">Request received</div><h2>Thank you! Your reference is ${esc(r.ref)}</h2>
+   <p class="mute" style="margin-top:12px">Status: <b>Pending manual review</b>. This is not a confirmed order yet. Our team will check availability, final price and delivery, then contact you at <b>${esc(v('email'))}</b> or <b>${esc(v('phone'))}</b>. You pay only after the order is confirmed. Nothing has been charged.</p>
+   <p class="small mute">Questions? Call <a href="tel:${CONFIG.tel}">${CONFIG.phone}</a> and give your reference number.</p><div class="cta"><a class="btn ghost" href="shop.html">Back to shop</a></div></div>`;
+  scrollTo(0,0);
+ }catch(x){er.innerHTML=x.status===400||x.status===403?esc(x.message):`We could not send your request online. Please call <a href="tel:${CONFIG.tel}">${CONFIG.phone}</a> or email <a href="mailto:${CONFIG.email}">${CONFIG.email}</a>. Your cart is saved.`}
+ finally{btn.disabled=false;btn.textContent='Submit Order Request'}
+};
 draw();
+Prices.load().then(draw);
+api('/api/auth/me').then(r=>{me=r.user;if(me&&me.role==='contractor'){$('#who').innerHTML=me.status==='approved'?`Ordering as <b>${esc(me.company)}</b> (approved contractor). Contractor prices apply.`:`Your contractor account is <b>${esc(me.status)}</b>. This request is sent as a regular request.`;
+ const f=$('#req');if(!f.email.value)f.email.value=me.email;if(!f.name.value)f.name.value=[me.first_name,me.last_name].filter(Boolean).join(' ')}}).catch(()=>{});
 window.addEventListener('storage',draw);
 </script>
 </body>
