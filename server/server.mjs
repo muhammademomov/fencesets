@@ -8,6 +8,7 @@
 //   RESEND_API_KEY, NOTIFY_EMAIL, NOTIFY_FROM   optional: email notifications via Resend
 //   COOKIE_SECURE=1                set when served over HTTPS
 //   HOST (default 127.0.0.1)       set HOST=0.0.0.0 on a hosting platform
+//   CATALOG_GZ_B64                 private price list for hosting (gzip+base64 of catalog/catalog.json)
 //   UPLOADS_DIR (default next to the database)  photos/videos uploaded in the admin panel
 import http from 'node:http';
 import { readFileSync, existsSync, statSync, createReadStream, createWriteStream, mkdirSync, unlinkSync } from 'node:fs';
@@ -15,10 +16,15 @@ import { join, dirname, normalize, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { gunzipSync } from 'node:zlib';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = join(ROOT, 'site');
-const CATALOG = JSON.parse(readFileSync(join(ROOT, 'catalog/catalog.json'), 'utf8'));
+// Private price list: catalog/catalog.json locally; on hosting it comes from the CATALOG_GZ_B64 variable
+// (gzip + base64 of the same file), because the file is never committed to the public repo.
+const CATALOG = process.env.CATALOG_GZ_B64
+  ? JSON.parse(gunzipSync(Buffer.from(process.env.CATALOG_GZ_B64, 'base64')).toString('utf8'))
+  : JSON.parse(readFileSync(join(ROOT, 'catalog/catalog.json'), 'utf8'));
 const PORT = Number(process.env.PORT || 8787);
 const DB_PATH = process.env.DB_PATH || join(ROOT, 'server/data/fencesets.db');
 mkdirSync(dirname(DB_PATH), { recursive: true });

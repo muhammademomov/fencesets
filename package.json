@@ -2,7 +2,7 @@
   "name": "fencesets",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.5" },
+  "engines": { "node": "24.x" },
   "scripts": {
     "start": "node server/server.mjs",
     "dev": "node --env-file=server/.env server/server.mjs",
