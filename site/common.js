@@ -88,7 +88,7 @@ function previewListener(redraw) {
     e.preventDefault(); e.stopPropagation();
     const r = document.caretRangeFromPoint && document.caretRangeFromPoint(e.clientX, e.clientY), node = r && r.startContainer.nodeType === 3 ? r.startContainer.textContent.trim() : '';
     const b = el.closest('[data-b]'), media = el.closest('img,video') || (el.querySelector && el.querySelector(':scope > img'));
-    window.parent.postMessage({ type: 'fs-pick', block: b ? +b.dataset.b : null, area: el.closest('#hdr,#ftr') ? 'site' : null,
+    window.parent.postMessage({ type: 'fs-pick', page: location.pathname.split('/').pop() || 'index.html', block: b ? +b.dataset.b : null, area: el.closest('#hdr,#ftr') ? 'site' : null,
       text: String(el.innerText || el.textContent || '').trim().slice(0, 600), node: node.slice(0, 600), src: media ? (media.getAttribute('src') || (media.querySelector('source') || {}).getAttribute?.('src') || '') : '',
       href: (el.closest('a') || { getAttribute: () => '' }).getAttribute('href') || '' }, location.origin);
   }, true);

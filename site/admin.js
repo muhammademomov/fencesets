@@ -85,6 +85,7 @@ function go(k) {
     bindPreview();
   } else pane.innerHTML = '<div id="ed"></div>';
   savebar();
+  if (S.load) $('#ed').innerHTML = `<p class="mute ad-loading">${L('Loading…')}</p>`;
   Promise.resolve(S.load && S.load()).then(() => { if (cur === k) redraw(); }).catch(x => { $('#ed').innerHTML = `<p class="err">${esc(x.message)}</p>`; });
 }
 function redraw() {
@@ -556,7 +557,7 @@ const SECTIONS = {
   checks: {
     title: 'Data checks', sub: 'Notes from checking the official PDFs.',
     load: async () => { if (!D.flags) await SECTIONS.prices.load(); },
-    draw: () => `<div class="panel"><p class="mute small" style="margin:0 0 12px">${L('All 30 kit totals match their component lists. These items need the owner\'s review:')}</p><ul class="flags">${(D.flags || []).map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>`,
+    draw: () => `<div class="panel">${(D.flags || []).length ? `<p class="mute small" style="margin:0 0 12px">${L('All 30 kit totals match their component lists. These items need the owner\'s review:')}</p><ul class="flags">${D.flags.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : `<p class="mute small" style="margin:0">${L('Nothing needs the owner\'s review right now.')}</p>`}</div>`,
   },
 };
 const PR = { tab: 'styles', sel: 0, modal: false }, OR = { filter: 'open', open: null }, PRQ = { q: '' }, HI = { key: '' };
@@ -619,18 +620,26 @@ function bestMatch(list, msg) {
 const SECTION_OF = { site: 'settings', texts: 'settings', faq: 'faq', install: 'install', catalog: 'products', pages: 'pages' };
 function onPick(msg) {
   let hit = { score: 0 };
-  if (msg.block != null && !msg.area && cur === 'pages') { const base = ['pages', PG.page, 'blocks', msg.block]; hit = bestMatch(strings(get(C, base), base), msg); }
+  // Which page the preview shows (any tab): its blocks are searched first, so a click on Settings or FAQ still finds page texts.
+  const pageKey = cur === 'pages' ? PG.page : (PAGES.find(x => x[2] === msg.page) || [])[0];
+  const inBlock = msg.block != null && !msg.area && pageKey && get(C, ['pages', pageKey, 'blocks', msg.block]);
+  if (inBlock) { const base = ['pages', pageKey, 'blocks', msg.block]; hit = bestMatch(strings(get(C, base), base), msg); }
   if (hit.score < 900) for (const key of msg.area ? ['site'] : ['faq', 'install', 'site', 'texts', 'catalog']) {
     const h = bestMatch(strings(C[key], [key]), msg); if (h.score > hit.score) hit = h;
   }
-  if (!hit.path) { if (msg.block != null && cur === 'pages') { PG.sel = msg.block; OPEN.clear(); redraw(); } return toast(L('This part is built automatically. Click its text or picture.')); }
-  focusField(hit.path);
+  if (hit.path) return focusField(hit.path);
+  if (inBlock) { // built automatically (e.g. product cards): open the block itself on the Pages tab
+    PG.page = pageKey; PG.sel = msg.block; OPEN.clear();
+    if (cur !== 'pages') go('pages'); else redraw();
+    return toast(L('This part is built automatically. Click its text or picture.'));
+  }
+  toast(L('This text is edited on the Pages tab.'), [L('Open Pages'), '#pages']);
 }
 function focusField(p) {
   const section = SECTION_OF[p[0]];
   OPEN.clear();
   for (let i = 1; i < p.length; i++) if (Array.isArray(get(C, p.slice(0, i))) && i < p.length - 1) OPEN.add(JSON.stringify(p.slice(0, i + 1)));
-  if (section === 'pages') PG.sel = p[3];
+  if (section === 'pages') { PG.page = p[1]; PG.sel = p[3]; }
   if (section === 'products') { const k = p[1]; PR.tab = k === 'styles' ? 'styles' : k === 'gates' ? 'gates' : k === 'colors' ? 'colors' : k === 'categories' ? 'categories' : 'parts'; if (k === 'styles') { PR.sel = p[2]; PR.modal = true; } }
   if (cur !== section) go(section); else redraw();
   const want = JSON.stringify(p); let n = 0;
@@ -646,3 +655,5 @@ window.addEventListener('message', e => {
   if (e.origin !== location.origin || !e.data || e.data.type !== 'fs-pick' || !PV.frame || e.source !== PV.frame.contentWindow) return;
   onPick(e.data);
 });
+
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('#toast a[href^="#"]'); if (!a) return; e.preventDefault(); const k = a.getAttribute('href').slice(1); if (SECTIONS[k]) go(k); });
