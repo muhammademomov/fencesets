@@ -186,3 +186,12 @@ test('price list: owner uploads catalog.json; wrong files rejected; staff cannot
   const s = await login('staff2@test.local', 'staff-pass-9');
   assert.equal((await s('/api/admin/price-list', { method: 'PUT', body: { catalog: cat } })).status, 403);
 });
+
+test('odd addresses like // do not crash the server', async () => {
+  const net = await import('node:net');
+  for (const path of ['//', '//x', '///api/health']) await new Promise(ok => {
+    const c = net.connect(server.address().port, '127.0.0.1', () => c.write(`GET ${path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`));
+    c.on('data', () => {}); c.on('close', ok);
+  });
+  assert.equal((await fetch(base + '/api/health')).status, 200);
+});

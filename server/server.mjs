@@ -570,7 +570,8 @@ function serveStatic(req, res, url) {
 }
 
 export const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://localhost');
+  let url;
+  try { url = new URL(req.url.replace(/^\/+/, '/'), 'http://localhost'); } catch { res.writeHead(400); return res.end('Bad request'); }
   try {
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
