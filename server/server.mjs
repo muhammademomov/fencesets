@@ -20,16 +20,37 @@ import { gunzipSync } from 'node:zlib';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = join(ROOT, 'site');
-// Private price list: catalog/catalog.json locally; on hosting it comes from the CATALOG_GZ_B64 variable
-// (gzip + base64 of the same file), because the file is never committed to the public repo.
-const CATALOG = process.env.CATALOG_GZ_B64
-  ? JSON.parse(gunzipSync(Buffer.from(process.env.CATALOG_GZ_B64, 'base64')).toString('utf8'))
-  : JSON.parse(readFileSync(join(ROOT, 'catalog/catalog.json'), 'utf8'));
 const PORT = Number(process.env.PORT || 8787);
 const DB_PATH = process.env.DB_PATH || join(ROOT, 'server/data/fencesets.db');
 mkdirSync(dirname(DB_PATH), { recursive: true });
 const UPLOADS = process.env.UPLOADS_DIR || join(dirname(DB_PATH), 'uploads');
 mkdirSync(UPLOADS, { recursive: true });
+
+// Private price list (official contractor pricing). Never in the public repo. Loaded from, in order:
+// 1) the file the owner uploaded in the admin panel (next to the database), 2) CATALOG_GZ_B64 (gzip+base64),
+// 3) catalog/catalog.json (local development). Without it the site still runs and shows "Request a Quote".
+const PRIVATE_CATALOG = join(dirname(DB_PATH), 'private-catalog.json');
+const EMPTY_CATALOG = { styles: [], gates: { kits: [], frames: [] }, components: [], retail: {}, flags: [] };
+export function validPriceList(c) {
+  return c && Array.isArray(c.styles) && c.styles.every(s => Array.isArray(s.variants)) && c.gates && Array.isArray(c.gates.kits) && Array.isArray(c.components);
+}
+function decodeEnvCatalog(v) {
+  const b = Buffer.from(String(v).trim().replace(/^["']|["']$/g, '').replace(/\s+/g, ''), 'base64');
+  return JSON.parse((b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : b).toString('utf8'));
+}
+let CATALOG_SOURCE = 'none';
+function loadCatalog() {
+  const tries = [['uploaded', () => existsSync(PRIVATE_CATALOG) && JSON.parse(readFileSync(PRIVATE_CATALOG, 'utf8'))],
+    ['variable', () => process.env.CATALOG_GZ_B64 && decodeEnvCatalog(process.env.CATALOG_GZ_B64)],
+    ['file', () => existsSync(join(ROOT, 'catalog/catalog.json')) && JSON.parse(readFileSync(join(ROOT, 'catalog/catalog.json'), 'utf8'))]];
+  for (const [src, fn] of tries) {
+    try { const c = fn(); if (c && validPriceList(c)) { CATALOG_SOURCE = src; return c; } if (c) console.error(`Price list (${src}) has the wrong format; skipped.`); }
+    catch (e) { console.error(`Price list (${src}) could not be read: ${e.message}`); }
+  }
+  console.error('No price list loaded: contractor prices are empty until the owner uploads it in Admin → Prices.');
+  return EMPTY_CATALOG;
+}
+let CATALOG = loadCatalog();
 
 export const STATUSES = ['New Request', 'Pending Manual Review', 'Confirmed', 'Awaiting Payment', 'Paid', 'Processing', 'Shipped', 'Completed', 'Cancelled'];
 
@@ -40,9 +61,13 @@ const readJsConst = file => { const t = readFileSync(file, 'utf8'); return JSON.
 export const DEFAULT_CATALOG = readJsConst(join(SITE, 'catalog.js'));
 export const DEFAULT_CONTENT = readJsConst(join(SITE, 'content.js'));
 const SOURCE_PRICE = new Map();
-for (const s of CATALOG.styles) for (const v of s.variants) SOURCE_PRICE.set(v.sku, v.price);
-for (const k of CATALOG.gates.kits) for (const o of k.options) SOURCE_PRICE.set(o.sku, o.price);
-for (const x of [...CATALOG.gates.frames, ...CATALOG.components]) SOURCE_PRICE.set(x.sku, x.price);
+function buildSourcePrices() {
+  SOURCE_PRICE.clear();
+  for (const s of CATALOG.styles) for (const v of s.variants) SOURCE_PRICE.set(v.sku, v.price);
+  for (const k of CATALOG.gates.kits) for (const o of k.options || []) SOURCE_PRICE.set(o.sku, o.price);
+  for (const x of [...(CATALOG.gates.frames || []), ...CATALOG.components]) SOURCE_PRICE.set(x.sku, x.price);
+}
+buildSourcePrices();
 
 let ITEMS = new Map(), COLORS = new Set(); // sku -> {sku, kind, name, sourcePrice, colorRequired}
 function rebuildIndex(pub) {
@@ -479,7 +504,17 @@ async function api(req, res, url) {
       return r.changes ? send(res, 200, { ok: true }) : fail(res, 404, 'Contractor not found.');
     }
     if (p === '/api/admin/prices' && m === 'GET') {
-      return send(res, 200, { prices: allPrices().map(r => ({ ...r, name: ITEMS.get(r.sku).name, kind: ITEMS.get(r.sku).kind })), flags: CATALOG.flags });
+      return send(res, 200, { prices: allPrices().map(r => ({ ...r, name: ITEMS.get(r.sku).name, kind: ITEMS.get(r.sku).kind })), flags: CATALOG.flags || [],
+        priceList: { source: CATALOG_SOURCE, count: SOURCE_PRICE.size } });
+    }
+    if (p === '/api/admin/price-list' && m === 'PUT') { // owner uploads the private price list file (catalog.json)
+      if (!isOwner(user)) return fail(res, 403, 'Only the owner can upload the price list.');
+      const b = await body(req, 3_000_000);
+      if (!validPriceList(b.catalog)) return fail(res, 400, 'This file is not the FenceSets price list (catalog.json).');
+      await new Promise((ok, no) => { const w = createWriteStream(PRIVATE_CATALOG, { mode: 0o600 }); w.on('error', no); w.on('finish', ok); w.end(JSON.stringify(b.catalog)); });
+      CATALOG = b.catalog; CATALOG_SOURCE = 'uploaded'; buildSourcePrices(); rebuildIndex(getKey('catalog'));
+      logActivity(user.email, 'price.list_uploaded', `${SOURCE_PRICE.size} prices`);
+      return send(res, 200, { ok: true, priceList: { source: CATALOG_SOURCE, count: SOURCE_PRICE.size } });
     }
     if (p === '/api/admin/prices' && m === 'PUT') {
       const b = await body(req), sku = str(b.sku, 40);

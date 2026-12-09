@@ -450,10 +450,12 @@ const SECTIONS = {
   },
   prices: {
     title: 'Prices', sub: 'Contractor prices come from the official 2026 price list. Homeowners see a price only if you enter a retail price.',
-    load: async () => { const p = await api('/api/admin/prices'); D.prices = p.prices; D.flags = p.flags; },
+    load: async () => { const p = await api('/api/admin/prices'); D.prices = p.prices; D.flags = p.flags; D.priceList = p.priceList; },
     draw() {
       const q = (PRQ.q || '').toLowerCase(), list = D.prices.filter(p => !q || (p.name + ' ' + p.sku).toLowerCase().includes(q));
-      return `<div class="warn small" style="margin-bottom:12px">${L('Without a retail price the website shows "Request a Quote". Contractor prices are visible only to approved contractors.')}</div>
+      const pl = D.priceList || {}, plBox = `<div class="${pl.count ? 'note' : 'warn'} small" style="margin-bottom:12px">${pl.count ? `${L('Official price list loaded')}: <b>${pl.count}</b> ${L('prices')}.` : `<b>${L('The official price list is not loaded.')}</b> ${L('Contractor prices are empty until the owner uploads the file catalog.json.')}`}
+        ${ME.owner ? `<label class="btn sm ghost" style="margin-left:8px">${L(pl.count ? 'Replace price list' : 'Upload price list (catalog.json)')}<input type="file" id="plUp" accept="application/json,.json" hidden></label>` : ''}</div>`;
+      return plBox + `<div class="warn small" style="margin-bottom:12px">${L('Without a retail price the website shows "Request a Quote". Contractor prices are visible only to approved contractors.')}</div>
       <input id="pq" placeholder="${L('Search by name or SKU')}" value="${esc(PRQ.q || '')}" style="max-width:360px;min-height:40px;margin-bottom:12px">
       <div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>${L('Product')}</th><th>SKU</th><th class="ta-r">${L('Price list')}</th><th>${L('Contractor price')}</th><th>${L('Retail price (public)')}</th><th></th></tr></thead><tbody>${list.map(p => `<tr>
        <td>${esc(p.name)}</td><td class="mono">${esc(p.sku)}</td><td class="ta-r">${money(p.source)}</td>
@@ -462,6 +464,11 @@ const SECTIONS = {
        <td><button class="btn sm ghost" type="button" data-save="${esc(p.sku)}">${L('Save')}</button></td></tr>`).join('')}</tbody></table></div></div>`;
     },
     bind() {
+      const pu = $('#plUp'); if (pu) pu.onchange = async e => {
+        const f = e.target.files[0]; if (!f) return;
+        try { const catalog = JSON.parse(await f.text()); const r = await api('/api/admin/price-list', { method: 'PUT', body: { catalog } }); toast(L('Price list uploaded') + ': ' + r.priceList.count); await SECTIONS.prices.load(); redraw(); }
+        catch (x) { toast(x instanceof SyntaxError ? L('This file is not the FenceSets price list (catalog.json).') : x.message); }
+      };
       $('#pq').oninput = e => { PRQ.q = e.target.value; const pos = e.target.selectionStart; redraw(); const n = $('#pq'); n.focus(); n.setSelectionRange(pos, pos); };
       $$('[data-save]').forEach(b => b.onclick = async () => {
         const sku = b.dataset.save, v = k => document.querySelector(`[data-sku="${CSS.escape(sku)}"][data-k="${k}"]`).value;

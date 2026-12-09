@@ -131,9 +131,13 @@ const ADMIN_RU = {
   'Open requests': 'Открытые', 'All': 'Все',
   'New Request': 'Новая заявка', 'Pending Manual Review': 'На проверке', 'Confirmed': 'Подтверждена', 'Awaiting Payment': 'Ждёт оплаты', 'Paid': 'Оплачена', 'Processing': 'В работе', 'Shipped': 'Отправлена', 'Completed': 'Выполнена', 'Cancelled': 'Отменена',
   'pending': 'ожидает', 'approved': 'одобрен', 'rejected': 'отклонён',
+  'Official price list loaded': 'Официальный прайс загружен', 'prices': 'цен', 'The official price list is not loaded.': 'Официальный прайс не загружен.',
+  'Contractor prices are empty until the owner uploads the file catalog.json.': 'Цены подрядчиков пустые, пока владелец не загрузит файл catalog.json.',
+  'Replace price list': 'Заменить прайс', 'Upload price list (catalog.json)': 'Загрузить прайс (catalog.json)', 'Price list uploaded': 'Прайс загружен',
+  'This file is not the FenceSets price list (catalog.json).': 'Это не прайс FenceSets (catalog.json).', 'price.list_uploaded': 'загрузил(а) прайс',
   'Saved': 'Сохранено', 'Reset to original': 'Сброшено к исходному',
   'content.restored': 'вернул(а) версию', 'content.saved': 'сохранил(а)', 'content.reset': 'сбросил(а)', 'media.upload': 'загрузил(а) файл', 'media.delete': 'удалил(а) файл', 'team.add': 'добавил(а) сотрудника', 'team.update': 'изменил(а) сотрудника', 'team.remove': 'удалил(а) сотрудника',
   'order.update': 'обновил(а) заявку', 'contractor.approved': 'одобрил(а) подрядчика', 'contractor.rejected': 'отклонил(а) подрядчика', 'contractor.pending': 'вернул(а) подрядчика на проверку', 'price.update': 'изменил(а) цену', 'password.changed': 'сменил(а) пароль',
 };
 const ACTION_EN = { 'content.saved': 'saved', 'content.restored': 'restored a version of', 'content.reset': 'reset', 'media.upload': 'uploaded', 'media.delete': 'deleted file', 'team.add': 'added staff member', 'team.update': 'changed staff member', 'team.remove': 'removed staff member',
-  'order.update': 'updated order', 'contractor.approved': 'approved contractor', 'contractor.rejected': 'rejected contractor', 'contractor.pending': 'set contractor to pending', 'price.update': 'changed price', 'password.changed': 'changed password' };
+  'order.update': 'updated order', 'contractor.approved': 'approved contractor', 'contractor.rejected': 'rejected contractor', 'contractor.pending': 'set contractor to pending', 'price.update': 'changed price', 'price.list_uploaded': 'uploaded the price list', 'password.changed': 'changed password' };

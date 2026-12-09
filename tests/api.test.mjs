@@ -97,8 +97,10 @@ test('static: serves site, blocks traversal and dotfiles', async () => {
   assert.equal((await fetch(base + '/.claude/launch.json')).status, 404);
 });
 
+const sessions = {}; // one sign-in per account, so the login rate limit is not hit
 const login = async (email = 'admin@test.local', password = 'admin-pass-123') => {
-  const a = client(); const r = await a('/api/auth/login', { method: 'POST', body: { email, password } }); assert.equal(r.status, 200); return a;
+  if (sessions[email + password]) return sessions[email + password];
+  const a = client(); const r = await a('/api/auth/login', { method: 'POST', body: { email, password } }); assert.equal(r.status, 200); return (sessions[email + password] = a);
 };
 
 test('content: admin edits a page block, site serves it, history restores it', async () => {
@@ -172,4 +174,15 @@ test('team: owner adds staff; staff edits content but not the team; turned-off s
   assert.equal((await s('/api/admin/orders')).status, 401, 'session ended');
   const x = client(); assert.equal((await x('/api/auth/login', { method: 'POST', body: { email: 'staff@test.local', password: 'staff-pass-2' } })).status, 403);
   assert.equal((await o(`/api/admin/team/${id}`, { method: 'DELETE' })).status, 200);
+});
+
+test('price list: owner uploads catalog.json; wrong files rejected; staff cannot', async () => {
+  const o = await login();
+  assert.equal((await o('/api/admin/price-list', { method: 'PUT', body: { catalog: { hello: 1 } } })).status, 400);
+  const r = await o('/api/admin/price-list', { method: 'PUT', body: { catalog: cat } });
+  assert.equal(r.status, 200); assert.ok(r.data.priceList.count > 30);
+  assert.equal((await o('/api/admin/prices')).data.priceList.source, 'uploaded');
+  await o('/api/admin/team', { method: 'POST', body: { email: 'staff2@test.local', password: 'staff-pass-9' } });
+  const s = await login('staff2@test.local', 'staff-pass-9');
+  assert.equal((await s('/api/admin/price-list', { method: 'PUT', body: { catalog: cat } })).status, 403);
 });
