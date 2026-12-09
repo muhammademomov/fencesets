@@ -14,7 +14,7 @@ const btns = (list, cls = 'cta') => (list || []).filter(x => x && x.label).lengt
 const head = b => (b.title || b.text || b.linkLabel)
   ? `<div class="sec-h"><div>${b.eyebrow ? `<div class="eyebrow">${esc(b.eyebrow)}</div>` : ''}${b.title ? `<h2>${esc(b.title)}</h2>` : ''}${b.text ? `<p>${md(b.text, true)}</p>` : ''}</div>${b.linkLabel ? `<a class="link" href="${href(b.linkHref)}"${/\.pdf$/i.test(b.linkHref || '') ? ' target="_blank" rel="noopener"' : ''}>${esc(b.linkLabel)}</a>` : ''}</div>` : '';
 
-BLOCK.hero = b => sec(b, `<div class="wrap hero-g">
+BLOCK.hero = b => sec(b, `<div class="wrap hero-g${b.imageSide === 'left' ? ' hero-left' : ''}${b.imageSize ? ' hs-' + esc(b.imageSize) : ''}">
  <div>
   ${b.eyebrow ? `<div class="eyebrow">${esc(b.eyebrow)}</div>` : ''}
   <h1>${esc(b.title)}${b.accent ? ` <span class="acc">${esc(b.accent)}</span>` : ''}</h1>
@@ -97,8 +97,8 @@ BLOCK.install = b => {
  </div>`);
 };
 
-BLOCK.imageText = b => sec(b, `<div class="wrap g2" style="align-items:center">
- ${b.image ? `<img src="${src(b.image)}" alt="${esc(b.imageAlt || '')}" class="card" style="padding:12px;background:#fff${b.reverse ? ';order:2' : ''}" loading="lazy">` : ''}
+BLOCK.imageText = b => sec(b, `<div class="wrap g2${b.reverse ? ' it-rev' : ''}${b.imageSize ? ' it-' + esc(b.imageSize) : ''}" style="align-items:center">
+ ${b.image ? `<img src="${src(b.image)}" alt="${esc(b.imageAlt || '')}" class="card" style="padding:12px;background:#fff;width:100%${b.reverse ? ';order:2' : ''}" loading="lazy">` : ''}
  <div>${b.title ? `<h3>${esc(b.title)}</h3>` : ''}${b.text ? `<p class="mute" style="margin-top:8px">${md(b.text, true)}</p>` : ''}${btns(b.buttons)}</div>
 </div>`);
 

@@ -91,6 +91,7 @@ function redraw() {
   const S = SECTIONS[cur], ed = $('#ed'), y = scrollY;
   if (S.side) $('#ed0').innerHTML = S.side();
   ed.innerHTML = S.draw();
+  const dm = $('#edm'); if (dm.open) { if (S.modal) { const st = dm.scrollTop; dm.innerHTML = S.modal(); dm.scrollTop = st; } else dm.close(); }
   if (S.bind) S.bind();
   if (S.preview) setPreview(S.preview());
   scrollTo(0, y);
@@ -118,7 +119,7 @@ window.addEventListener('beforeunload', e => { if (dirty.size) { e.preventDefaul
 
 /* ---------- live preview ---------- */
 const PV = { frame: null, ready: false, url: '', focus: null, device: localStorage.getItem('fs-admin-dev') || 'desktop' };
-const previewBox = () => `<div class="pv hide-m"><div class="pv-bar"><span>${L('Live preview')}</span>
+const previewBox = () => `<div class="pv hide-m"><div class="pv-bar"><span>${L('Live preview')}<span class="pv-hint">${L('Click any text or picture to edit it')}</span></span>
  <button type="button" data-dev="desktop" aria-pressed="${PV.device === 'desktop'}">${L('Desktop')}</button><button type="button" data-dev="mobile" aria-pressed="${PV.device === 'mobile'}">${L('Phone')}</button><a id="pvOpen" target="_blank" rel="noopener">${L('Open')} ↗</a></div>
  <div class="pv-box ${PV.device}"><iframe title="Preview"></iframe></div></div>`;
 function bindPreview() {
@@ -159,7 +160,8 @@ function field(f, path) {
     case 'color': return `<label class="af">${lab}<span class="sl"><input type="color" ${dp(p)} value="${esc(v || '#000000')}" style="width:60px;padding:2px"><code>${esc(v || '')}</code></span></label>`;
     case 'check': return `<label class="af chk"><input type="checkbox" ${dp(p)} data-bool${v ? ' checked' : ''}>${lab}</label>`;
     case 'select': { const opts = typeof f.opts === 'function' ? f.opts() : f.opts;
-      return `<label class="af">${lab}<select ${dp(p)}${f.num ? ' data-num' : ''}>${opts.map(([val, t]) => `<option value="${esc(val)}"${String(val) === String(v ?? '') ? ' selected' : ''}>${esc(L(t))}</option>`).join('')}</select></label>`; }
+      const cv = f.bool ? (v ? '1' : '') : v;
+      return `<label class="af">${lab}<select ${dp(p)}${f.num ? ' data-num' : ''}${f.bool ? ' data-sbool' : ''}>${opts.map(([val, t]) => `<option value="${esc(val)}"${String(val) === String(cv ?? '') ? ' selected' : ''}>${esc(L(t))}</option>`).join('')}</select></label>`; }
     case 'link': return `<label class="af">${lab}<input ${dp(p)} value="${esc(v ?? '')}" list="links" placeholder="page.html, #anchor, https://…"></label>`;
     case 'image': case 'video': case 'file': {
       const th = f.type === 'image' && v ? `style="background-image:url('${src(v)}')"` : '';
@@ -170,7 +172,7 @@ function field(f, path) {
     case 'list': { const a = Array.isArray(v) ? v : [];
       return `<div class="af">${lab}<div class="lst">${a.map((x, i) => {
         const id = JSON.stringify([...p, i]), open = OPEN.has(id);
-        return `<div class="li${open ? '' : ' closed'}"><header data-tog="${esc(id)}"><span>${i + 1}. ${esc((f.title ? f.title(x) : x.title || x.label || x.q || x.name) || L('Item'))}</span>${moveBtns(p, i, a.length)}</header>${open ? fields(f.fields, [...p, i]) : ''}</div>`;
+        return `<div class="li${open ? '' : ' closed'}"><header data-tog="${esc(id)}" draggable="true" data-dl="${esc(JSON.stringify(p))}" data-di="${i}"><b class="grip" aria-hidden="true">⠿</b><span>${i + 1}. ${esc((f.title ? f.title(x) : x.title || x.label || x.q || x.name) || L('Item'))}</span>${moveBtns(p, i, a.length)}</header>${open ? fields(f.fields, [...p, i]) : ''}</div>`;
       }).join('')}</div><button class="addb" type="button" data-act="add" ${dp(p)} data-new="${esc(JSON.stringify(f.item || {}))}">+ ${L(f.addLabel || 'Add item')}</button></div>`; }
   }
   return '';
@@ -180,19 +182,20 @@ const moveBtns = (p, i, n) => `<button class="ib" type="button" title="${L('Move
 
 // One set of delegated handlers for every form in #pane.
 document.addEventListener('input', e => {
-  const el = e.target; if (!el.dataset || !el.dataset.p || !el.closest('#pane')) return;
+  const el = e.target; if (!el.dataset || !el.dataset.p || !el.closest('#pane,#edm')) return;
   const p = JSON.parse(el.dataset.p);
   let v = el.dataset.bool !== undefined ? el.checked : el.value;
   if (el.dataset.num !== undefined) v = el.value === '' ? null : Number(el.value);
+  if (el.dataset.sbool !== undefined) v = el.value === '1';
   setAt(C, p, v);
   if (el.type === 'color') el.nextElementSibling.textContent = v;
   if (el.closest('.media-f')) { const th = el.closest('.media-f').querySelector('.th'); if (th && !el.closest('[data-kind=video]')) th.style.backgroundImage = `url('${src(v)}')`; }
   touch(p[0]);
   const S = SECTIONS[cur]; if (S.onInput) S.onInput(p);
 });
-document.addEventListener('change', e => { const el = e.target; if (el.tagName === 'SELECT' && el.dataset.p && el.closest('#pane') && SECTIONS[cur].redrawOnSelect) redraw(); });
+
 document.addEventListener('click', e => {
-  if (!e.target.closest || !e.target.closest('#pane')) return;
+  if (!e.target.closest || !e.target.closest('#pane,#edm')) return;
   const tog = e.target.closest('[data-tog]');
   if (tog && !e.target.closest('button')) { const id = tog.dataset.tog; OPEN.has(id) ? OPEN.delete(id) : OPEN.add(id); return redraw(); }
   const pk = e.target.closest('[data-pick]');
@@ -254,7 +257,7 @@ const HEAD = [{ k: 'eyebrow', label: 'Small label above the title' }, { k: 'titl
 const COMMON = [{ k: 'anchor', label: 'Anchor', hint: '(for links like page.html#anchor)' }, { k: 'spaced', label: 'Extra space above', type: 'check' }, { k: 'background', label: 'White background band', type: 'check' }];
 const BLOCKS = {
   hero: { name: 'Top banner', fields: [{ k: 'eyebrow', label: 'Small label above the title' }, { k: 'title', label: 'Title' }, { k: 'accent', label: 'Title, green part' }, { k: 'subtitle', label: 'Subtitle' }, { k: 'text', label: 'Text', type: 'area' },
-    { k: 'image', label: 'Image', type: 'image' }, { k: 'imageAlt', label: 'Image description (for Google and screen readers)' },
+    { k: 'image', label: 'Image', type: 'image' }, { k: 'imageSize', label: 'Image size', type: 'select', opts: [['', 'Medium'], ['small', 'Small'], ['large', 'Large']] }, { k: 'imageSide', label: 'Image side', type: 'select', opts: [['', 'Right'], ['left', 'Left']] }, { k: 'imageAlt', label: 'Image description (for Google and screen readers)' },
     { k: 'paths', label: 'Choice cards (DIY / Contractor)', type: 'list', addLabel: 'Add card', item: { eyebrow: 'For', title: 'Title', link: 'Open →', href: 'diy.html' },
       fields: [{ k: 'eyebrow', label: 'Small label' }, { k: 'title', label: 'Title' }, { k: 'link', label: 'Link text' }, { k: 'href', label: 'Link', type: 'link' }, { k: 'style', label: 'Style', type: 'select', opts: [['', 'White'], ['tinted', 'Green tint']] }] },
     BTN, { k: 'badges', label: 'Badges', type: 'strings' }],
@@ -272,7 +275,7 @@ const BLOCKS = {
     item: { type: 'products', title: 'Fence Kits', filters: true, showPrice: true, columns: 3 } },
   install: { name: 'Installation', note: 'The video and steps are edited in the Installation section.', fields: [...HEAD, { k: 'showVideo', label: 'Show video', type: 'check' }, { k: 'showSteps', label: 'Show steps', type: 'check' }, { k: 'showConcrete', label: 'Show concrete-mount steps', type: 'check' }, BTN],
     item: { type: 'install', title: 'Installation', showVideo: true, showSteps: true } },
-  imageText: { name: 'Image + text', fields: [{ k: 'image', label: 'Image', type: 'image' }, { k: 'imageAlt', label: 'Image description (for Google and screen readers)' }, { k: 'title', label: 'Title' }, { k: 'text', label: 'Text', type: 'area' }, { k: 'reverse', label: 'Image on the right', type: 'check' }, BTN],
+  imageText: { name: 'Image + text', fields: [{ k: 'image', label: 'Image', type: 'image' }, { k: 'imageSize', label: 'Image size', type: 'select', opts: [['', 'Medium'], ['small', 'Small'], ['large', 'Large']] }, { k: 'reverse', label: 'Image side', type: 'select', opts: [['', 'Left'], ['1', 'Right']], bool: true }, { k: 'imageAlt', label: 'Image description (for Google and screen readers)' }, { k: 'title', label: 'Title' }, { k: 'text', label: 'Text', type: 'area' }, BTN],
     item: { type: 'imageText', title: 'Title', text: 'Text', image: '' } },
   text: { name: 'Text', fields: [{ k: 'title', label: 'Title' }, { k: 'text', label: 'Text', type: 'area', rows: 6 }, { k: 'card', label: 'In a white card', type: 'check' }, { k: 'narrow', label: 'Narrow column', type: 'check' }, BTN], item: { type: 'text', title: 'Title', text: 'Text', narrow: true } },
   buttons: { name: 'Buttons', fields: [{ k: 'title', label: 'Title' }, BTN], item: { type: 'buttons', buttons: [{ label: 'Get Quote', href: 'quote.html' }] } },
@@ -290,7 +293,7 @@ const SECTIONS = {
     side() {
       const blocks = C.pages[PG.page].blocks;
       return `<div class="subtabs">${PAGES.map(([k, t]) => `<button class="chip" type="button" data-page="${k}" aria-pressed="${k === PG.page}">${L(t)}</button>`).join('')}</div>
-      <div class="blist">${blocks.map((b, i) => `<div class="brow${b.hidden ? ' off' : ''}" data-sel="${i}" aria-current="${i === PG.sel}" tabindex="0" role="button">
+      <div class="blist">${blocks.map((b, i) => `<div class="brow${b.hidden ? ' off' : ''}" data-sel="${i}" aria-current="${i === PG.sel}" tabindex="0" role="button" draggable="true" data-dl="${esc(JSON.stringify(['pages', PG.page, 'blocks']))}" data-di="${i}">
         <div class="bt"><b>${L((BLOCKS[b.type] || {}).name || b.type)}</b><span>${esc(b.title || b.accent || (b.buttons && b.buttons[0] && b.buttons[0].label) || '—')}</span></div>
         <button class="ib" type="button" data-bk="hide" data-i="${i}" title="${L(b.hidden ? 'Show' : 'Hide')}" aria-label="${L(b.hidden ? 'Show' : 'Hide')}">${b.hidden ? '◌' : '◉'}</button>
         <button class="ib" type="button" data-bk="up" data-i="${i}" aria-label="${L('Move up')}" title="${L('Move up')}"${i === 0 ? ' disabled' : ''}>↑</button>
@@ -385,18 +388,9 @@ const SECTIONS = {
       const tabs = `<div class="subtabs">${[['styles', 'Fence styles'], ['gates', 'Gates'], ['colors', 'Colors'], ['categories', 'Categories'], ['parts', 'Parts']].map(([k, x]) => `<button class="chip" type="button" data-pt="${k}" aria-pressed="${k === t}">${L(x)}</button>`).join('')}</div>`;
       if (t === 'styles') {
         const i = PR.sel, s = c.styles[i];
-        return tabs + `<div class="grid-s">${c.styles.map((s, j) => `<div class="sc" data-ps="${j}" aria-current="${j === i}" tabindex="0" role="button">${s.hidden ? `<span class="badge">${L('Hidden')}</span>` : ''}${s.photo ? `<img src="${src(s.photo)}" alt="" loading="lazy">` : '<div class="ph"></div>'}<div class="b"><b>${esc(s.name)}</b>${esc((c.categories.find(x => x.id === s.category) || {}).name || '')} · ${s.variants.length} ${L('sizes')}</div></div>`).join('')}
+        return tabs + `<div class="grid-s">${c.styles.map((s, j) => `<div class="sc" data-ps="${j}" aria-current="${j === i}" tabindex="0" role="button" draggable="true" data-dl='["catalog","styles"]' data-di="${j}">${s.hidden ? `<span class="badge">${L('Hidden')}</span>` : ''}${s.photo ? `<img src="${src(s.photo)}" alt="" loading="lazy">` : '<div class="ph"></div>'}<div class="b"><b>${esc(s.name)}</b>${esc((c.categories.find(x => x.id === s.category) || {}).name || '')} · ${s.variants.length} ${L('sizes')}</div></div>`).join('')}
           <button class="sc" type="button" id="addStyle" style="display:grid;place-items:center;font:inherit;font-weight:800;color:var(--acc);min-height:160px">+ ${L('Add style')}</button></div>
-          ${s ? `<div class="panel" style="margin-top:16px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><h3 style="margin:0;margin-right:auto">${esc(s.name)}</h3>
-            <button class="btn sm ghost" type="button" data-smove="-1"${i === 0 ? ' disabled' : ''}>← ${L('Move')}</button><button class="btn sm ghost" type="button" data-smove="1"${i === c.styles.length - 1 ? ' disabled' : ''}>${L('Move')} →</button>
-            <a class="btn sm ghost" href="product.html?style=${esc(s.id)}" target="_blank" rel="noopener">${L('Open')} ↗</a><button class="btn sm ghost" type="button" id="delStyle" style="color:#b3261e">${L('Delete')}</button></div>
-            <div class="row2">${fields([{ k: 'name', label: 'Name' }, { k: 'category', label: 'Category', type: 'select', opts: () => c.categories.map(x => [x.id, x.name]) }, { k: 'hidden', label: 'Hide from the website', type: 'check' }], ['catalog', 'styles', i])}
-             ${fields([{ k: 'id', label: 'Web address name', hint: '(product.html?style=…)' }, { k: 'code', label: 'Code' }, { k: 'photoColor', label: 'Color in the main photo', type: 'select', opts: () => [['', '—'], ...c.colors.map(x => [x.name, x.name])] }], ['catalog', 'styles', i])}</div>
-            <div style="margin-top:12px">${fields([{ k: 'photo', label: 'Main photo', type: 'image' }, { k: 'description', label: 'Description', type: 'area', noMd: true }], ['catalog', 'styles', i])}</div>
-            <div style="margin-top:12px">${field({ k: 'variants', label: 'Sizes (one kit = one 6\' section)', type: 'list', addLabel: 'Add size', item: { sku: '', height: 6, width: 6, boards: 0, photo: '', components: [] },
-              title: v => `${v.height || '?'}' × ${v.width || 6}' — ${v.sku || L('no SKU')}${v.hidden ? ' (' + L('Hidden') + ')' : ''}`,
-              fields: [{ k: 'sku', label: 'SKU' }, { k: 'height', label: 'Height, ft', type: 'num', min: 1, step: 1 }, { k: 'width', label: 'Width, ft', type: 'num', min: 1, step: 0.5 }, { k: 'boards', label: 'Boards in kit', type: 'num', min: 0, step: 1 }, { k: 'photo', label: 'Photo', type: 'image' }, { k: 'hidden', label: 'Hide this size', type: 'check' },
-                { k: 'components', label: 'What is in the kit', type: 'list', addLabel: 'Add part', item: { name: '', qty: 1 }, title: x => `${x.qty ?? ''} × ${x.name || ''}`, fields: [{ k: 'name', label: 'Part' }, { k: 'sku', label: 'SKU' }, { k: 'qty', label: 'Quantity', type: 'num', min: 0 }] }] }, ['catalog', 'styles', i])}</div></div>` : ''}`;
+`;
       }
       if (t === 'gates') return tabs + `<div class="panel">${field({ k: 'kits', label: 'Gate kits', type: 'list', addLabel: 'Add gate kit', item: { id: 'gate-new', name: 'New gate', size: '', use: '', photo: '', options: [] }, title: x => x.name + (x.hidden ? ' (' + L('Hidden') + ')' : ''),
           fields: [{ k: 'name', label: 'Name' }, { k: 'size', label: 'Size' }, { k: 'use', label: 'Use', type: 'area', rows: 2, noMd: true }, { k: 'photo', label: 'Photo', type: 'image' }, { k: 'hidden', label: 'Hide from the website', type: 'check' },
@@ -406,16 +400,34 @@ const SECTIONS = {
       if (t === 'categories') return tabs + `<div class="panel">${field({ k: 'categories', label: 'Categories', type: 'list', addLabel: 'Add category', item: { id: 'new', name: 'New category' }, fields: [{ k: 'name', label: 'Name' }, { k: 'id', label: 'Web address name', hint: '(shop.html?cat=…)' }, { k: 'image', label: 'Tile photo', hint: '(empty = first style photo)', type: 'image' }] }, ['catalog'])}</div>`;
       return tabs + `<div class="panel">${field({ k: 'components', label: 'Parts sold separately', type: 'list', addLabel: 'Add part', item: { sku: '', name: '', unit: 'each' }, title: x => `${x.sku} — ${x.name}`, fields: [{ k: 'name', label: 'Name' }, { k: 'sku', label: 'SKU' }, { k: 'unit', label: 'Unit' }] }, ['catalog'])}</div>`;
     },
+    modal() {
+      const c = C.catalog, i = PR.sel, s = c.styles[i];
+      if (!s || PR.tab !== 'styles') return '';
+      return `<div class="m-h"><h3>${esc(s.name)}</h3>
+            <button class="btn sm ghost" type="button" data-smove="-1"${i === 0 ? ' disabled' : ''}>← ${L('Move')}</button><button class="btn sm ghost" type="button" data-smove="1"${i === c.styles.length - 1 ? ' disabled' : ''}>${L('Move')} →</button>
+            <a class="btn sm ghost" href="product.html?style=${esc(s.id)}" target="_blank" rel="noopener">${L('Open')} ↗</a><button class="btn sm ghost" type="button" id="delStyle" style="color:#b3261e">${L('Delete')}</button><button class="btn sm" type="button" id="mDone">${L('Done')}</button></div><div class="m-b">
+            <div class="row2">${fields([{ k: 'name', label: 'Name' }, { k: 'category', label: 'Category', type: 'select', opts: () => c.categories.map(x => [x.id, x.name]) }, { k: 'hidden', label: 'Hide from the website', type: 'check' }], ['catalog', 'styles', i])}
+             ${fields([{ k: 'id', label: 'Web address name', hint: '(product.html?style=…)' }, { k: 'code', label: 'Code' }, { k: 'photoColor', label: 'Color in the main photo', type: 'select', opts: () => [['', '—'], ...c.colors.map(x => [x.name, x.name])] }], ['catalog', 'styles', i])}</div>
+            <div style="margin-top:12px">${fields([{ k: 'photo', label: 'Main photo', type: 'image' }, { k: 'description', label: 'Description', type: 'area', noMd: true }], ['catalog', 'styles', i])}</div>
+            <div style="margin-top:12px">${field({ k: 'variants', label: 'Sizes (one kit = one 6\' section)', type: 'list', addLabel: 'Add size', item: { sku: '', height: 6, width: 6, boards: 0, photo: '', components: [] },
+              title: v => `${v.height || '?'}' × ${v.width || 6}' — ${v.sku || L('no SKU')}${v.hidden ? ' (' + L('Hidden') + ')' : ''}`,
+              fields: [{ k: 'sku', label: 'SKU' }, { k: 'height', label: 'Height, ft', type: 'num', min: 1, step: 1 }, { k: 'width', label: 'Width, ft', type: 'num', min: 1, step: 0.5 }, { k: 'boards', label: 'Boards in kit', type: 'num', min: 0, step: 1 }, { k: 'photo', label: 'Photo', type: 'image' }, { k: 'hidden', label: 'Hide this size', type: 'check' },
+                { k: 'components', label: 'What is in the kit', type: 'list', addLabel: 'Add part', item: { name: '', qty: 1 }, title: x => `${x.qty ?? ''} × ${x.name || ''}`, fields: [{ k: 'name', label: 'Part' }, { k: 'sku', label: 'SKU' }, { k: 'qty', label: 'Quantity', type: 'num', min: 0 }] }] }, ['catalog', 'styles', i])}</div><p class="small mute" style="margin:14px 0 0">${L('Changes show on the website after "Save & publish" at the top.')}</p></div>`;
+    },
     bind() {
       const c = C.catalog;
+      const dm = $('#edm');
+      if (PR.modal && PR.tab === 'styles' && c.styles[PR.sel]) { if (!dm.open) { dm.innerHTML = SECTIONS.products.modal(); dm.showModal(); } }
+      dm.onclose = () => { PR.modal = false; };
+      const md0 = $('#mDone'); if (md0) md0.onclick = () => dm.close();
       $$('[data-pt]').forEach(b => b.onclick = () => { PR.tab = b.dataset.pt; OPEN.clear(); redraw(); });
-      $$('[data-ps]').forEach(b => { const pick = () => { PR.sel = +b.dataset.ps; OPEN.clear(); redraw(); }; b.onclick = pick; b.onkeydown = e => e.key === 'Enter' && pick(); });
+      $$('[data-ps]').forEach(b => { const pick = () => { PR.sel = +b.dataset.ps; PR.modal = true; OPEN.clear(); redraw(); }; b.onclick = pick; b.onkeydown = e => e.key === 'Enter' && pick(); });
       const add = $('#addStyle'); if (add) add.onclick = () => {
         let n = 1; while (c.styles.some(s => s.id === 'new-style-' + n)) n++;
         c.styles.push({ id: 'new-style-' + n, name: 'New Style', code: '', category: c.categories[0].id, description: '', photo: '', photoColor: '', hidden: true, variants: [{ sku: '', height: 6, width: 6, boards: 0, photo: '', components: [] }] });
-        PR.sel = c.styles.length - 1; touch('catalog'); redraw(); toast(L('New style added as hidden. Fill in the SKU and photo, then untick "Hide".'));
+        PR.sel = c.styles.length - 1; PR.modal = true; touch('catalog'); redraw(); toast(L('New style added as hidden. Fill in the SKU and photo, then untick "Hide".'));
       };
-      const del = $('#delStyle'); if (del) del.onclick = () => { if (!confirm(L('Delete this style and all its sizes? Tip: "Hide from the website" keeps it for later.'))) return; c.styles.splice(PR.sel, 1); PR.sel = 0; touch('catalog'); redraw(); };
+      const del = $('#delStyle'); if (del) del.onclick = () => { if (!confirm(L('Delete this style and all its sizes? Tip: "Hide from the website" keeps it for later.'))) return; c.styles.splice(PR.sel, 1); PR.sel = 0; PR.modal = false; $('#edm').close(); touch('catalog'); redraw(); };
       $$('[data-smove]').forEach(b => b.onclick = () => { const i = PR.sel, j = i + +b.dataset.smove; [c.styles[i], c.styles[j]] = [c.styles[j], c.styles[i]]; PR.sel = j; touch('catalog'); redraw(); });
     },
     onInput(p) { if (p[1] === 'styles' && p.length === 4 && p[3] === 'name') { const el = $(`[data-ps="${p[2]}"] b`); if (el) el.textContent = get(C, p); } },
@@ -547,8 +559,7 @@ const SECTIONS = {
     draw: () => `<div class="panel"><p class="mute small" style="margin:0 0 12px">${L('All 30 kit totals match their component lists. These items need the owner\'s review:')}</p><ul class="flags">${(D.flags || []).map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>`,
   },
 };
-const PR = { tab: 'styles', sel: 0 }, OR = { filter: 'open', open: null }, PRQ = { q: '' }, HI = { key: '' };
-SECTIONS.products.redrawOnSelect = false;
+const PR = { tab: 'styles', sel: 0, modal: false }, OR = { filter: 'open', open: null }, PRQ = { q: '' }, HI = { key: '' };
 
 function orderDetail(o) {
   const c = o.customer;
@@ -562,3 +573,76 @@ function orderDetail(o) {
 
 document.body.insertAdjacentHTML('beforeend', `<datalist id="links">${LINKS.map(l => `<option value="${l}">`).join('')}</datalist>`);
 boot();
+
+/* ---------- drag and drop: blocks, products, list items ---------- */
+let DRAG = null;
+document.addEventListener('dragstart', e => { const h = e.target.closest && e.target.closest('[data-dl]'); if (!h) return; DRAG = { list: h.dataset.dl, i: +h.dataset.di }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); h.classList.add('dragging'); });
+document.addEventListener('dragend', () => { DRAG = null; $$('.dragging,.drag-over').forEach(x => x.classList.remove('dragging', 'drag-over')); });
+document.addEventListener('dragover', e => { const t = DRAG && e.target.closest && e.target.closest('[data-dl]'); if (!t || t.dataset.dl !== DRAG.list) return; e.preventDefault(); $$('.drag-over').forEach(x => x !== t && x.classList.remove('drag-over')); t.classList.add('drag-over'); });
+document.addEventListener('drop', e => {
+  const t = DRAG && e.target.closest && e.target.closest('[data-dl]'); if (!t || t.dataset.dl !== DRAG.list) return; e.preventDefault();
+  const p = JSON.parse(DRAG.list), a = get(C, p), from = DRAG.i, to = +t.dataset.di; DRAG = null;
+  if (from === to || !Array.isArray(a)) return;
+  const [x] = a.splice(from, 1); a.splice(to, 0, x); OPEN.clear();
+  if (p[2] === 'blocks') { PG.sel = to; PV.focus = to; } if (p[1] === 'styles' && p.length === 2) PR.sel = to;
+  touch(p[0]); redraw();
+});
+
+/* ---------- click in the preview → open that field ---------- */
+const plain = s => String(s ?? '').replace(/\*\*/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim().toLowerCase();
+function strings(o, path, out = []) {
+  if (typeof o === 'string') out.push([path, o]);
+  else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) strings(v, [...path, Array.isArray(o) ? +k : k], out);
+  return out;
+}
+const HIDDEN_KEYS = /^(type|anchor|style|variant|id|code|sku|href|linkHref|category|infill|hex|unit|photoColor)$/;
+function bestMatch(list, msg) {
+  let best = null, score = 0;
+  const texts = [plain(msg.node), plain(msg.text)].filter(Boolean);
+  for (const [p, v] of list) {
+    if (HIDDEN_KEYS.test(String(p[p.length - 1]))) continue;
+    let s = 0;
+    if (msg.src && v === msg.src) s = 2000;
+    else {
+      const pv = plain(v); if (!pv) continue;
+      texts.forEach((t, n) => {
+        const w = n === 0 ? 1 : 0; // the exact clicked words count a bit more than the whole element
+        if (pv === t) s = Math.max(s, 900 + w * 50);
+        else if (pv.length >= 3 && t.includes(pv)) s = Math.max(s, 100 + pv.length + w * 20);
+        else if (t.length >= 3 && pv.includes(t)) s = Math.max(s, 50 + t.length + w * 20);
+      });
+    }
+    if (s > score) { score = s; best = p; }
+  }
+  return { path: best, score };
+}
+const SECTION_OF = { site: 'settings', texts: 'settings', faq: 'faq', install: 'install', catalog: 'products', pages: 'pages' };
+function onPick(msg) {
+  let hit = { score: 0 };
+  if (msg.block != null && !msg.area && cur === 'pages') { const base = ['pages', PG.page, 'blocks', msg.block]; hit = bestMatch(strings(get(C, base), base), msg); }
+  if (hit.score < 900) for (const key of msg.area ? ['site'] : ['faq', 'install', 'site', 'texts', 'catalog']) {
+    const h = bestMatch(strings(C[key], [key]), msg); if (h.score > hit.score) hit = h;
+  }
+  if (!hit.path) { if (msg.block != null && cur === 'pages') { PG.sel = msg.block; OPEN.clear(); redraw(); } return toast(L('This part is built automatically. Click its text or picture.')); }
+  focusField(hit.path);
+}
+function focusField(p) {
+  const section = SECTION_OF[p[0]];
+  OPEN.clear();
+  for (let i = 1; i < p.length; i++) if (Array.isArray(get(C, p.slice(0, i))) && i < p.length - 1) OPEN.add(JSON.stringify(p.slice(0, i + 1)));
+  if (section === 'pages') PG.sel = p[3];
+  if (section === 'products') { const k = p[1]; PR.tab = k === 'styles' ? 'styles' : k === 'gates' ? 'gates' : k === 'colors' ? 'colors' : k === 'categories' ? 'categories' : 'parts'; if (k === 'styles') { PR.sel = p[2]; PR.modal = true; } }
+  if (cur !== section) go(section); else redraw();
+  const want = JSON.stringify(p); let n = 0;
+  const tryFocus = () => {
+    const el = [...document.querySelectorAll('[data-p]')].find(x => x.dataset.p === want && x.tagName !== 'BUTTON');
+    if (!el) { if (n++ < 20) setTimeout(tryFocus, 100); return; }
+    const box = el.closest('.af') || el; box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    box.classList.remove('flash'); void box.offsetWidth; box.classList.add('flash'); el.focus({ preventScroll: true });
+  };
+  setTimeout(tryFocus, 60);
+}
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== 'fs-pick' || !PV.frame || e.source !== PV.frame.contentWindow) return;
+  onPick(e.data);
+});

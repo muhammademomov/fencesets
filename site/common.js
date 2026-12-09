@@ -76,6 +76,22 @@ function previewListener(redraw) {
     redraw();
     if (e.data.focus != null) { const el = document.querySelector(`[data-b="${e.data.focus}"]`); if (el) el.scrollIntoView({ block: 'start' }); }
   });
+  // Click-to-edit: in the admin preview a click does not follow links; it tells the admin what was clicked.
+  const st = document.createElement('style');
+  st.textContent = '.fs-hov{outline:2px solid #1f6b4f!important;outline-offset:2px;cursor:pointer!important}[data-b]:hover{box-shadow:inset 0 0 0 2px rgba(31,107,79,.25)}';
+  document.head.appendChild(st);
+  let hov = null;
+  const target = t => t.closest('img,video,h1,h2,h3,h4,p,li,summary,a,button,b,span,label,small') || t;
+  document.addEventListener('mouseover', e => { if (hov) hov.classList.remove('fs-hov'); hov = target(e.target); hov.classList.add('fs-hov'); });
+  document.addEventListener('click', e => {
+    const el = target(e.target); if (el.closest('details') && el.tagName === 'SUMMARY') { e.preventDefault(); el.parentElement.open = !el.parentElement.open; }
+    e.preventDefault(); e.stopPropagation();
+    const r = document.caretRangeFromPoint && document.caretRangeFromPoint(e.clientX, e.clientY), node = r && r.startContainer.nodeType === 3 ? r.startContainer.textContent.trim() : '';
+    const b = el.closest('[data-b]'), media = el.closest('img,video') || (el.querySelector && el.querySelector(':scope > img'));
+    window.parent.postMessage({ type: 'fs-pick', block: b ? +b.dataset.b : null, area: el.closest('#hdr,#ftr') ? 'site' : null,
+      text: String(el.innerText || el.textContent || '').trim().slice(0, 600), node: node.slice(0, 600), src: media ? (media.getAttribute('src') || (media.querySelector('source') || {}).getAttribute?.('src') || '') : '',
+      href: (el.closest('a') || { getAttribute: () => '' }).getAttribute('href') || '' }, location.origin);
+  }, true);
   window.parent.postMessage({ type: 'fs-preview-ready' }, location.origin);
 }
 

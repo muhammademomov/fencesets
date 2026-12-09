@@ -120,3 +120,17 @@ fieldset.obj legend{font-size:13px;font-weight:700;padding:0 4px}
  .pv.hide-m{display:none}
 }
 @media(max-width:520px){.row2{grid-template-columns:1fr}.ad-top h1{font-size:20px}}
+
+#edm{border:0;border-radius:16px;padding:0;width:min(760px,96vw);max-height:90vh}
+#edm::backdrop{background:rgba(10,20,15,.45)}
+#edm .m-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:3}
+#edm .m-h h3{margin:0 auto 0 0;font-size:19px}
+#edm .m-b{padding:16px 18px 20px}
+.grip{color:#9aa8a1;cursor:grab;font-size:13px;margin-right:2px}
+[draggable=true]{-webkit-user-drag:element}
+.brow[draggable=true],.sc[draggable=true]{cursor:grab}
+.dragging{opacity:.45}
+.drag-over{outline:2px dashed var(--acc);outline-offset:2px}
+@keyframes fsflash{0%{background:#fff3c4}100%{background:transparent}}
+.flash{animation:fsflash 1.6s ease-out;border-radius:9px}
+.pv-hint{font-weight:500;color:var(--mute);font-size:12px;margin-left:6px}
