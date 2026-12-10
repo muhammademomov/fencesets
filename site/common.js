@@ -66,6 +66,15 @@ function md(s, inline) {
 }
 const T = k => (CONTENT.texts || {})[k] ?? '';
 // Live preview from the admin panel: it sends the draft content to this page in an iframe.
+// The visual block editor (drag handles) is loaded only inside the admin preview, on the Pages tab.
+function loadScript(src) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+let edLoading = null;
+function editorTools(edit) {
+  if (window.FSED) return FSED.refresh(edit);
+  if (!edit || !document.body.dataset.page) return;
+  if (!edLoading) edLoading = (window.Sortable ? Promise.resolve() : loadScript('vendor/Sortable.min.js')).then(() => loadScript('editor-frame.js'));
+  edLoading.then(() => FSED.refresh(edit)).catch(() => {});
+}
 function previewListener(redraw) {
   if (window.parent === window) return;
   window.addEventListener('message', e => {
@@ -74,6 +83,7 @@ function previewListener(redraw) {
     if (e.data.catalog) Object.assign(CATALOG, e.data.catalog);
     Object.assign(CONFIG, { phone: CONTENT.site.phone, tel: String(CONTENT.site.phone || '').replace(/\D/g, ''), email: CONTENT.site.email, address: CONTENT.site.address, catalogPdf: CONTENT.site.catalogPdf });
     redraw();
+    editorTools(e.data.edit);
     if (e.data.focus != null) { const el = document.querySelector(`[data-b="${e.data.focus}"]`); if (el) el.scrollIntoView({ block: 'start' }); }
   });
   // Click-to-edit: in the admin preview a click does not follow links; it tells the admin what was clicked.
@@ -82,8 +92,10 @@ function previewListener(redraw) {
   document.head.appendChild(st);
   let hov = null;
   const target = t => t.closest('img,video,h1,h2,h3,h4,p,li,summary,a,button,b,span,label,small') || t;
-  document.addEventListener('mouseover', e => { if (hov) hov.classList.remove('fs-hov'); hov = target(e.target); hov.classList.add('fs-hov'); });
+  document.addEventListener('mouseover', e => { if (hov) hov.classList.remove('fs-hov'); hov = null; if (e.target.closest('.fs-bt')) return; hov = target(e.target); hov.classList.add('fs-hov'); });
   document.addEventListener('click', e => {
+    const bar = e.target.closest('.fs-bt');
+    if (bar) { e.preventDefault(); e.stopPropagation(); return window.parent.postMessage({ type: 'fs-select', block: +bar.parentElement.dataset.b }, location.origin); }
     const el = target(e.target); if (el.closest('details') && el.tagName === 'SUMMARY') { e.preventDefault(); el.parentElement.open = !el.parentElement.open; }
     e.preventDefault(); e.stopPropagation();
     const r = document.caretRangeFromPoint && document.caretRangeFromPoint(e.clientX, e.clientY), node = r && r.startContainer.nodeType === 3 ? r.startContainer.textContent.trim() : '';

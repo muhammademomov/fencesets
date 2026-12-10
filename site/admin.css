@@ -142,3 +142,13 @@ fieldset.obj legend{font-size:13px;font-weight:700;padding:0 4px}
 .ad-loading{padding:24px 4px}
 .ad-loading::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:2px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:adspin .8s linear infinite}
 @keyframes adspin{to{transform:rotate(360deg)}}
+
+.ur{display:inline-flex;gap:2px;margin-right:8px}.ur .ib{width:30px;height:28px;font-size:16px}
+.brow .grip{cursor:grab;padding:0 4px 0 0;font-size:14px}
+.blk-ghost{opacity:.35;background:#dbe8ff;border-color:#2563eb}
+.blist .pal-i{flex:1 1 100%;border:2px dashed #2563eb;background:#eef4ff}
+.pal{display:flex;flex-wrap:wrap;gap:6px}
+.pal-i{font:inherit;font-size:12.5px;font-weight:600;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 9px;cursor:grab;color:var(--ink)}
+.pal-i:hover{border-color:var(--acc);color:var(--acc)}
+.pv-box{position:relative}.pv-drop{position:absolute;inset:0;z-index:5;background:rgba(37,99,235,.06);outline:2px dashed #2563eb;outline-offset:-2px}
+.brow .bt{order:-2}.brow .grip{order:-1;margin-right:auto}.brow .ib:first-of-type{margin-left:0}

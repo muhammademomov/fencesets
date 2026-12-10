@@ -99,23 +99,52 @@ function redraw() {
 }
 function savebar() {
   const sb = $('#savebar'); if (!sb) return;
-  sb.innerHTML = dirty.size ? `<span class="dirty">● ${L('Unsaved changes')}: ${[...dirty].map(k => L(KEY_NAMES[k])).join(', ')}</span>
+  const ur = `<span class="ur"><button class="ib" type="button" id="undo" title="${L('Undo')} (Ctrl+Z)" aria-label="${L('Undo')}"${UNDO.length ? '' : ' disabled'}>↶</button><button class="ib" type="button" id="redo" title="${L('Redo')} (Ctrl+Shift+Z)" aria-label="${L('Redo')}"${REDO.length ? '' : ' disabled'}>↷</button></span>`;
+  sb.innerHTML = ur + (dirty.size ? `<span class="dirty">● ${L('Unsaved changes')}: ${[...dirty].map(k => L(KEY_NAMES[k])).join(', ')}</span>
    <button class="btn sm ghost" type="button" id="discard">${L('Discard')}</button><button class="btn sm" type="button" id="save">${L('Save & publish')}</button>`
-    : `<span class="small mute">${L('All changes are published')}</span>`;
+    : `<span class="small mute">${L('All changes are published')}</span>`);
+  $('#undo').onclick = () => stepHistory(false); $('#redo').onclick = () => stepHistory(true);
   if (!dirty.size) return;
-  $('#discard').onclick = () => { if (!confirm(L('Discard all unsaved changes?'))) return; for (const k of dirty) C[k] = clone(C0[k]); dirty.clear(); savebar(); redraw(); pushPreview(); };
+  $('#discard').onclick = () => { if (!confirm(L('Discard all unsaved changes?'))) return; for (const k of dirty) { C[k] = clone(C0[k]); forgetHistory(k); } dirty.clear(); savebar(); redraw(); pushPreview(); };
   $('#save').onclick = saveAll;
 }
 async function saveAll() {
   const btn = $('#save'); btn.disabled = true; btn.textContent = L('Saving…');
   try {
-    for (const k of [...dirty]) { const r = await api('/api/admin/content/' + k, { method: 'PUT', body: { value: C[k] } }); C[k] = r.value; C0[k] = clone(r.value); dirty.delete(k); }
+    for (const k of [...dirty]) { const r = await api('/api/admin/content/' + k, { method: 'PUT', body: { value: C[k] } }); C[k] = r.value; C0[k] = clone(r.value); SNAP[k] = snap(k); dirty.delete(k); }
     toast(L('Saved. The website is updated.'));
     if (PV.frame) PV.frame.src = PV.url; // reload preview from the published version
   } catch (x) { toast(x.message); }
   savebar();
 }
-function touch(key) { dirty.add(key); savebar(); schedulePreview(); }
+function touch(key) { record(key, TYPING); dirty.add(key); savebar(); schedulePreview(); }
+
+/* ---------- undo / redo: snapshots of the changed content key ---------- */
+const UNDO = [], REDO = [], SNAP = {}; let TYPING = false, LASTREC = {};
+const snap = k => JSON.stringify(C[k]);
+function record(k, typing) {
+  const now = snap(k), prev = SNAP[k] ?? JSON.stringify(C0[k]);
+  if (now === prev) return;
+  const merge = typing && LASTREC.typing && LASTREC.k === k && Date.now() - LASTREC.t < 1200 && UNDO.length; // one undo step per burst of typing
+  if (!merge) { UNDO.push({ k, s: prev }); if (UNDO.length > 300) UNDO.shift(); }
+  REDO.length = 0; SNAP[k] = now; LASTREC = { k, t: Date.now(), typing: !!typing };
+}
+function forgetHistory(k) { delete SNAP[k]; for (const st of [UNDO, REDO]) for (let i = st.length - 1; i >= 0; i--) if (st[i].k === k) st.splice(i, 1); LASTREC = {}; }
+function stepHistory(redo) {
+  const [from, to] = redo ? [REDO, UNDO] : [UNDO, REDO], e = from.pop();
+  if (!e) return toast(L(redo ? 'Nothing to redo' : 'Nothing to undo'));
+  to.push({ k: e.k, s: snap(e.k) });
+  C[e.k] = JSON.parse(e.s); SNAP[e.k] = e.s; LASTREC = {};
+  if (e.s === JSON.stringify(C0[e.k])) dirty.delete(e.k); else dirty.add(e.k);
+  const bl = C.pages[PG.page].blocks; PG.sel = Math.max(0, Math.min(PG.sel, bl.length - 1));
+  if (C.catalog.styles.length) PR.sel = Math.min(PR.sel, C.catalog.styles.length - 1);
+  savebar(); redraw(); schedulePreview();
+}
+document.addEventListener('keydown', e => {
+  if (!(e.metaKey || e.ctrlKey) || e.altKey || !ME) return;
+  const k = e.key.toLowerCase();
+  if (k === 'z' || k === 'y') { e.preventDefault(); stepHistory(k === 'y' || e.shiftKey); }
+});
 window.addEventListener('beforeunload', e => { if (dirty.size) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- live preview ---------- */
@@ -138,7 +167,8 @@ function publicCatalog(c) {
 function pushPreview() {
   if (!PV.ready || !PV.frame || !PV.frame.contentWindow) return;
   const { catalog, ...content } = C;
-  PV.frame.contentWindow.postMessage({ type: 'fs-preview', content: clone(content), catalog: publicCatalog(catalog), focus: PV.focus }, location.origin);
+  PV.frame.contentWindow.postMessage({ type: 'fs-preview', content: clone(content), catalog: publicCatalog(catalog), focus: PV.focus,
+    edit: cur === 'pages' ? { names: Object.fromEntries(Object.entries(BLOCKS).map(([k, x]) => [k, L(x.name)])), sel: PG.sel, labels: { drag: L('Drag to move'), drop: L('Drop the block here') } } : null }, location.origin);
   PV.focus = null;
 }
 let pvT; const schedulePreview = () => { clearTimeout(pvT); pvT = setTimeout(pushPreview, 250); };
@@ -191,7 +221,7 @@ document.addEventListener('input', e => {
   setAt(C, p, v);
   if (el.type === 'color') el.nextElementSibling.textContent = v;
   if (el.closest('.media-f')) { const th = el.closest('.media-f').querySelector('.th'); if (th && !el.closest('[data-kind=video]')) th.style.backgroundImage = `url('${src(v)}')`; }
-  touch(p[0]);
+  TYPING = true; touch(p[0]); TYPING = false;
   const S = SECTIONS[cur]; if (S.onInput) S.onInput(p);
 });
 
@@ -294,15 +324,16 @@ const SECTIONS = {
     side() {
       const blocks = C.pages[PG.page].blocks;
       return `<div class="subtabs">${PAGES.map(([k, t]) => `<button class="chip" type="button" data-page="${k}" aria-pressed="${k === PG.page}">${L(t)}</button>`).join('')}</div>
-      <div class="blist">${blocks.map((b, i) => `<div class="brow${b.hidden ? ' off' : ''}" data-sel="${i}" aria-current="${i === PG.sel}" tabindex="0" role="button" draggable="true" data-dl="${esc(JSON.stringify(['pages', PG.page, 'blocks']))}" data-di="${i}">
+      <div class="blist">${blocks.map((b, i) => `<div class="brow${b.hidden ? ' off' : ''}" data-sel="${i}" aria-current="${i === PG.sel}" tabindex="0" role="button"><b class="grip" title="${L('Drag to move')}" aria-hidden="true">⠿</b>
         <div class="bt"><b>${L((BLOCKS[b.type] || {}).name || b.type)}</b><span>${esc(b.title || b.accent || (b.buttons && b.buttons[0] && b.buttons[0].label) || '—')}</span></div>
         <button class="ib" type="button" data-bk="hide" data-i="${i}" title="${L(b.hidden ? 'Show' : 'Hide')}" aria-label="${L(b.hidden ? 'Show' : 'Hide')}">${b.hidden ? '◌' : '◉'}</button>
         <button class="ib" type="button" data-bk="up" data-i="${i}" aria-label="${L('Move up')}" title="${L('Move up')}"${i === 0 ? ' disabled' : ''}>↑</button>
         <button class="ib" type="button" data-bk="down" data-i="${i}" aria-label="${L('Move down')}" title="${L('Move down')}"${i === blocks.length - 1 ? ' disabled' : ''}>↓</button>
         <button class="ib" type="button" data-bk="dup" data-i="${i}" aria-label="${L('Duplicate')}" title="${L('Duplicate')}">⧉</button>
         <button class="ib del" type="button" data-bk="del" data-i="${i}" aria-label="${L('Delete')}" title="${L('Delete')}">✕</button></div>`).join('')}</div>
-      <div class="panel" style="margin-top:12px;padding:12px"><label class="af">${L('Add a block')}<select id="newType">${Object.entries(BLOCKS).map(([k, x]) => `<option value="${k}">${esc(L(x.name))}</option>`).join('')}</select></label>
-       <button class="btn sm" type="button" id="addBlock" style="margin-top:8px;width:100%">+ ${L('Add below the selected block')}</button></div>
+      <div class="panel" style="margin-top:12px;padding:12px"><b class="small">${L('Add a block')}</b>
+       <p class="small mute" style="margin:2px 0 8px">${L('Drag into the list or the preview, or click to add below the selected block.')}</p>
+       <div class="pal">${Object.entries(BLOCKS).map(([k, x]) => `<button class="pal-i" type="button" data-t="${k}">+ ${esc(L(x.name))}</button>`).join('')}</div></div>
       <button class="btn sm ghost pvtoggle" type="button" id="pvT" style="margin-top:10px;width:100%">${L('Show preview')}</button>`;
     },
     draw() {
@@ -328,7 +359,13 @@ const SECTIONS = {
         if (a[i] && a[i].hidden === undefined) delete a[i].hidden;
         PV.focus = PG.sel; OPEN.clear(); touch('pages'); redraw();
       });
-      $('#addBlock').onclick = () => { const a = blocks(), t = $('#newType').value; PG.sel = Math.min(PG.sel + 1, a.length); a.splice(PG.sel, 0, clone(BLOCKS[t].item)); PV.focus = PG.sel; touch('pages'); redraw(); };
+      $$('.pal-i').forEach(b => b.onclick = () => addBlockAt(b.dataset.t, Math.min(PG.sel + 1, blocks().length)));
+      Sortable.create($('.pal'), { group: { name: 'blk', pull: 'clone', put: false }, sort: false, animation: 150,
+        setData: (dt, el) => { dt.setData('application/x-fs-block', el.dataset.t); dt.setData('text/plain', ''); },
+        onStart: ev => dropLayer(ev.item.dataset.t), onEnd: () => dropLayer(null) });
+      Sortable.create($('.blist'), { group: { name: 'blk', pull: false, put: true }, handle: '.grip', animation: 150, ghostClass: 'blk-ghost',
+        onEnd: ev => { if (ev.from === ev.to && ev.oldIndex !== ev.newIndex) moveBlock(ev.oldIndex, ev.newIndex); },
+        onAdd: ev => { const t = ev.item.dataset.t; ev.item.parentNode.removeChild(ev.item); addBlockAt(t, ev.newIndex); } });
       $('#pvT').onclick = () => { const pv = $('.pv'); pv.classList.toggle('hide-m'); $('#pvT').textContent = L(pv.classList.contains('hide-m') ? 'Show preview' : 'Hide preview'); };
     },
     onInput(p) { if (p[3] === PG.sel && (p[4] === 'title' || p[4] === 'accent')) { const r = $(`[data-sel="${PG.sel}"] .bt span`); if (r) r.textContent = get(C, ['pages', PG.page, 'blocks', PG.sel, 'title']) || '—'; } },
@@ -542,11 +579,11 @@ const SECTIONS = {
         const h = D.history.find(x => x.id === +b.dataset.hr);
         if (dirty.has(h.key) && !confirm(L('You have unsaved changes in this section. They will be replaced. Continue?'))) return;
         if (!confirm(L('Bring back this version? The website changes right away.'))) return;
-        try { const r = await api(`/api/admin/history/${h.id}/restore`, { method: 'POST' }); C[r.key] = r.value; C0[r.key] = clone(r.value); dirty.delete(r.key); savebar(); toast(L('Version restored.')); await SECTIONS.history.load(); redraw(); } catch (x) { toast(x.message); }
+        try { const r = await api(`/api/admin/history/${h.id}/restore`, { method: 'POST' }); C[r.key] = r.value; C0[r.key] = clone(r.value); forgetHistory(r.key); dirty.delete(r.key); savebar(); toast(L('Version restored.')); await SECTIONS.history.load(); redraw(); } catch (x) { toast(x.message); }
       });
       const rs = $('#hreset'); if (rs) rs.onclick = async () => {
         if (!confirm(L('Reset this section to the original content? The current version stays in History.'))) return;
-        try { const r = await api('/api/admin/content/' + HI.key, { method: 'DELETE' }); C[HI.key] = r.value; C0[HI.key] = clone(r.value); dirty.delete(HI.key); savebar(); toast(L('Reset done.')); await SECTIONS.history.load(); redraw(); } catch (x) { toast(x.message); }
+        try { const r = await api('/api/admin/content/' + HI.key, { method: 'DELETE' }); C[HI.key] = r.value; C0[HI.key] = clone(r.value); forgetHistory(HI.key); dirty.delete(HI.key); savebar(); toast(L('Reset done.')); await SECTIONS.history.load(); redraw(); } catch (x) { toast(x.message); }
       };
     },
   },
@@ -657,3 +694,44 @@ window.addEventListener('message', e => {
 });
 
 document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('#toast a[href^="#"]'); if (!a) return; e.preventDefault(); const k = a.getAttribute('href').slice(1); if (SECTIONS[k]) go(k); });
+
+/* ---------- block moves (left list, preview) ---------- */
+function moveBlock(from, to) { // to = final index
+  const a = C.pages[PG.page].blocks; if (!a[from] || from === to) return;
+  const [x] = a.splice(from, 1); to = Math.max(0, Math.min(to, a.length)); a.splice(to, 0, x);
+  PG.sel = to; PV.focus = null; OPEN.clear(); touch('pages'); redraw();
+}
+function addBlockAt(type, at) {
+  if (!BLOCKS[type]) return;
+  const a = C.pages[PG.page].blocks; at = Math.max(0, Math.min(at, a.length));
+  a.splice(at, 0, clone(BLOCKS[type].item)); PG.sel = at; PV.focus = at; OPEN.clear(); touch('pages'); redraw();
+  toast(L('Block added') + ': ' + L(BLOCKS[type].name));
+}
+// messages from the preview editor (editor-frame.js): 'before' = index of the block it was dropped above, null = at the end
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data || !PV.frame || e.source !== PV.frame.contentWindow) return;
+  const m = e.data;
+  if (m.type === 'fs-key') return stepHistory(m.redo);
+  if (cur !== 'pages') return;
+  const n = C.pages[PG.page].blocks.length, before = m.before == null ? n : +m.before;
+  if (m.type === 'fs-move') moveBlock(+m.from, before > +m.from ? before - 1 : before);
+  if (m.type === 'fs-add') addBlockAt(m.blockType, before);
+  if (m.type === 'fs-select' && C.pages[PG.page].blocks[+m.block]) { PG.sel = +m.block; OPEN.clear(); redraw(); }
+});
+
+// While a block type is dragged from the palette, a transparent layer over the preview takes the drop
+// (drag events do not reliably cross into an iframe). The preview draws the blue line.
+function dropLayer(type) {
+  $$('.pv-drop').forEach(x => x.parentNode.removeChild(x));
+  const fw = PV.frame && PV.frame.contentWindow, box = $('.pv-box');
+  if (fw && fw.FSED) fw.FSED.hideLine();
+  if (!type || !box || !fw || !fw.FSED) return;
+  const lay = document.createElement('div'); lay.className = 'pv-drop'; box.appendChild(lay);
+  const yIn = e => { const r = PV.frame.getBoundingClientRect(); return (e.clientY - r.top) * fw.innerHeight / r.height; };
+  lay.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; lay._before = fw.FSED.showLine(yIn(e)); });
+  lay.addEventListener('dragleave', () => fw.FSED.hideLine());
+  lay.addEventListener('drop', e => {
+    e.preventDefault(); const before = fw.FSED.showLine(yIn(e)); fw.FSED.hideLine();
+    const n = C.pages[PG.page].blocks.length; addBlockAt(type, before == null ? n : before);
+  });
+}

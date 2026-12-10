@@ -156,6 +156,7 @@ function renderPage(key) {
   if (location.hash && !renderPage.scrolled) { renderPage.scrolled = true; const t = document.getElementById(location.hash.slice(1)); if (t) setTimeout(() => t.scrollIntoView(), 0); }
 }
 function blockPage(key, active) {
+  document.body.dataset.page = key;
   const draw = () => { renderChrome(active); renderPage(key); };
   draw(); previewListener(draw);
 }
