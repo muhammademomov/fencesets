@@ -1,155 +1,167 @@
 import React from 'react';
-import {AbsoluteFill, Img, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig, Easing} from 'remotion';
+import {AbsoluteFill, Img, Sequence, interpolate, spring, staticFile, useCurrentFrame, Easing} from 'remotion';
 
-const BG = '#0b0f0e', CARD = '#121a17', LINE = '#1f2b27', INK = '#f1f5f3', MUTE = '#8d9a95', MINT = '#7fdcb4';
+// FenceSets installation video, v2: the same 6 steps, in the same order, as the website (diy.html / support.html).
+const BG = '#f4f6f3', INK = '#1c2220', MUTE = '#5d6a65', ACC = '#1f6b4f', MINT = '#7fdcb4', LINE = '#dfe5e1';
 const FONT = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+const v2 = (f: string) => staticFile(`v2/${f}`);
 
-export const INTRO = 120, STEP = 150, OUTRO = 150;
+export const INTRO = 150, KIT = 180, STEP = 195, REPEAT = 135, OUTRO = 150;
 
-type Step = {title: string; tip: string; img?: string; contain?: boolean; z?: number; origin?: string};
+type Step = {title: string; text: string; tip: string; parts: [string, string][]; origin: string};
 export const STEPS: Step[] = [
-	{title: 'Plan the line', tip: 'Mark a column every 1.8 m (5′ 11″).\nCall 811 before you dig.'},
-	{title: 'Prepare the ground', tip: 'Use a concrete patio, or pour\na small concrete footing.', img: 'step-b1.jpg', z: 1.3, origin: 'right bottom'},
-	{title: 'Bolt down the base', tip: '4 expansion bolts per base.\nCheck that it is level.', },
-	{title: 'Slide on the column', tip: 'The aluminum column slides\nright over the metal base.', img: 'step-a2.jpg'},
-	{title: 'Bottom rail', tip: 'Set the aluminum closing line\nat the bottom, between columns.', img: 'step-s3.jpg'},
-	{title: 'Slide in the boards', tip: 'Drop the boards in one by one:\n9, 10 or 11 per set.', img: 'step-s4.jpg'},
-	{title: 'Top rail', tip: 'Close the top with the\nsecond closing line.', img: 'step-s5.jpg'},
-	{title: 'Cover line & cap', tip: 'Snap on the cover line\nand the column cap. Done!', img: 'step-s6.jpg'},
+	{title: 'Drive the ground post', text: 'Drive the aluminum H-post into the ground with a post driver.', tip: 'About 39" (1 m) deep',
+		parts: [['p-hpost.jpg', 'H-shaped ground post']], origin: '55% 55%'},
+	{title: 'Put on the fence post', text: 'Slide the aluminum fence post over the H-post and secure it with screws.', tip: 'The post covers the H-post',
+		parts: [['p-post.jpg', 'Aluminum fence post']], origin: '60% 45%'},
+	{title: 'Set the bottom rail', text: 'Set the bottom rail insert between the posts and fasten it with L-brackets and screws.', tip: 'Keep it straight and level',
+		parts: [['p-bottom.jpg', 'Bottom rail insert'], ['p-bracket.jpg', 'L-bracket + screws']], origin: '55% 80%'},
+	{title: 'Slide in the boards', text: 'Slide the WPC boards into the posts one by one, from the bottom up.', tip: 'One board on top of the other',
+		parts: [['p-board.jpg', 'WPC fence boards']], origin: '35% 40%'},
+	{title: 'Set the top rail', text: 'Set the top rail insert on the last board and fasten it with L-brackets and screws.', tip: 'It locks the boards in place',
+		parts: [['p-top.jpg', 'Top rail insert'], ['p-bracket.jpg', 'L-bracket + screws']], origin: '40% 25%'},
+	{title: 'Press on the caps', text: 'Press the aluminum cap onto each post. Your section is done.', tip: 'Then build the next section',
+		parts: [['p-cap.jpg', 'Aluminum post cap']], origin: '45% 20%'},
 ];
+export const TOTAL = INTRO + KIT + STEPS.length * STEP + REPEAT + OUTRO;
 
-const fadeIn = (f: number, start = 0, len = 15) => interpolate(f, [start, start + len], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
-const slide = (f: number, start = 0, len = 18, dist = 40) => interpolate(f, [start, start + len], [dist, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic)});
+const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
+const fade = (f: number, s = 0, l = 15) => interpolate(f, [s, s + l], [0, 1], clamp);
+const rise = (f: number, s = 0, l = 20, d = 40) => interpolate(f, [s, s + l], [d, 0], {...clamp, easing: Easing.out(Easing.cubic)});
+const outFade = (f: number, dur: number, l = 12) => interpolate(f, [dur - l, dur], [1, 0], clamp);
 
-const Plan: React.FC = () => {
-	const f = useCurrentFrame();
-	const draw = interpolate(f, [10, 50], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
-	const xs = [140, 460, 780];
-	return (
-		<svg viewBox="0 0 920 520" style={{width: '100%', height: '100%', background: '#eef3f0'}}>
-			<rect x="0" y="330" width="920" height="190" fill="#cfd9d3" />
-			<line x1="60" y1="300" x2={60 + 800 * draw} y2="300" stroke="#c9302c" strokeWidth="6" strokeDasharray="22 14" />
-			{xs.map((x, i) => {
-				const s = spring({frame: f - 45 - i * 12, fps: 30, config: {damping: 11}});
-				return <rect key={x} x={x - 28} y={272} width={56} height={56} rx={6} fill="#151515" style={{transform: `scale(${s})`, transformOrigin: `${x}px 300px`}} />;
-			})}
-			{[0, 1].map((i) => {
-				const o = fadeIn(f, 85 + i * 10);
-				const x1 = xs[i], x2 = xs[i + 1];
-				return (
-					<g key={i} opacity={o}>
-						<path d={`M${x1} 390H${x2}M${x1} 372v36M${x2} 372v36`} stroke="#1c8a5b" strokeWidth="5" />
-						<text x={(x1 + x2) / 2} y="450" textAnchor="middle" fontSize="44" fontWeight="800" fill="#1c8a5b" fontFamily={FONT}>1.8 m</text>
-					</g>
-				);
-			})}
-		</svg>
-	);
-};
-
-const Base: React.FC = () => {
-	const f = useCurrentFrame();
-	const plate = spring({frame: f - 5, fps: 30, config: {damping: 13}});
-	const bolts = [300, 360, 560, 620];
-	const lvl = fadeIn(f, 80, 15);
-	return (
-		<svg viewBox="0 0 920 520" style={{width: '100%', height: '100%', background: '#eef3f0'}}>
-			<rect x="0" y="380" width="920" height="140" fill="#b9c2bd" />
-			<rect x="0" y="380" width="920" height="8" fill="#a5afa9" />
-			<text x="40" y="470" fontSize="30" fill="#6f7b75" fontFamily={FONT} fontWeight="700">CONCRETE</text>
-			<g style={{transform: `translateY(${(1 - plate) * -260}px)`}}>
-				<rect x="280" y="360" width="360" height="20" rx="3" fill="#222" />
-				<rect x="410" y="120" width="100" height="240" rx="4" fill="#2b2b2b" />
-				<rect x="425" y="120" width="70" height="240" fill="#353535" />
-				<text x="460" y="100" textAnchor="middle" fontSize="26" fill="#1c8a5b" fontWeight="800" fontFamily={FONT}>Metal base</text>
-			</g>
-			{bolts.map((x, i) => {
-				const d = interpolate(f, [35 + i * 8, 55 + i * 8], [-220, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic)});
-				const o = fadeIn(f, 35 + i * 8, 6);
-				return (
-					<g key={x} opacity={o} style={{transform: `translateY(${d}px)`}}>
-						<rect x={x - 14} y={344} width={28} height={14} rx={3} fill="#c9302c" />
-						<rect x={x - 5} y={358} width={10} height={70} fill="#c9302c" />
-					</g>
-				);
-			})}
-			<text x="460" y="500" textAnchor="middle" fontSize="34" fill="#c9302c" fontWeight="800" fontFamily={FONT} opacity={fadeIn(f, 70)}>× 4 expansion bolts</text>
-			<g opacity={lvl}>
-				<rect x="660" y="190" width="220" height="44" rx="10" fill="#f2c230" />
-				<rect x="745" y="200" width="50" height="24" rx="12" fill="#fff8d6" stroke="#9c7d12" strokeWidth="3" />
-				<circle cx="770" cy="212" r="7" fill="#7fb24a" />
-				<text x="770" y="275" textAnchor="middle" fontSize="26" fill="#6f7b75" fontWeight="700" fontFamily={FONT}>level ✓</text>
-			</g>
-		</svg>
-	);
-};
-
-const Progress: React.FC<{i: number}> = ({i}) => (
-	<div style={{position: 'absolute', left: 90, right: 90, bottom: 60, display: 'flex', gap: 12}}>
-		{STEPS.map((_, k) => (
-			<div key={k} style={{flex: 1, height: 8, borderRadius: 8, background: k <= i ? MINT : LINE}} />
-		))}
+const Logo: React.FC<{dark?: boolean; size?: number}> = ({dark, size = 44}) => (
+	<div style={{display: 'flex', alignItems: 'center', gap: size * 0.3}}>
+		<Img src={staticFile('logo.svg')} style={{width: size, height: size}} />
+		<span style={{fontFamily: FONT, fontWeight: 800, fontSize: size * 0.72, letterSpacing: -0.5, color: dark ? '#fff' : INK}}>
+			Fence<span style={{color: dark ? MINT : ACC}}>Sets</span>
+		</span>
 	</div>
 );
 
-const Brand: React.FC = () => (
-	<div style={{position: 'absolute', left: 90, top: 56, display: 'flex', alignItems: 'center', gap: 14, fontSize: 30, fontWeight: 800, color: INK}}>
-		<Img src={staticFile('logo.svg')} style={{width: 52}} />
-		<span>Fence<span style={{color: MINT}}>Sets</span></span>
-	</div>
-);
-
-const StepScene: React.FC<{i: number}> = ({i}) => {
+// Full-bleed photo with a slow push-in and a dark gradient for text.
+const PhotoBg: React.FC<{src: string; dur: number; from?: number; to?: number}> = ({src, dur, from = 1.02, to = 1.12}) => {
 	const f = useCurrentFrame();
-	const s = STEPS[i];
-	const z0 = s.z ?? 1.02;
-	const zoom = interpolate(f, [0, STEP], [z0, z0 + 0.1]);
-	const out = interpolate(f, [STEP - 12, STEP], [1, 0], {extrapolateLeft: 'clamp'});
-	const numScale = spring({frame: f, fps: 30, config: {damping: 12}});
 	return (
-		<AbsoluteFill style={{background: BG, fontFamily: FONT, color: INK, opacity: out}}>
-			<Brand />
-			<div style={{position: 'absolute', left: 90, top: 150, width: 1000, height: 760, borderRadius: 32, overflow: 'hidden', border: `2px solid ${LINE}`, background: s.contain ? '#fff' : CARD, opacity: fadeIn(f), transform: `translateY(${slide(f)}px)`}}>
-				{s.img ? (
-					<Img src={staticFile(s.img)} style={{width: '100%', height: '100%', objectFit: s.contain ? 'contain' : 'cover', transform: `scale(${zoom})`, transformOrigin: s.origin ?? 'center', padding: s.contain ? 60 : 0}} />
-				) : i === 0 ? (
-					<Plan />
-				) : (
-					<Base />
-				)}
-			</div>
-			<div style={{position: 'absolute', left: 1170, top: 200, width: 680}}>
-				<div style={{fontSize: 30, fontWeight: 700, color: MINT, letterSpacing: 4, opacity: fadeIn(f, 6)}}>STEP {i + 1} OF {STEPS.length}</div>
-				<div style={{fontSize: 220, fontWeight: 900, lineHeight: 1, color: MINT, margin: '10px 0 10px', transform: `scale(${numScale})`, transformOrigin: 'left center'}}>{i + 1}</div>
-				<div style={{fontSize: 74, fontWeight: 800, lineHeight: 1.05, letterSpacing: -1.5, opacity: fadeIn(f, 12), transform: `translateY(${slide(f, 12)}px)`}}>{s.title}</div>
-				<div style={{fontSize: 38, lineHeight: 1.35, color: '#c4ceca', marginTop: 28, whiteSpace: 'pre-line', opacity: fadeIn(f, 24), transform: `translateY(${slide(f, 24)}px)`}}>{s.tip}</div>
-			</div>
-			<Progress i={i} />
+		<AbsoluteFill>
+			<Img src={v2(src)} style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${interpolate(f, [0, dur], [from, to])})`}} />
+			<AbsoluteFill style={{background: 'linear-gradient(90deg, rgba(8,14,12,.88) 0%, rgba(8,14,12,.55) 45%, rgba(8,14,12,.05) 80%)'}} />
 		</AbsoluteFill>
 	);
 };
 
 const Intro: React.FC = () => {
 	const f = useCurrentFrame();
-	const logo = spring({frame: f, fps: 30, config: {damping: 12}});
-	const out = interpolate(f, [INTRO - 12, INTRO], [1, 0], {extrapolateLeft: 'clamp'});
 	return (
-		<AbsoluteFill style={{fontFamily: FONT, color: INK, opacity: out}}>
-			<Img src={staticFile('coex.jpg')} style={{position: 'absolute', width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${interpolate(f, [0, INTRO], [1.05, 1.15])})`}} />
-			<AbsoluteFill style={{background: 'linear-gradient(90deg, rgba(11,15,14,.95) 0%, rgba(11,15,14,.75) 45%, rgba(11,15,14,.1) 100%)'}} />
-			<div style={{position: 'absolute', left: 120, top: 250, width: 1100}}>
-				<div style={{display: 'flex', alignItems: 'center', gap: 18, fontSize: 40, fontWeight: 800, transform: `scale(${logo})`, transformOrigin: 'left center'}}>
-					<Img src={staticFile('logo.svg')} style={{width: 80}} /> <span>Fence<span style={{color: MINT}}>Sets</span></span>
+		<AbsoluteFill style={{opacity: outFade(f, INTRO)}}>
+			<PhotoBg src="hero-cover.jpg" dur={INTRO} />
+			<div style={{position: 'absolute', left: 140, top: 250, width: 980, fontFamily: FONT, color: '#fff'}}>
+				<div style={{opacity: fade(f, 0), transform: `translateY(${rise(f, 0)}px)`}}><Logo dark size={64} /></div>
+				<div style={{fontSize: 108, fontWeight: 800, lineHeight: 1.02, letterSpacing: -2, marginTop: 56, opacity: fade(f, 10), transform: `translateY(${rise(f, 10)}px)`}}>
+					How to install<br /><span style={{color: MINT}}>your fence kit</span>
 				</div>
-				<div style={{fontSize: 110, fontWeight: 900, lineHeight: 1, letterSpacing: -3, marginTop: 40, opacity: fadeIn(f, 10), transform: `translateY(${slide(f, 10, 20, 60)}px)`}}>
-					How to install<br /><span style={{color: MINT}}>your fence</span>
-				</div>
-				<div style={{display: 'flex', gap: 16, marginTop: 44, opacity: fadeIn(f, 30)}}>
-					{['8 easy steps', '1 box = 1 section', '1.8 × 1.8 m'].map((t) => (
-						<div key={t} style={{fontSize: 32, padding: '14px 26px', borderRadius: 99, border: `2px solid ${LINE}`, background: 'rgba(18,26,23,.8)'}}>{t}</div>
+				<div style={{display: 'flex', gap: 16, marginTop: 44, opacity: fade(f, 28)}}>
+					{['6 simple steps', '1 kit = one 6 ft section', 'Do it yourself'].map((t) => (
+						<span key={t} style={{fontSize: 32, fontWeight: 600, padding: '12px 24px', borderRadius: 999, background: 'rgba(255,255,255,.14)', border: '1px solid rgba(255,255,255,.3)'}}>{t}</span>
 					))}
 				</div>
-				<div style={{fontSize: 34, color: '#c4ceca', marginTop: 40, opacity: fadeIn(f, 50)}}>You need: drill · wrench · level</div>
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+const Kit: React.FC = () => {
+	const f = useCurrentFrame();
+	return (
+		<AbsoluteFill style={{background: BG, fontFamily: FONT, color: INK, opacity: fade(f, 0, 12) * outFade(f, KIT)}}>
+			<div style={{position: 'absolute', left: 120, top: 70}}><Logo /></div>
+			<div style={{position: 'absolute', left: 120, top: 150, fontSize: 76, fontWeight: 800, letterSpacing: -1.5, transform: `translateY(${rise(f, 4)}px)`}}>What’s in the box</div>
+			<div style={{position: 'absolute', left: 120, top: 250, fontSize: 36, color: MUTE, opacity: fade(f, 12)}}>Every kit has the parts for one complete 6 ft section.</div>
+			<div style={{position: 'absolute', left: 210, top: 320, width: 1500, borderRadius: 28, overflow: 'hidden', background: '#fff', boxShadow: '0 24px 60px rgba(20,40,30,.12)',
+				opacity: fade(f, 18), transform: `translateY(${rise(f, 18, 24, 60)}px)`}}>
+				<Img src={v2('parts-grid.jpg')} style={{width: '100%', display: 'block'}} />
+			</div>
+			<div style={{position: 'absolute', left: 210, top: 950, display: 'flex', gap: 28, fontSize: 32, opacity: fade(f, 50)}}>
+				<span><b>You need:</b> a post driver and a drill / screwdriver</span>
+				<span style={{color: '#8a5a00'}}><b>Before you dig:</b> call 811</span>
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+const Progress: React.FC<{i: number}> = ({i}) => {
+	const f = useCurrentFrame();
+	const p = interpolate(f, [0, STEP - 10], [0, 1], clamp);
+	return (
+		<div style={{display: 'flex', gap: 10, width: 640}}>
+			{STEPS.map((_, k) => (
+				<div key={k} style={{flex: 1, height: 10, borderRadius: 6, background: LINE, overflow: 'hidden'}}>
+					<div style={{height: '100%', width: `${k < i ? 100 : k === i ? p * 100 : 0}%`, background: ACC}} />
+				</div>
+			))}
+		</div>
+	);
+};
+
+const StepScene: React.FC<{i: number}> = ({i}) => {
+	const f = useCurrentFrame();
+	const s = STEPS[i];
+	const zoom = interpolate(f, [0, STEP], [1.0, 1.1], {...clamp, easing: Easing.inOut(Easing.quad)});
+	const pop = spring({frame: f - 6, fps: 30, config: {damping: 14}});
+	const CW = 1060, CH = 790;
+	return (
+		<AbsoluteFill style={{background: BG, fontFamily: FONT, color: INK, opacity: fade(f, 0, 10) * outFade(f, STEP, 10)}}>
+			<div style={{position: 'absolute', left: 90, top: 56, right: 90, display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
+				<Logo />
+				<Progress i={i} />
+			</div>
+			{/* step picture: slow push-in toward where the action happens */}
+			<div style={{position: 'absolute', left: 90, top: 170, width: CW, height: CH, borderRadius: 28, overflow: 'hidden', background: '#fff',
+				boxShadow: '0 24px 60px rgba(20,40,30,.14)', transform: `scale(${0.96 + 0.04 * pop})`, opacity: pop}}>
+				<Img src={v2(`s${i + 1}.jpg`)} style={{width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${zoom})`, transformOrigin: s.origin}} />
+				{/* our step number covers the number printed in the source picture */}
+				<div style={{position: 'absolute', left: 0, top: 0, width: CW * 0.175, height: CH * 0.22, background: ACC, borderBottomRightRadius: 28,
+					display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 110, fontWeight: 800}}>{i + 1}</div>
+			</div>
+			{/* instructions */}
+			<div style={{position: 'absolute', left: 1220, top: 190, width: 610}}>
+				<div style={{fontSize: 30, fontWeight: 800, letterSpacing: 3, color: ACC, opacity: fade(f, 8)}}>STEP {i + 1} OF {STEPS.length}</div>
+				<div style={{fontSize: 68, fontWeight: 800, lineHeight: 1.05, letterSpacing: -1.2, marginTop: 14, opacity: fade(f, 12), transform: `translateY(${rise(f, 12)}px)`}}>{s.title}</div>
+				<div style={{fontSize: 36, lineHeight: 1.4, color: '#36423d', marginTop: 26, opacity: fade(f, 22), transform: `translateY(${rise(f, 22)}px)`}}>{s.text}</div>
+				<div style={{display: 'inline-block', marginTop: 26, padding: '12px 22px', borderRadius: 14, background: '#e8f3ee', color: ACC, fontSize: 30, fontWeight: 700, opacity: fade(f, 40)}}>✓ {s.tip}</div>
+				<div style={{marginTop: 40, opacity: fade(f, 52)}}>
+					<div style={{fontSize: 24, fontWeight: 800, letterSpacing: 2, color: MUTE}}>PARTS FOR THIS STEP</div>
+					<div style={{display: 'flex', gap: 18, marginTop: 14}}>
+						{s.parts.map(([img, name], k) => {
+							const sp = spring({frame: f - 56 - k * 8, fps: 30, config: {damping: 13}});
+							return (
+								<div key={name} style={{width: 250, background: '#fff', borderRadius: 18, border: `1px solid ${LINE}`, overflow: 'hidden', transform: `scale(${sp})`}}>
+									<Img src={v2(img)} style={{width: '100%', height: 150, objectFit: 'contain', background: '#fff', display: 'block'}} />
+									<div style={{fontSize: 22, fontWeight: 700, padding: '10px 14px', borderTop: `1px solid ${LINE}`}}>{name}</div>
+								</div>
+							);
+						})}
+					</div>
+				</div>
+			</div>
+		</AbsoluteFill>
+	);
+};
+
+const Repeat: React.FC = () => {
+	const f = useCurrentFrame();
+	const pics = ['style-liberty-privacy.jpg', 'style-heritage-privacy.jpg', 'style-horizon-semi-privacy.jpg'];
+	return (
+		<AbsoluteFill style={{background: BG, fontFamily: FONT, color: INK, opacity: fade(f, 0, 10) * outFade(f, REPEAT)}}>
+			<div style={{position: 'absolute', left: 120, top: 110, fontSize: 80, fontWeight: 800, letterSpacing: -1.5, transform: `translateY(${rise(f, 2)}px)`}}>Repeat for every section</div>
+			<div style={{position: 'absolute', left: 120, top: 220, fontSize: 38, color: MUTE, opacity: fade(f, 10)}}>
+				Each kit adds one 6 ft section. Finish each fence line with an <b style={{color: INK}}>End Post Kit</b>.
+			</div>
+			<div style={{position: 'absolute', left: 120, top: 330, display: 'flex', gap: 30}}>
+				{pics.map((p, k) => {
+					const sp = spring({frame: f - 14 - k * 9, fps: 30, config: {damping: 14}});
+					return <Img key={p} src={v2(p)} style={{width: 540, height: 600, objectFit: 'cover', borderRadius: 24, boxShadow: '0 20px 50px rgba(20,40,30,.14)', transform: `translateY(${(1 - sp) * 80}px)`, opacity: sp}} />;
+				})}
 			</div>
 		</AbsoluteFill>
 	);
@@ -157,34 +169,32 @@ const Intro: React.FC = () => {
 
 const Outro: React.FC = () => {
 	const f = useCurrentFrame();
-	const check = spring({frame: f - 5, fps: 30, config: {damping: 10}});
 	return (
-		<AbsoluteFill style={{fontFamily: FONT, color: INK}}>
-			<Img src={staticFile('embossed.jpg')} style={{position: 'absolute', width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${interpolate(f, [0, OUTRO], [1.12, 1.02])})`}} />
-			<AbsoluteFill style={{background: 'linear-gradient(0deg, rgba(11,15,14,.95) 0%, rgba(11,15,14,.6) 55%, rgba(11,15,14,.2) 100%)'}} />
-			<div style={{position: 'absolute', left: 0, right: 0, bottom: 150, textAlign: 'center'}}>
-				<div style={{width: 130, height: 130, borderRadius: '50%', background: MINT, color: BG, fontSize: 84, fontWeight: 900, display: 'grid', placeItems: 'center', margin: '0 auto', transform: `scale(${check})`}}>✓</div>
-				<div style={{fontSize: 96, fontWeight: 900, letterSpacing: -2, marginTop: 30, opacity: fadeIn(f, 12), transform: `translateY(${slide(f, 12)}px)`}}>Section done!</div>
-				<div style={{fontSize: 42, color: '#d6dfdb', marginTop: 16, opacity: fadeIn(f, 24)}}>Repeat for each section. Add 1 end post at the end of the fence.</div>
-				<div style={{display: 'inline-flex', gap: 20, marginTop: 44, opacity: fadeIn(f, 40)}}>
-					<div style={{fontSize: 36, fontWeight: 800, padding: '20px 40px', borderRadius: 99, background: MINT, color: BG}}>DIY · order online</div>
-					<div style={{fontSize: 36, fontWeight: 800, padding: '20px 40px', borderRadius: 99, border: `3px solid ${MINT}`, color: MINT}}>Contractors · −20% on volume</div>
-				</div>
-				<div style={{fontSize: 30, color: MUTE, marginTop: 34, opacity: fadeIn(f, 50)}}>info@UnitedSourceGroupllc.com</div>
+		<AbsoluteFill style={{opacity: fade(f, 0, 12)}}>
+			<PhotoBg src="hero-patio.jpg" dur={OUTRO} />
+			<div style={{position: 'absolute', left: 140, top: 270, width: 1000, fontFamily: FONT, color: '#fff'}}>
+				<div style={{fontSize: 112, fontWeight: 800, letterSpacing: -2, lineHeight: 1.02, transform: `translateY(${rise(f, 4)}px)`}}>Your fence<br /><span style={{color: MINT}}>is ready.</span></div>
+				<div style={{fontSize: 40, marginTop: 36, opacity: fade(f, 20)}}>Questions? Call <b>(502) 919-7005</b></div>
+				<div style={{marginTop: 64, opacity: fade(f, 32)}}><Logo dark size={60} /></div>
 			</div>
 		</AbsoluteFill>
 	);
 };
 
 export const InstallGuide: React.FC = () => {
-	useVideoConfig();
+	let t = 0;
+	const seq = (d: number, node: React.ReactNode, key: string) => {
+		const el = <Sequence key={key} from={t} durationInFrames={d}>{node}</Sequence>;
+		t += d;
+		return el;
+	};
 	return (
 		<AbsoluteFill style={{background: BG}}>
-			<Sequence durationInFrames={INTRO}><Intro /></Sequence>
-			{STEPS.map((_, i) => (
-				<Sequence key={i} from={INTRO + i * STEP} durationInFrames={STEP}><StepScene i={i} /></Sequence>
-			))}
-			<Sequence from={INTRO + STEPS.length * STEP} durationInFrames={OUTRO}><Outro /></Sequence>
+			{seq(INTRO, <Intro />, 'intro')}
+			{seq(KIT, <Kit />, 'kit')}
+			{STEPS.map((_, i) => seq(STEP, <StepScene i={i} />, `s${i}`))}
+			{seq(REPEAT, <Repeat />, 'repeat')}
+			{seq(OUTRO, <Outro />, 'outro')}
 		</AbsoluteFill>
 	);
 };
