@@ -28,7 +28,7 @@ const customer = { first_name: 'Test', last_name: 'Buyer', email: 'buyer@test.lo
 
 test('public prices hide contractor prices; no retail approved → quote', async () => {
   const r = await client()('/api/prices');
-  assert.equal(r.status, 200); assert.equal(r.data.contractor, undefined); assert.deepEqual(r.data.retail, {});
+  assert.equal(r.status, 200); assert.equal(r.data.contractor, undefined); assert.deepEqual(r.data.retail, cat.retail || {}); // retail = what the price list approves (may be empty)
 });
 
 test('public site files contain no contractor prices', () => {
@@ -36,10 +36,11 @@ test('public site files contain no contractor prices', () => {
   for (const v of cat.styles.flatMap(s => s.variants)) assert.ok(!js.includes(String(v.price)), `catalog.js leaks ${v.sku} price`);
 });
 
-test('DIY order request: saved as New Request, unpriced, validated', async () => {
+test('DIY order request: saved as New Request, priced at retail (or unpriced), validated', async () => {
   const c = client();
   let r = await c('/api/orders', { method: 'POST', body: { customer, items: [{ sku: 'USG-LBP-6', qty: 10, color: 'Teak' }] } });
-  assert.equal(r.status, 201); assert.match(r.data.ref, /^FS-\d{6}-[0-9A-F]{6}$/); assert.equal(r.data.status, 'New Request'); assert.equal(r.data.subtotal, null);
+  assert.equal(r.status, 201); assert.match(r.data.ref, /^FS-\d{6}-[0-9A-F]{6}$/); assert.equal(r.data.status, 'New Request');
+  const rp = cat.retail?.['USG-LBP-6']; assert.equal(r.data.subtotal, rp != null ? Math.round(rp * 10 * 100) / 100 : null);
   r = await c('/api/orders', { method: 'POST', body: { customer, items: [{ sku: 'USG-LBP-6', qty: 1, color: 'Grey' }] } });
   assert.equal(r.status, 400, 'invented color rejected');
   r = await c('/api/orders', { method: 'POST', body: { customer, items: [{ sku: 'USG-LBP-7', qty: 1, color: 'Teak' }] } });
@@ -85,7 +86,7 @@ test('admin: status workflow and retail price approval', async () => {
   let r = await a(`/api/admin/orders/${orders[0].id}`, { method: 'PATCH', body: { status: 'Pending Manual Review', note: 'checking stock' } }); assert.equal(r.status, 200);
   r = await a(`/api/admin/orders/${orders[0].id}`, { method: 'PATCH', body: { status: 'Shipped-ish' } }); assert.equal(r.status, 400);
   r = await a('/api/admin/prices', { method: 'PUT', body: { sku: 'USG-LBP-6', contractor: P('USG-LBP-6'), retail: 300 } }); assert.equal(r.status, 200);
-  r = await client()('/api/prices'); assert.deepEqual(r.data.retail, { 'USG-LBP-6': 300 });
+  r = await client()('/api/prices'); assert.deepEqual(r.data.retail, { ...(cat.retail || {}), 'USG-LBP-6': 300 });
   r = await client()('/api/orders', { method: 'POST', body: { customer, items: [{ sku: 'USG-LBP-6', qty: 2, color: 'White' }] } });
   assert.equal(r.data.subtotal, 600);
 });
