@@ -32,7 +32,7 @@ const outFade = (f: number, dur: number, l = 12) => interpolate(f, [dur - l, dur
 
 const Logo: React.FC<{dark?: boolean; size?: number}> = ({dark, size = 44}) => (
 	<div style={{display: 'flex', alignItems: 'center', gap: size * 0.3}}>
-		<Img src={staticFile('logo.svg')} style={{width: size, height: size}} />
+		<Img src={staticFile(dark ? 'logo-dark.svg' : 'logo.svg')} style={{width: size, height: size}} />
 		<span style={{fontFamily: FONT, fontWeight: 800, fontSize: size * 0.72, letterSpacing: -0.5, color: dark ? '#fff' : INK}}>
 			Fence<span style={{color: dark ? MINT : ACC}}>Sets</span>
 		</span>
