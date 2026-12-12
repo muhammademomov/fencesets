@@ -15,7 +15,7 @@ async function api(path, opts = {}) {
     headers: { Accept: 'application/json', ...(opts.body ? { 'Content-Type': 'application/json' } : {}), ...(path.startsWith('/api/admin/') ? { 'X-FS-Admin': '1' } : {}), ...(opts.headers || {}) },
     body: opts.body ? JSON.stringify(opts.body) : undefined });
   let data = {}; try { data = await r.json(); } catch (e) { }
-  if (!r.ok) throw Object.assign(new Error(data.error || `Request failed (${r.status})`), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(data.error || `Request failed (${r.status})`), { status: r.status, data });
   return data;
 }
 

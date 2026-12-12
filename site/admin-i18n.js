@@ -1,6 +1,7 @@
 /* Russian labels for the admin panel. English is the default; the website itself stays English. */
 const HELP_TEXT = `**How it works**
-Everything on the website is edited here. Changes show in the live preview at once, but the website changes only after you press **Save & publish** at the top. Until then you can press **Discard**.
+Everything on the website is edited here. Changes show in the live preview at once and are saved to a draft by themselves: you can close the page and finish later. Visitors see them only after you press **Publish** at the top. **Discard draft** goes back to what is on the website.
+The draft is shared by the whole team. Prices, requests, contractors and the team are saved at once, without a draft.
 
 **Pages**
 Each page (Home, DIY, Contractors, Support) is a list of blocks. Click a block on the left to edit its texts, pictures and buttons.
@@ -21,14 +22,15 @@ Fence styles, sizes, gates, colors and parts. "Hide from the website" removes a 
 Contractor prices come from the official 2026 price list and are visible only to approved contractors. Homeowners see a price only when you enter a retail price.
 
 **Mistakes**
-Every save is kept in History. Pick a version and press **Restore**, or reset a section to the original content.
+The arrows ↶ ↷ at the top undo and redo a step. Every published version is kept in History: pick one and press **Restore**, or reset a section to the original content. It opens as a draft, so press **Publish** to put it on the website.
 
 **Team**
 The owner adds staff with an email and password, can change their password or turn the account off. Staff can do everything except manage the team.`;
 
 const ADMIN_RU = {
   [HELP_TEXT]: `**Как это работает**
-Здесь редактируется всё на сайте. Изменения сразу видны в живом просмотре, но на сайте они появятся только после кнопки **Сохранить и опубликовать** вверху. До этого можно нажать **Отменить**.
+Здесь редактируется всё на сайте. Изменения сразу видны в живом просмотре и сами сохраняются в черновик: можно закрыть страницу и закончить позже. Посетители увидят их только после кнопки **Опубликовать** вверху. **Сбросить черновик** возвращает то, что сейчас на сайте.
+Черновик общий для всей команды. Цены, заявки, подрядчики и команда сохраняются сразу, без черновика.
 
 **Страницы**
 Каждая страница (Главная, DIY, Подрядчики, Поддержка) — это список блоков. Нажмите на блок слева, чтобы изменить тексты, картинки и кнопки.
@@ -49,7 +51,7 @@ const ADMIN_RU = {
 Цены для подрядчиков взяты из официального прайса 2026 и видны только одобренным подрядчикам. Частные покупатели видят цену, только если вы укажете розничную цену.
 
 **Ошибки**
-Каждое сохранение хранится в «Истории». Выберите версию и нажмите **Вернуть**, или сбросьте раздел к исходному варианту.
+Стрелки ↶ ↷ вверху отменяют и повторяют шаг. Каждая опубликованная версия хранится в «Истории»: выберите её и нажмите **Вернуть**, или сбросьте раздел к исходному варианту. Версия откроется как черновик — чтобы она появилась на сайте, нажмите **Опубликовать**.
 
 **Команда**
 Владелец добавляет сотрудников (email и пароль), может сменить им пароль или отключить доступ. Сотрудники могут всё, кроме управления командой.`,
@@ -57,8 +59,12 @@ const ADMIN_RU = {
   'The server is not reachable. The admin panel needs the FenceSets server running.': 'Сервер недоступен. Админке нужен запущенный сервер FenceSets.',
   'Team sign in': 'Вход для команды', 'This account has no admin access.': 'У этого аккаунта нет доступа к админке.', 'Email': 'Email', 'Password': 'Пароль', 'Sign in': 'Войти',
   'Owner': 'Владелец', 'Staff': 'Сотрудник', 'Open website': 'Открыть сайт', 'Sign out': 'Выйти', 'You have unsaved changes. Sign out anyway?': 'Есть несохранённые изменения. Всё равно выйти?',
-  'Unsaved changes': 'Не сохранено', 'Discard': 'Отменить', 'Save & publish': 'Сохранить и опубликовать', 'All changes are published': 'Все изменения опубликованы',
-  'Discard all unsaved changes?': 'Отменить все несохранённые изменения?', 'Saving…': 'Сохраняю…', 'Saved. The website is updated.': 'Сохранено. Сайт обновлён.',
+  'Draft': 'Черновик', 'saved': 'сохранён', 'Discard draft': 'Сбросить черновик', 'Publish': 'Опубликовать', 'Publishing…': 'Публикую…', 'Keep mine': 'Оставить мою', 'Open the other version': 'Открыть другую версию',
+  'Section width must be between 0 and 50 ft.': 'ширина секции должна быть от 0 до 50 футов', 'Extra must be 0–100%.': 'запас должен быть 0–100%', 'Each FAQ item needs a question and an answer.': 'у каждого пункта FAQ нужны вопрос и ответ', 'Phone, email and menu are required.': 'нужны телефон, email и меню',
+  'A text is too long (max 20,000 characters).': 'слишком длинный текст (максимум 20 000 знаков)', 'A list is too long.': 'слишком длинный список', 'Each color needs a name.': 'у каждого цвета должно быть название', 'Please sign in.': 'войдите заново', 'Admin access only.': 'войдите заново', 'This section was changed in another window.': 'Этот раздел изменили в другом окне.',
+  'changed in another window': 'изменено в другом окне', 'The draft is not saved': 'Черновик не сохранён', 'Another person changed the draft. Check it and press Publish again.': 'Черновик изменили в другом окне. Проверьте его и нажмите «Опубликовать» ещё раз.', 'Failed to fetch': 'нет связи с сервером',
+  'All changes are published': 'Все изменения опубликованы',
+  'Discard the draft and go back to what is on the website?': 'Сбросить черновик и вернуть то, что сейчас на сайте?', 'Saving…': 'сохраняю…', 'Published. The website is updated.': 'Опубликовано. Сайт обновлён.',
   'Live preview': 'Живой просмотр', 'Desktop': 'Компьютер', 'Phone': 'Телефон', 'Open': 'Открыть', 'Show preview': 'Показать просмотр', 'Hide preview': 'Скрыть просмотр',
   'Formatting: **bold**, [link text](page.html), empty line = new paragraph, "- " = list': 'Оформление: **жирный**, [текст ссылки](page.html), пустая строка = новый абзац, «- » = список',
   'Choose': 'Выбрать', 'Add': 'Добавить', 'Item': 'Пункт', 'Move up': 'Выше', 'Move down': 'Ниже', 'Delete': 'Удалить', 'Delete this item?': 'Удалить этот пункт?', 'Add item': 'Добавить пункт',
@@ -88,9 +94,9 @@ const ADMIN_RU = {
   'Staff member added. Give them the email and password.': 'Сотрудник добавлен. Передайте ему email и пароль.', 'Password changed.': 'Пароль изменён.', 'Remove this staff member?': 'Удалить этого сотрудника?',
   'Saved versions': 'Сохранённые версии', 'All sections': 'Все разделы', 'Restore': 'Вернуть', 'No saved versions yet. The site uses the original content.': 'Сохранённых версий пока нет. На сайте исходный вариант.',
   'Reset this section to the original': 'Сбросить раздел к исходному', 'Activity': 'Действия', 'Nothing yet.': 'Пока ничего.',
-  'You have unsaved changes in this section. They will be replaced. Continue?': 'В этом разделе есть несохранённые изменения. Они будут заменены. Продолжить?',
-  'Bring back this version? The website changes right away.': 'Вернуть эту версию? Сайт изменится сразу.', 'Version restored.': 'Версия возвращена.',
-  'Reset this section to the original content? The current version stays in History.': 'Сбросить раздел к исходному варианту? Текущая версия останется в «Истории».', 'Reset done.': 'Сброшено.',
+  'This section has a draft. The version will replace it. Continue?': 'В этом разделе есть черновик. Версия заменит его. Продолжить?', 'This version is already on the website.': 'Эта версия уже на сайте.',
+  'Bring back this version? It opens as a draft, the website changes after "Publish".': 'Вернуть эту версию? Она откроется как черновик, сайт изменится после «Опубликовать».', 'The version is in the draft. Check it and press Publish.': 'Версия в черновике. Проверьте и нажмите «Опубликовать».',
+  'Reset this section to the original content? It opens as a draft, the website changes after "Publish".': 'Сбросить раздел к исходному варианту? Он откроется как черновик, сайт изменится после «Опубликовать».', 'The original is in the draft. Check it and press Publish.': 'Исходный вариант в черновике. Проверьте и нажмите «Опубликовать».',
   "All 30 kit totals match their component lists. These items need the owner's review:": 'Суммы всех 30 комплектов совпадают со списками деталей. Эти пункты должен проверить владелец:',
   'Message': 'Сообщение', 'No product selected — see the message.': 'Товар не выбран — см. сообщение.', 'Check availability, final price, delivery and tax before confirming.': 'Перед подтверждением проверьте наличие, итоговую цену, доставку и налог.',
   'Update status': 'Изменить статус', 'Internal note (e.g. called customer, stock checked)': 'Внутренняя заметка (например: позвонили клиенту, проверили склад)', 'History': 'История',
@@ -141,7 +147,7 @@ const ADMIN_RU = {
   'Contractor prices are empty until the owner uploads the file catalog.json.': 'Цены подрядчиков пустые, пока владелец не загрузит файл catalog.json.',
   'Replace price list': 'Заменить прайс', 'Upload price list (catalog.json)': 'Загрузить прайс (catalog.json)', 'Price list uploaded': 'Прайс загружен',
   'This file is not the FenceSets price list (catalog.json).': 'Это не прайс FenceSets (catalog.json).', 'price.list_uploaded': 'загрузил(а) прайс',
-  'Done': 'Готово', 'Changes show on the website after "Save & publish" at the top.': 'Изменения появятся на сайте после «Сохранить и опубликовать» вверху.',
+  'Done': 'Готово', 'Changes show on the website after "Publish" at the top.': 'Изменения появятся на сайте после «Опубликовать» вверху.',
   'This part is built automatically. Click its text or picture.': 'Эта часть строится автоматически. Нажмите на её текст или картинку.', 'Click any text or picture to edit it': 'Нажмите на любой текст или картинку, чтобы изменить',
   'Image size': 'Размер картинки', 'Small': 'Маленькая', 'Medium': 'Средняя', 'Large': 'Большая', 'Image side': 'Сторона картинки', 'Right': 'Справа', 'Left': 'Слева',
   'This text is edited on the Pages tab.': 'Этот текст редактируется на вкладке «Страницы».', 'Open Pages': 'Открыть «Страницы»',
@@ -168,9 +174,9 @@ const ADMIN_RU = {
   'The address comes from Site settings.': 'Адрес берётся из «Настроек сайта».', 'The phone number comes from Site settings.': 'Номер телефона берётся из «Настроек сайта».', 'The email comes from Site settings.': 'Email берётся из «Настроек сайта».',
   'Text before the number': 'Текст перед номером', 'Elements': 'Элементы', 'Left column': 'Левая колонка', 'Right column': 'Правая колонка', 'Empty column': 'Колонка пустая', 'Add an element': 'Добавить элемент',
   'Swap the columns': 'Поменять колонки местами', 'Move to the right column': 'В правую колонку', 'Move to the left column': 'В левую колонку',
-  'Saved': 'Сохранено', 'Reset to original': 'Сброшено к исходному',
+  'Saved': 'Сохранено', 'Published': 'Опубликовано', 'content.published': 'опубликовал(а)', 'content.discarded': 'сбросил(а) черновик', 'Reset to original': 'Сброшено к исходному',
   'content.restored': 'вернул(а) версию', 'content.saved': 'сохранил(а)', 'content.reset': 'сбросил(а)', 'media.upload': 'загрузил(а) файл', 'media.delete': 'удалил(а) файл', 'team.add': 'добавил(а) сотрудника', 'team.update': 'изменил(а) сотрудника', 'team.remove': 'удалил(а) сотрудника',
   'order.update': 'обновил(а) заявку', 'contractor.approved': 'одобрил(а) подрядчика', 'contractor.rejected': 'отклонил(а) подрядчика', 'contractor.pending': 'вернул(а) подрядчика на проверку', 'price.update': 'изменил(а) цену', 'password.changed': 'сменил(а) пароль',
 };
-const ACTION_EN = { 'content.saved': 'saved', 'content.restored': 'restored a version of', 'content.reset': 'reset', 'media.upload': 'uploaded', 'media.delete': 'deleted file', 'team.add': 'added staff member', 'team.update': 'changed staff member', 'team.remove': 'removed staff member',
+const ACTION_EN = { 'content.saved': 'saved', 'content.published': 'published', 'content.discarded': 'discarded the draft of', 'content.restored': 'restored a version of', 'content.reset': 'reset', 'media.upload': 'uploaded', 'media.delete': 'deleted file', 'team.add': 'added staff member', 'team.update': 'changed staff member', 'team.remove': 'removed staff member',
   'order.update': 'updated order', 'contractor.approved': 'approved contractor', 'contractor.rejected': 'rejected contractor', 'contractor.pending': 'set contractor to pending', 'price.update': 'changed price', 'price.list_uploaded': 'uploaded the price list', 'password.changed': 'changed password' };

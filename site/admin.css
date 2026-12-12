@@ -178,3 +178,5 @@ input.bad{border-color:#b42318!important}
 .look{margin-top:14px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:10px 12px}.li>.look{margin-left:12px;margin-right:12px}
 .look>summary{cursor:pointer;font-weight:700;font-size:13.5px}.look>summary i{color:var(--acc);font-size:10px;font-style:normal}.look>.fs{padding:10px 0 0}
 .hgrid .fs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+/* drafts */
+.savebar [hidden]{display:none}.savebar .sverr{color:#b42318;font-weight:700;font-size:14px}

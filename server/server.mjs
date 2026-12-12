@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { gunzipSync } from 'node:zlib';
+import { isDeepStrictEqual } from 'node:util';
 import { migratePages, pagesError, themeError } from './page-model.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -95,6 +96,7 @@ CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, ref TEXT UNIQUE NOT NU
 CREATE TABLE IF NOT EXISTS order_events(id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id), status TEXT, note TEXT, by TEXT, at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS prices(sku TEXT PRIMARY KEY, contractor REAL, retail REAL, updated_at TEXT, updated_by TEXT);
 CREATE TABLE IF NOT EXISTS content(key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT);
+CREATE TABLE IF NOT EXISTS content_drafts(key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT, rev TEXT NOT NULL, note TEXT);
 CREATE TABLE IF NOT EXISTS content_history(id INTEGER PRIMARY KEY, key TEXT NOT NULL, value TEXT, at TEXT NOT NULL, by TEXT, note TEXT);
 CREATE TABLE IF NOT EXISTS media(id INTEGER PRIMARY KEY, file TEXT UNIQUE NOT NULL, name TEXT, mime TEXT NOT NULL, size INTEGER NOT NULL, at TEXT NOT NULL, by TEXT);
 CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY, at TEXT NOT NULL, by TEXT, action TEXT NOT NULL, detail TEXT);`);
@@ -159,14 +161,40 @@ function validateContent(key, v) {
     if (v.colors.some(c => !obj(c) || !c.name)) bad('Each color needs a name.');
   }
 }
-function saveKey(key, value, by, note = 'Saved') {
+// Drafts: one shared draft per key. The website shows only published content; publishing makes the drafts live.
+// rev = which version an editor started from, so nobody silently overwrites someone else's newer changes.
+const draftRow = key => db.prepare('SELECT * FROM content_drafts WHERE key=?').get(key);
+const draftRev = key => { const d = draftRow(key); return d ? d.rev : 'p' + (db.prepare('SELECT updated_at FROM content WHERE key=?').get(key)?.updated_at || ''); };
+const draftValue = key => { const d = draftRow(key); if (!d) return getKey(key); const v = JSON.parse(d.value); return key === 'pages' ? migratePages(v) : v; };
+const draftInfo = key => { const d = draftRow(key); return { rev: draftRev(key), draft: d ? { at: d.updated_at, by: d.updated_by } : null }; };
+const checkRev = (key, rev) => { if (rev !== undefined && rev !== draftRev(key)) throw Object.assign(new Error('This section was changed in another window.'), { code: 409, data: { key, by: draftRow(key)?.updated_by || '' } }); };
+function saveDraft(key, value, by, note = null) {
   if (key === 'pages') value = migratePages(value);
-  const t = now(), json = JSON.stringify(value);
-  db.prepare('INSERT INTO content(key,value,updated_at,updated_by) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at, updated_by=excluded.updated_by').run(key, json, t, by);
-  db.prepare('INSERT INTO content_history(key,value,at,by,note) VALUES(?,?,?,?,?)').run(key, json, t, by, note);
-  db.prepare('DELETE FROM content_history WHERE key=? AND id NOT IN (SELECT id FROM content_history WHERE key=? ORDER BY id DESC LIMIT 200)').run(key, key);
-  jsCache = {}; if (key === 'catalog') rebuildIndex(getKey('catalog'));
-  logActivity(by, note === 'Saved' ? 'content.saved' : 'content.restored', key);
+  if (isDeepStrictEqual(JSON.parse(JSON.stringify(value)), getKey(key))) db.prepare('DELETE FROM content_drafts WHERE key=?').run(key); // same as on the website: no draft needed
+  else db.prepare('INSERT INTO content_drafts(key,value,updated_at,updated_by,rev,note) VALUES(?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at, updated_by=excluded.updated_by, rev=excluded.rev, note=excluded.note')
+    .run(key, JSON.stringify(value), now(), by, randomBytes(6).toString('hex'), note);
+  return { ok: true, key, value: draftValue(key), ...draftInfo(key) };
+}
+function publishDrafts(revs, by) {
+  const rows = db.prepare('SELECT * FROM content_drafts').all();
+  for (const d of rows) if (revs[d.key] !== d.rev) checkRev(d.key, String(revs[d.key] || '-')); // publish only what this editor has seen
+  for (const d of rows) validateContent(d.key, JSON.parse(d.value));
+  const t = now();
+  db.exec('BEGIN');
+  try {
+    for (const d of rows) {
+      // Content equal to the original is not stored, so later updates of the original reach the website.
+      if (isDeepStrictEqual(JSON.parse(d.value), defaultOf(d.key))) db.prepare('DELETE FROM content WHERE key=?').run(d.key);
+      else db.prepare('INSERT INTO content(key,value,updated_at,updated_by) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at, updated_by=excluded.updated_by').run(d.key, d.value, t, by);
+      db.prepare('INSERT INTO content_history(key,value,at,by,note) VALUES(?,?,?,?,?)').run(d.key, d.value, t, by, d.note || 'Published');
+      db.prepare('DELETE FROM content_history WHERE key=? AND id NOT IN (SELECT id FROM content_history WHERE key=? ORDER BY id DESC LIMIT 200)').run(d.key, d.key);
+      db.prepare('DELETE FROM content_drafts WHERE key=?').run(d.key);
+      logActivity(by, 'content.published', d.key);
+    }
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  jsCache = {}; rebuildIndex(getKey('catalog'));
+  return rows.map(d => d.key);
 }
 rebuildIndex(getKey('catalog'));
 
@@ -370,25 +398,25 @@ async function api(req, res, url) {
 
     // ----- content (pages, blocks, FAQ, installation, calculator, site settings, catalog) -----
     if (p === '/api/admin/content' && m === 'GET') {
-      const meta = Object.fromEntries(db.prepare('SELECT key, updated_at, updated_by FROM content').all().map(r => [r.key, { updated_at: r.updated_at, updated_by: r.updated_by }]));
-      return send(res, 200, { content: Object.fromEntries(CONTENT_KEYS.map(k => [k, getKey(k)])), meta });
+      return send(res, 200, { content: Object.fromEntries(CONTENT_KEYS.map(k => [k, draftValue(k)])), state: Object.fromEntries(CONTENT_KEYS.map(k => [k, draftInfo(k)])) });
+    }
+    if (p === '/api/admin/publish' && m === 'POST') {
+      const b = await body(req);
+      return send(res, 200, { ok: true, published: publishDrafts(b.revs && typeof b.revs === 'object' ? b.revs : {}, user.email), state: Object.fromEntries(CONTENT_KEYS.map(k => [k, draftInfo(k)])) });
     }
     let mk;
-    if ((mk = p.match(/^\/api\/admin\/content\/([a-z]+)$/)) && CONTENT_KEYS.includes(mk[1])) {
+    if ((mk = p.match(/^\/api\/admin\/content\/([a-z]+)$/)) && CONTENT_KEYS.includes(mk[1]) && (m === 'PUT' || m === 'DELETE')) {
       const key = mk[1];
-      if (m === 'PUT') {
+      if (m === 'PUT') { // save the draft
         const b = await body(req, 3_000_000);
-        validateContent(key, b.value);
-        saveKey(key, b.value, user.email, 'Saved');
-        return send(res, 200, { ok: true, value: getKey(key) });
+        validateContent(key, b.value); checkRev(key, b.rev);
+        return send(res, 200, saveDraft(key, b.value, user.email));
       }
-      if (m === 'DELETE') { // reset to the original version
-        db.prepare('DELETE FROM content WHERE key=?').run(key);
-        db.prepare('INSERT INTO content_history(key,value,at,by,note) VALUES(?,?,?,?,?)').run(key, JSON.stringify(defaultOf(key)), now(), user.email, 'Reset to original');
-        jsCache = {}; if (key === 'catalog') rebuildIndex(getKey('catalog'));
-        logActivity(user.email, 'content.reset', key);
-        return send(res, 200, { ok: true, value: getKey(key) });
-      }
+      // original=1: the draft becomes the original version; otherwise the draft is dropped
+      checkRev(key, url.searchParams.get('rev') ?? undefined);
+      if (url.searchParams.get('original') === '1') { logActivity(user.email, 'content.reset', key); return send(res, 200, saveDraft(key, structuredClone(defaultOf(key)), user.email, 'Reset to original')); }
+      if (draftRow(key)) { db.prepare('DELETE FROM content_drafts WHERE key=?').run(key); logActivity(user.email, 'content.discarded', key); }
+      return send(res, 200, { ok: true, key, value: getKey(key), ...draftInfo(key) });
     }
     if (p === '/api/admin/history' && m === 'GET') {
       const key = str(url.searchParams.get('key'), 20);
@@ -404,15 +432,17 @@ async function api(req, res, url) {
       const r = db.prepare('SELECT * FROM content_history WHERE id=?').get(Number(mk[1]));
       if (!r) return fail(res, 404, 'Version not found.');
       const v = JSON.parse(r.value); validateContent(r.key, v);
-      saveKey(r.key, v, user.email, `Restored version from ${r.at.slice(0, 16).replace('T', ' ')}`);
-      return send(res, 200, { ok: true, key: r.key, value: getKey(r.key) });
+      logActivity(user.email, 'content.restored', r.key); // the version goes to the draft; Publish puts it on the website
+      return send(res, 200, saveDraft(r.key, v, user.email, `Restored version from ${r.at.slice(0, 16).replace('T', ' ')}`));
     }
     if (p === '/api/admin/activity' && m === 'GET')
       return send(res, 200, { activity: db.prepare('SELECT * FROM activity ORDER BY id DESC LIMIT 300').all() });
 
     // ----- media library -----
-    if (p === '/api/admin/media' && m === 'GET')
-      return send(res, 200, { media: db.prepare('SELECT * FROM media ORDER BY id DESC').all().map(x => ({ ...x, url: 'uploads/' + x.file })) });
+    if (p === '/api/admin/media' && m === 'GET') {
+      const all = CONTENT_KEYS.map(k => JSON.stringify(getKey(k)) + JSON.stringify(draftValue(k))).join(); // used = on the website or in a draft
+      return send(res, 200, { media: db.prepare('SELECT * FROM media ORDER BY id DESC').all().map(x => ({ ...x, url: 'uploads/' + x.file, used: all.includes(x.file) })) });
+    }
     if (p === '/api/admin/media' && m === 'POST') {
       if (rateLimited(ip, 'upload', 120, 60 * 60 * 1000)) return fail(res, 429, 'Too many uploads. Try again later.');
       const type = MEDIA.find(t => t[0] === String(req.headers['content-type'] || '').split(';')[0].trim());
@@ -578,7 +608,7 @@ export const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
     serveStatic(req, res, url);
   } catch (e) {
-    if (e.code && Number.isInteger(e.code)) return fail(res, e.code, e.message);
+    if (e.code && Number.isInteger(e.code)) return send(res, e.code, { error: e.message, ...e.data });
     console.error(e); fail(res, 500, 'Server error. Please call (502) 919-7005.');
   }
 });

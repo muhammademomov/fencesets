@@ -12,7 +12,7 @@ const kb = n => n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.round(n / 1e3) + '
 const money = v => (v == null ? '—' : usd(v));
 const KEY_NAMES = { site: 'Site settings', pages: 'Pages', faq: 'FAQ', install: 'Installation', calculator: 'Calculator', texts: 'Page texts', catalog: 'Products' };
 
-let ME = null, C = null, C0 = null, META = {}, D = {}, MEDIA = [];
+let ME = null, C = null, C0 = null, STATE = {}, D = {}, MEDIA = [];
 const dirty = new Set();
 let cur = 'orders';
 
@@ -20,7 +20,7 @@ let cur = 'orders';
 async function boot() {
   try { ME = (await api('/api/admin/me')).user; }
   catch (e) { return e.status === 401 || e.status === 403 ? loginView(e.status === 403) : offline(); }
-  const r = await api('/api/admin/content'); C = r.content; C0 = clone(C); META = r.meta;
+  const r = await api('/api/admin/content'); C = r.content; C0 = clone(C); STATE = r.state;
   cur = (location.hash.slice(1) in SECTIONS) ? location.hash.slice(1) : 'orders';
   shell(); go(cur);
   refreshCounts();
@@ -62,7 +62,7 @@ function shell() {
   </aside><div class="ad-main"><div class="ad-top"><div><h1 id="ttl"></h1><div class="sub" id="sub"></div></div><div class="savebar" id="savebar"></div></div><div id="pane"></div></div></div>`;
   bindLang();
   $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
-  $('#out').onclick = async () => { if (dirty.size && !confirm(L('You have unsaved changes. Sign out anyway?'))) return; await api('/api/auth/logout', { method: 'POST' }); location.reload(); };
+  $('#out').onclick = async () => { if (dirty.size && !await saveAllDrafts() && !confirm(L('You have unsaved changes. Sign out anyway?'))) return; dirty.clear(); await api('/api/auth/logout', { method: 'POST' }); location.reload(); };
 }
 async function refreshCounts() {
   try {
@@ -97,27 +97,96 @@ function redraw() {
   if (S.preview) setPreview(S.preview());
   scrollTo(0, y);
 }
+/* ---------- drafts ----------
+   C = what is on the screen, C0 = what the server has (the draft, or the published version when there is no draft).
+   Changes go to the draft by themselves; the website changes only with "Publish". */
+const SV = { busy: false, pub: false, err: '', conflict: null, t: 0, run: null };
+const draftKeys = () => [...new Set([...Object.keys(STATE).filter(k => STATE[k].draft), ...dirty])];
 function savebar() {
   const sb = $('#savebar'); if (!sb) return;
-  const ur = `<span class="ur"><button class="ib" type="button" id="undo" title="${L('Undo')} (Ctrl+Z)" aria-label="${L('Undo')}"${UNDO.length ? '' : ' disabled'}>↶</button><button class="ib" type="button" id="redo" title="${L('Redo')} (Ctrl+Shift+Z)" aria-label="${L('Redo')}"${REDO.length ? '' : ' disabled'}>↷</button></span>`;
-  sb.innerHTML = ur + (dirty.size ? `<span class="dirty">● ${L('Unsaved changes')}: ${[...dirty].map(k => L(KEY_NAMES[k])).join(', ')}</span>
-   <button class="btn sm ghost" type="button" id="discard">${L('Discard')}</button><button class="btn sm" type="button" id="save">${L('Save & publish')}</button>`
-    : `<span class="small mute">${L('All changes are published')}</span>`);
-  $('#undo').onclick = () => stepHistory(false); $('#redo').onclick = () => stepHistory(true);
-  if (!dirty.size) return;
-  $('#discard').onclick = () => { if (!confirm(L('Discard all unsaved changes?'))) return; for (const k of dirty) { C[k] = clone(C0[k]); forgetHistory(k); } dirty.clear(); savebar(); redraw(); pushPreview(); };
-  $('#save').onclick = saveAll;
+  if (!$('#publish')) { // built once, so a button is never replaced in the middle of a click
+    sb.innerHTML = `<span class="ur"><button class="ib" type="button" id="undo" title="${L('Undo')} (Ctrl+Z)" aria-label="${L('Undo')}">↶</button><button class="ib" type="button" id="redo" title="${L('Redo')} (Ctrl+Shift+Z)" aria-label="${L('Redo')}">↷</button></span>
+     <span id="svText" role="status"></span><button class="btn sm ghost" type="button" id="svTheirs">${L('Open the other version')}</button><button class="btn sm ghost" type="button" id="svMine">${L('Keep mine')}</button>
+     <button class="btn sm ghost" type="button" id="discard">${L('Discard draft')}</button><button class="btn sm" type="button" id="publish">${L('Publish')}</button>`;
+    $('#undo').onclick = () => stepHistory(false); $('#redo').onclick = () => stepHistory(true);
+    $('#discard').onclick = discardDrafts; $('#publish').onclick = publish;
+    $('#svMine').onclick = () => { delete STATE[SV.conflict.key].rev; SV.conflict = null; saveDrafts(); };
+    $('#svTheirs').onclick = async () => { const k = SV.conflict.key; try { const r = await api('/api/admin/content'); SV.conflict = null; STATE[k] = r.state[k]; applyServer(k, r.content[k]); redraw(); } catch (x) { toast(L(x.message)); } };
+  }
+  const keys = draftKeys(), names = keys.map(k => L(KEY_NAMES[k])).join(', '), x = SV.conflict, at = keys.map(k => STATE[k].draft && STATE[k].draft.at).filter(Boolean).sort().pop();
+  $('#undo').disabled = !UNDO.length; $('#redo').disabled = !REDO.length;
+  const tx = $('#svText'); tx.className = x || SV.err ? 'sverr' : keys.length ? 'dirty' : 'small mute';
+  tx.textContent = x ? `${L(KEY_NAMES[x.key])}: ${L('changed in another window')}${x.by ? ` (${x.by})` : ''}`
+    : SV.err ? `${L('The draft is not saved')}: ${SV.err}`
+    : keys.length ? `● ${L('Draft')}: ${names} · ${dirty.size ? L('Saving…') : `${L('saved')} ${at ? new Date(at).toLocaleTimeString(LANG === 'ru' ? 'ru-RU' : 'en-US', { hour: '2-digit', minute: '2-digit' }) : ''}`}`
+    : L('All changes are published');
+  $('#svTheirs').hidden = $('#svMine').hidden = !x;
+  $('#discard').hidden = $('#publish').hidden = !keys.length || !!x;
+  $('#discard').disabled = $('#publish').disabled = SV.pub; $('#publish').textContent = L(SV.pub ? 'Publishing…' : 'Publish');
 }
-async function saveAll() {
-  const btn = $('#save'); btn.disabled = true; btn.textContent = L('Saving…');
+function scheduleSave(ms = 1200) { clearTimeout(SV.t); SV.t = setTimeout(saveDrafts, ms); }
+// Sends every changed section to its draft. Returns true when nothing is left unsaved.
+function saveDrafts() {
+  clearTimeout(SV.t);
+  return SV.run || (SV.run = (async () => {
+    await null; // SV.run must be set before this ends, even when there is nothing to send
+    let err = '';
+    for (const k of [...dirty]) {
+      if (SV.conflict && SV.conflict.key === k) continue;
+      const s = snap(k);
+      if (s === JSON.stringify(C0[k])) { dirty.delete(k); continue; }
+      try {
+        const r = await api('/api/admin/content/' + k, { method: 'PUT', body: { value: JSON.parse(s), rev: STATE[k].rev } });
+        C0[k] = JSON.parse(s); STATE[k] = { rev: r.rev, draft: r.draft };
+        if (snap(k) === s) dirty.delete(k); // otherwise it was changed again while saving
+      } catch (x) {
+        if (x.status === 409) SV.conflict = x.data; else { err = L(x.message); if (!x.status || x.status >= 500) scheduleSave(8000); }
+      }
+    }
+    SV.err = err; SV.run = null;
+    if (!err && !SV.conflict && dirty.size) scheduleSave();
+    savebar(); return !dirty.size;
+  })());
+}
+async function saveAllDrafts() { if (SV.run) await SV.run; while (dirty.size) { await saveDrafts(); if (SV.err || SV.conflict) return false; } return true; }
+async function publish() {
+  if (SV.pub) return; SV.pub = true; savebar();
   try {
-    for (const k of [...dirty]) { const r = await api('/api/admin/content/' + k, { method: 'PUT', body: { value: C[k] } }); C[k] = r.value; C0[k] = clone(r.value); SNAP[k] = snap(k); dirty.delete(k); }
-    toast(L('Saved. The website is updated.'));
-    if (PV.frame) PV.frame.src = PV.url; // reload preview from the published version
-  } catch (x) { toast(x.message); }
-  savebar();
+    if (await saveAllDrafts() && draftKeys().length) {
+      const r = await api('/api/admin/publish', { method: 'POST', body: { revs: Object.fromEntries(Object.entries(STATE).map(([k, v]) => [k, v.rev])) } });
+      STATE = r.state; toast(L('Published. The website is updated.'));
+      if (PV.frame) { PV.ready = false; PV.frame.src = PV.url; } // reload the preview from the published version
+      if (cur === 'history') { await SECTIONS.history.load(); redraw(); }
+    }
+  } catch (x) {
+    if (x.status !== 409) toast(L(x.message));
+    else try { // someone else changed a draft: show it first, publish on the next press
+      const r = await api('/api/admin/content');
+      for (const k of Object.keys(STATE)) if (STATE[k].rev !== r.state[k].rev && !dirty.has(k)) { STATE[k] = r.state[k]; applyServer(k, r.content[k]); }
+      redraw(); toast(L('Another person changed the draft. Check it and press Publish again.'));
+    } catch (y) { toast(L(y.message)); }
+  }
+  SV.pub = false; savebar();
 }
-function touch(key) { record(key, TYPING); dirty.add(key); savebar(); schedulePreview(); }
+async function discardDrafts() {
+  const keys = draftKeys();
+  if (!confirm(`${L('Discard the draft and go back to what is on the website?')}\n\n${keys.map(k => `${L(KEY_NAMES[k])}${STATE[k].draft && STATE[k].draft.by !== ME.email ? ` (${STATE[k].draft.by})` : ''}`).join('\n')}`)) return;
+  clearTimeout(SV.t); if (SV.run) await SV.run; clearTimeout(SV.t);
+  try { for (const k of keys) { const r = await api(`/api/admin/content/${k}?rev=${encodeURIComponent(STATE[k].rev)}`, { method: 'DELETE' }); STATE[k] = { rev: r.rev, draft: r.draft }; applyServer(k, r.value); } }
+  catch (x) { if (x.status === 409) SV.conflict = x.data; else toast(L(x.message)); }
+  SV.err = ''; redraw(); savebar();
+}
+// The server's value replaces the one on the screen. It is an undo step, so nothing is lost.
+function applyServer(k, value) {
+  const old = snap(k); C[k] = value; C0[k] = clone(value); dirty.delete(k);
+  if (snap(k) !== old) { UNDO.push({ k, s: old }); REDO.length = 0; }
+  SNAP[k] = snap(k); LASTREC = {}; clampSel(); savebar();
+}
+function clampSel() {
+  PG.sel = Math.max(0, Math.min(PG.sel, C.pages[PG.page].blocks.length - 1));
+  if (C.catalog.styles.length) PR.sel = Math.min(PR.sel, C.catalog.styles.length - 1);
+}
+function touch(key) { record(key, TYPING); dirty.add(key); if (!SV.run) SV.err = ''; scheduleSave(); savebar(); schedulePreview(); }
 
 /* ---------- undo / redo: snapshots of the changed content key ---------- */
 const UNDO = [], REDO = [], SNAP = {}; let TYPING = false, LASTREC = {};
@@ -129,23 +198,21 @@ function record(k, typing) {
   if (!merge) { UNDO.push({ k, s: prev }); if (UNDO.length > 300) UNDO.shift(); }
   REDO.length = 0; SNAP[k] = now; LASTREC = { k, t: Date.now(), typing: !!typing };
 }
-function forgetHistory(k) { delete SNAP[k]; for (const st of [UNDO, REDO]) for (let i = st.length - 1; i >= 0; i--) if (st[i].k === k) st.splice(i, 1); LASTREC = {}; }
 function stepHistory(redo) {
   const [from, to] = redo ? [REDO, UNDO] : [UNDO, REDO], e = from.pop();
   if (!e) return toast(L(redo ? 'Nothing to redo' : 'Nothing to undo'));
   to.push({ k: e.k, s: snap(e.k) });
   C[e.k] = JSON.parse(e.s); SNAP[e.k] = e.s; LASTREC = {};
   if (e.s === JSON.stringify(C0[e.k])) dirty.delete(e.k); else dirty.add(e.k);
-  const bl = C.pages[PG.page].blocks; PG.sel = Math.max(0, Math.min(PG.sel, bl.length - 1));
-  if (C.catalog.styles.length) PR.sel = Math.min(PR.sel, C.catalog.styles.length - 1);
-  savebar(); redraw(); schedulePreview();
+  scheduleSave(); clampSel(); savebar(); redraw(); schedulePreview();
 }
 document.addEventListener('keydown', e => {
   if (!(e.metaKey || e.ctrlKey) || e.altKey || !ME) return;
   const k = e.key.toLowerCase();
   if (k === 'z' || k === 'y') { e.preventDefault(); stepHistory(k === 'y' || e.shiftKey); }
 });
-window.addEventListener('beforeunload', e => { if (dirty.size) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (dirty.size) { saveDrafts(); e.preventDefault(); e.returnValue = ''; } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && dirty.size) saveDrafts(); });
 
 /* ---------- live preview ---------- */
 const PV = { frame: null, ready: false, url: '', focus: null, device: localStorage.getItem('fs-admin-dev') || 'desktop', wide: localStorage.getItem('fs-admin-wide') === '1' };
@@ -568,7 +635,7 @@ const SECTIONS = {
             <div style="margin-top:12px">${field({ k: 'variants', label: 'Sizes (one kit = one 6\' section)', type: 'list', addLabel: 'Add size', item: { sku: '', height: 6, width: 6, boards: 0, photo: '', components: [] },
               title: v => `${v.height || '?'}' × ${v.width || 6}' — ${v.sku || L('no SKU')}${v.hidden ? ' (' + L('Hidden') + ')' : ''}`,
               fields: [{ k: 'sku', label: 'SKU' }, { k: 'height', label: 'Height, ft', type: 'num', min: 1, step: 1 }, { k: 'width', label: 'Width, ft', type: 'num', min: 1, step: 0.5 }, { k: 'boards', label: 'Boards in kit', type: 'num', min: 0, step: 1 }, { k: 'photo', label: 'Photo', type: 'image' }, { k: 'hidden', label: 'Hide this size', type: 'check' },
-                { k: 'components', label: 'What is in the kit', type: 'list', addLabel: 'Add part', item: { name: '', qty: 1 }, title: x => `${x.qty ?? ''} × ${x.name || ''}`, fields: [{ k: 'name', label: 'Part' }, { k: 'sku', label: 'SKU' }, { k: 'qty', label: 'Quantity', type: 'num', min: 0 }] }] }, ['catalog', 'styles', i])}</div><p class="small mute" style="margin:14px 0 0">${L('Changes show on the website after "Save & publish" at the top.')}</p></div>`;
+                { k: 'components', label: 'What is in the kit', type: 'list', addLabel: 'Add part', item: { name: '', qty: 1 }, title: x => `${x.qty ?? ''} × ${x.name || ''}`, fields: [{ k: 'name', label: 'Part' }, { k: 'sku', label: 'SKU' }, { k: 'qty', label: 'Quantity', type: 'num', min: 0 }] }] }, ['catalog', 'styles', i])}</div><p class="small mute" style="margin:14px 0 0">${L('Changes show on the website after "Publish" at the top.')}</p></div>`;
     },
     bind() {
       const c = C.catalog;
@@ -659,7 +726,7 @@ const SECTIONS = {
       $$('[data-copy]').forEach(b => b.onclick = () => { navigator.clipboard.writeText(b.dataset.copy); toast(L('Link copied. Paste it into any image field.')); });
       $$('[data-mdel]').forEach(b => b.onclick = async () => {
         const m = MEDIA.find(x => x.id === +b.dataset.mdel);
-        if (JSON.stringify(C).includes(m.url) && !confirm(L('This file is used on the website. Delete anyway?'))) return;
+        if ((m.used || JSON.stringify(C).includes(m.url)) && !confirm(L('This file is used on the website. Delete anyway?'))) return;
         if (!confirm(L('Delete this file?'))) return;
         try { await api('/api/admin/media/' + m.id, { method: 'DELETE' }); await loadMedia(); redraw(); } catch (x) { toast(x.message); }
       });
@@ -695,13 +762,14 @@ const SECTIONS = {
       $('#hk').onchange = async e => { HI.key = e.target.value; await SECTIONS.history.load(); redraw(); };
       $$('[data-hr]').forEach(b => b.onclick = async () => {
         const h = D.history.find(x => x.id === +b.dataset.hr);
-        if (dirty.has(h.key) && !confirm(L('You have unsaved changes in this section. They will be replaced. Continue?'))) return;
-        if (!confirm(L('Bring back this version? The website changes right away.'))) return;
-        try { const r = await api(`/api/admin/history/${h.id}/restore`, { method: 'POST' }); C[r.key] = r.value; C0[r.key] = clone(r.value); forgetHistory(r.key); dirty.delete(r.key); savebar(); toast(L('Version restored.')); await SECTIONS.history.load(); redraw(); } catch (x) { toast(x.message); }
+        if (!confirm(L(draftKeys().includes(h.key) ? 'This section has a draft. The version will replace it. Continue?' : 'Bring back this version? It opens as a draft, the website changes after "Publish".'))) return;
+        if (SV.run) await SV.run;
+        try { const r = await api(`/api/admin/history/${h.id}/restore`, { method: 'POST' }); STATE[r.key] = { rev: r.rev, draft: r.draft }; applyServer(r.key, r.value); toast(L(r.draft ? 'The version is in the draft. Check it and press Publish.' : 'This version is already on the website.')); await SECTIONS.history.load(); redraw(); } catch (x) { toast(x.message); }
       });
       const rs = $('#hreset'); if (rs) rs.onclick = async () => {
-        if (!confirm(L('Reset this section to the original content? The current version stays in History.'))) return;
-        try { const r = await api('/api/admin/content/' + HI.key, { method: 'DELETE' }); C[HI.key] = r.value; C0[HI.key] = clone(r.value); forgetHistory(HI.key); dirty.delete(HI.key); savebar(); toast(L('Reset done.')); await SECTIONS.history.load(); redraw(); } catch (x) { toast(x.message); }
+        if (!confirm(L('Reset this section to the original content? It opens as a draft, the website changes after "Publish".'))) return;
+        if (SV.run) await SV.run;
+        try { const r = await api(`/api/admin/content/${HI.key}?original=1`, { method: 'DELETE' }); STATE[r.key] = { rev: r.rev, draft: r.draft }; applyServer(r.key, r.value); toast(L(r.draft ? 'The original is in the draft. Check it and press Publish.' : 'This version is already on the website.')); await SECTIONS.history.load(); redraw(); } catch (x) { toast(x.message); }
       };
     },
   },

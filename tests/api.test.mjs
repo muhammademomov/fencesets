@@ -104,6 +104,10 @@ const login = async (email = 'admin@test.local', password = 'admin-pass-123') =>
   const a = client(); const r = await a('/api/auth/login', { method: 'POST', body: { email, password } }); assert.equal(r.status, 200); return (sessions[email + password] = a);
 };
 
+// Publishes every draft, as the Publish button does.
+const publish = async a => { const { state } = (await a('/api/admin/content')).data; return a('/api/admin/publish', { method: 'POST', body: { revs: Object.fromEntries(Object.entries(state).map(([k, v]) => [k, v.rev])) } }); };
+const reset = async (a, key) => { assert.equal((await a(`/api/admin/content/${key}?original=1`, { method: 'DELETE' })).status, 200); assert.equal((await publish(a)).status, 200); };
+
 test('content: admin edits a page block, site serves it, history restores it', async () => {
   const anon = client();
   assert.equal((await anon('/api/admin/content')).status, 401);
@@ -111,7 +115,9 @@ test('content: admin edits a page block, site serves it, history restores it', a
   let r = await a('/api/admin/content'); assert.equal(r.status, 200);
   const pages = r.data.content.pages, title = p => p.home.blocks[0].cols[0].find(e => e.kind === 'title'), oldTitle = title(pages).text;
   title(pages).text = 'New <b>title</b> test';
-  r = await a('/api/admin/content/pages', { method: 'PUT', body: { value: pages } }); assert.equal(r.status, 200);
+  r = await a('/api/admin/content/pages', { method: 'PUT', body: { value: pages } }); assert.equal(r.status, 200); assert.ok(r.data.draft);
+  assert.ok(!(await (await fetch(base + '/content.js')).text()).includes('New \\u003cb>title'), 'a draft does not change the website');
+  r = await publish(a); assert.deepEqual(r.data.published, ['pages']); assert.equal(r.data.state.pages.draft, null);
   let js = await (await fetch(base + '/content.js')).text();
   assert.ok(js.includes('New \\u003cb>title'), 'content.js shows the saved title, with < escaped');
   assert.ok(!js.includes('<b>'));
@@ -120,11 +126,15 @@ test('content: admin edits a page block, site serves it, history restores it', a
   r = await a('/api/admin/content/faq', { method: 'PUT', body: { value: [{ q: 'x' }] } }); assert.equal(r.status, 400);
   // history: restore the first save of pages → then reset to original
   r = await a('/api/admin/history?key=pages'); assert.ok(r.data.history.length >= 1);
-  r = await a('/api/admin/content/pages', { method: 'DELETE' }); assert.equal(r.status, 200); assert.equal(title(r.data.value).text, oldTitle);
-  const saved = (await a('/api/admin/history?key=pages')).data.history.find(h => h.note === 'Saved');
+  r = await a('/api/admin/content/pages?original=1', { method: 'DELETE' }); assert.equal(r.status, 200); assert.equal(title(r.data.value).text, oldTitle);
+  assert.ok((await (await fetch(base + '/content.js')).text()).includes('New \\u003cb>title'), 'a reset waits for Publish');
+  await publish(a); assert.ok(!(await (await fetch(base + '/content.js')).text()).includes('New \\u003cb>title'));
+  const saved = (await a('/api/admin/history?key=pages')).data.history.find(h => h.note === 'Published');
   r = await a(`/api/admin/history/${saved.id}/restore`, { method: 'POST' }); assert.equal(r.status, 200); assert.equal(title(r.data.value).text, 'New <b>title</b> test');
-  await a('/api/admin/content/pages', { method: 'DELETE' });
-  r = await a('/api/admin/activity'); assert.ok(r.data.activity.some(x => x.action === 'content.saved' && x.by === 'admin@test.local'));
+  await publish(a); assert.ok((await (await fetch(base + '/content.js')).text()).includes('New \\u003cb>title'), 'a restored version is live after Publish');
+  assert.match((await a('/api/admin/history?key=pages')).data.history[0].note, /^Restored version from/);
+  await reset(a, 'pages');
+  r = await a('/api/admin/activity'); assert.ok(r.data.activity.some(x => x.action === 'content.published' && x.by === 'admin@test.local'));
 });
 
 test('pages: the older block format is converted to elements; bad elements are rejected', async () => {
@@ -145,7 +155,7 @@ test('pages: the older block format is converted to elements; bad elements are r
   assert.deepEqual((await a('/api/admin/content')).data.content.pages, r.data.value); // rejected saves left the content as it was
   r = await put([{ type: 'text', cols: [[{ kind: 'title', text: 'x', mo: 1 }, { kind: 'text', text: 'y', mo: 0 }]] }]); // own order on phones
   assert.equal(r.status, 200); assert.equal(r.data.value.home.blocks[0].cols[0][1].mo, 0);
-  await a('/api/admin/content/pages', { method: 'DELETE' });
+  await reset(a, 'pages');
 });
 
 test('style: own colors of blocks, elements and the site theme are checked', async () => {
@@ -155,25 +165,42 @@ test('style: own colors of blocks, elements and the site theme are checked', asy
   assert.equal(r.status, 200); assert.equal(r.data.value.home.blocks[0].look.bg, '@dark');
   for (const bad of [{ bg: 'red;position:fixed' }, { bg: '@nope' }, { pt: '10px' }, { shade: 200 }, { bgImage: "x.jpg');color:red" }, { other: 1 }, 'x', null]) assert.equal((await put('pages', page(bad))).status, 400, JSON.stringify(bad));
   for (const bad of [{ size: '48px' }, { size: 999 }, { weight: 123 }, { ratio: '9/9' }, { color: 'url(x)' }]) assert.equal((await put('pages', page(undefined, bad))).status, 400, JSON.stringify(bad));
-  await a('/api/admin/content/pages', { method: 'DELETE' });
+  await reset(a, 'pages');
   const site = (await a('/api/admin/content')).data.content.site;
-  r = await put('site', { ...site, theme: { primary: '#123456', btnShape: '99', headFont: 'Playfair Display' } }); assert.equal(r.status, 200);
+  r = await put('site', { ...site, theme: { primary: '#123456', btnShape: '99', headFont: 'Playfair Display' } }); assert.equal(r.status, 200); await publish(a);
   assert.ok((await (await fetch(base + '/content.js')).text()).includes('"primary":"#123456"'));
   for (const bad of [{ primary: 'blue' }, { font: 'x"}' }, { btnShape: 5 }, { unknown: '#123456' }, []]) assert.equal((await put('site', { ...site, theme: bad })).status, 400, JSON.stringify(bad));
-  await a('/api/admin/content/site', { method: 'DELETE' });
+  await reset(a, 'site');
+});
+
+test('drafts: discard, no silent overwriting, publish only what was seen', async () => {
+  const a = await login(), get = async () => (await a('/api/admin/content')).data, put = (value, rev) => a('/api/admin/content/faq', { method: 'PUT', body: { value, rev } });
+  const { content, state } = await get(), faq = content.faq, one = [{ q: 'one', a: '1' }], two = [{ q: 'two', a: '2' }];
+  let r = await put(one, state.faq.rev); assert.equal(r.status, 200); const rev1 = r.data.rev;
+  r = await put(two, state.faq.rev); assert.equal(r.status, 409); assert.deepEqual([r.data.key, r.data.by], ['faq', 'admin@test.local']); // started from an older version
+  assert.deepEqual((await get()).content.faq, one);
+  r = await put(two, rev1); assert.equal(r.status, 200);
+  r = await a('/api/admin/publish', { method: 'POST', body: { revs: { faq: rev1 } } }); assert.equal(r.status, 409); // draft changed after it was seen
+  r = await a('/api/admin/publish', { method: 'POST', body: {} }); assert.equal(r.status, 409);
+  assert.ok(!(await (await fetch(base + '/content.js')).text()).includes('"two"'));
+  assert.equal((await a('/api/admin/content/faq?rev=' + rev1, { method: 'DELETE' })).status, 409);
+  r = await a('/api/admin/content/faq', { method: 'DELETE' }); assert.deepEqual(r.data.value, faq); assert.equal(r.data.draft, null);
+  r = await put(two); r = await put(faq, r.data.rev); assert.equal(r.data.draft, null, 'a draft equal to the website goes away');
+  assert.deepEqual((await publish(a)).data.published, []);
+  assert.equal((await client()('/api/admin/publish', { method: 'POST', body: {} })).status, 401);
 });
 
 test('catalog: hidden styles leave the public catalog; generated files carry no prices', async () => {
   const a = await login();
   const cat0 = (await a('/api/admin/content')).data.content.catalog;
   const c = structuredClone(cat0); c.styles[0].hidden = true;
-  let r = await a('/api/admin/content/catalog', { method: 'PUT', body: { value: c } }); assert.equal(r.status, 200);
+  let r = await a('/api/admin/content/catalog', { method: 'PUT', body: { value: c } }); assert.equal(r.status, 200); await publish(a);
   const js = await (await fetch(base + '/catalog.js')).text();
   assert.ok(!js.includes(`"id":"${c.styles[0].id}"`)); assert.ok(js.includes(`"id":"${c.styles[1].id}"`));
   for (const v of cat.styles.flatMap(s => s.variants)) assert.ok(!js.includes(`:${v.price}`) && !js.includes(`"price"`), 'no prices in /catalog.js');
   const dup = structuredClone(cat0); dup.styles[1].variants[0].sku = dup.styles[0].variants[0].sku;
   r = await a('/api/admin/content/catalog', { method: 'PUT', body: { value: dup } }); assert.equal(r.status, 400);
-  await a('/api/admin/content/catalog', { method: 'DELETE' });
+  await reset(a, 'catalog');
 });
 
 test('media: upload checks file type and content, serves the file, deletes it', async () => {
