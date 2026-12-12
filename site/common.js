@@ -12,7 +12,7 @@ function toast(msg, link) {
 /* ---------- API ---------- */
 async function api(path, opts = {}) {
   const r = await fetch(CONFIG.api + path, { credentials: 'include', ...opts,
-    headers: { Accept: 'application/json', ...(opts.body ? { 'Content-Type': 'application/json' } : {}), ...(opts.headers || {}) },
+    headers: { Accept: 'application/json', ...(opts.body ? { 'Content-Type': 'application/json' } : {}), ...(path.startsWith('/api/admin/') ? { 'X-FS-Admin': '1' } : {}), ...(opts.headers || {}) },
     body: opts.body ? JSON.stringify(opts.body) : undefined });
   let data = {}; try { data = await r.json(); } catch (e) { }
   if (!r.ok) throw Object.assign(new Error(data.error || `Request failed (${r.status})`), { status: r.status });
