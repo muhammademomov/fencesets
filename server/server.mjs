@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { gunzipSync } from 'node:zlib';
+import { migratePages, pagesError } from './page-model.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = join(ROOT, 'site');
@@ -105,7 +106,8 @@ export const CONTENT_KEYS = ['site', 'pages', 'faq', 'install', 'calculator', 't
 const defaultOf = key => key === 'catalog' ? DEFAULT_CATALOG : DEFAULT_CONTENT[key];
 function getKey(key) {
   const r = db.prepare('SELECT value FROM content WHERE key=?').get(key);
-  return r ? JSON.parse(r.value) : structuredClone(defaultOf(key));
+  const v = r ? JSON.parse(r.value) : structuredClone(defaultOf(key));
+  return key === 'pages' ? migratePages(v) : v; // pages saved in the older format are read as the current one
 }
 let jsCache = {};
 function publicCatalog() {
@@ -135,10 +137,7 @@ function validateContent(key, v) {
   const obj = x => x && typeof x === 'object' && !Array.isArray(x);
   if (key === 'faq') { if (!Array.isArray(v) || v.some(x => !obj(x) || typeof x.q !== 'string' || typeof x.a !== 'string')) bad('Each FAQ item needs a question and an answer.'); return; }
   if (!obj(v)) bad('Invalid content.');
-  if (key === 'pages') for (const [k, pg] of Object.entries(v)) {
-    if (!/^[a-z0-9-]{1,40}$/.test(k) || !obj(pg) || !Array.isArray(pg.blocks)) bad('Invalid page.');
-    if (pg.blocks.some(b => !obj(b) || typeof b.type !== 'string')) bad('Each block needs a type.');
-  }
+  if (key === 'pages') { const e = pagesError(v); if (e) bad(e); }
   if (key === 'install' && (!Array.isArray(v.steps) || v.steps.some(s => !obj(s)))) bad('Installation steps are missing.');
   if (key === 'calculator') { const w = Number(v.sectionWidth), e = Number(v.extraPercent ?? 0);
     if (!(w > 0 && w <= 50)) bad('Section width must be between 0 and 50 ft.'); if (!(e >= 0 && e <= 100)) bad('Extra must be 0–100%.'); }
@@ -160,6 +159,7 @@ function validateContent(key, v) {
   }
 }
 function saveKey(key, value, by, note = 'Saved') {
+  if (key === 'pages') value = migratePages(value);
   const t = now(), json = JSON.stringify(value);
   db.prepare('INSERT INTO content(key,value,updated_at,updated_by) VALUES(?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at, updated_by=excluded.updated_by').run(key, json, t, by);
   db.prepare('INSERT INTO content_history(key,value,at,by,note) VALUES(?,?,?,?,?)').run(key, json, t, by, note);

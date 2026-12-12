@@ -129,34 +129,54 @@ const CONTENT = {
    "blocks": [
     {
      "type": "hero",
-     "title": "Your Fence.",
-     "accent": "Made Simple.",
-     "subtitle": "Everything You Need. One Complete Kit.",
-     "text": "FenceSets sells complete composite fence kits: co-extruded WPC boards with a matte black aluminum post and rail system. One kit = one 6-foot section, in 10 styles and 3 heights.",
-     "image": "img/cat/hero-cover.jpg",
-     "imageAlt": "Composite fence with fleur-de-lis lattice bands along a garden",
-     "paths": [
-      {
-       "eyebrow": "DIY · Homeowners",
-       "title": "I'm a Homeowner",
-       "link": "Shop DIY →",
-       "href": "diy.html",
-       "style": "light"
-      },
-      {
-       "eyebrow": "Contractors",
-       "title": "I'm a Contractor",
-       "link": "Get Contractor Pricing →",
-       "href": "contractors.html",
-       "style": "tinted"
-      }
-     ],
-     "badges": [
-      "10 styles",
-      "4' · 5' · 6' tall × 6' wide",
-      "4 board colors",
-      "No painting or staining",
-      "Supplied from Kentucky"
+     "cols": [
+      [
+       {
+        "kind": "title",
+        "text": "Your Fence.",
+        "accent": "Made Simple."
+       },
+       {
+        "kind": "subtitle",
+        "text": "Everything You Need. One Complete Kit."
+       },
+       {
+        "kind": "text",
+        "text": "FenceSets sells complete composite fence kits: co-extruded WPC boards with a matte black aluminum post and rail system. One kit = one 6-foot section, in 10 styles and 3 heights."
+       },
+       {
+        "kind": "choice",
+        "eyebrow": "DIY · Homeowners",
+        "title": "I'm a Homeowner",
+        "link": "Shop DIY →",
+        "href": "diy.html"
+       },
+       {
+        "kind": "choice",
+        "eyebrow": "Contractors",
+        "title": "I'm a Contractor",
+        "link": "Get Contractor Pricing →",
+        "href": "contractors.html",
+        "style": "tinted"
+       },
+       {
+        "kind": "badges",
+        "items": [
+         "10 styles",
+         "4' · 5' · 6' tall × 6' wide",
+         "4 board colors",
+         "No painting or staining",
+         "Supplied from Kentucky"
+        ]
+       }
+      ],
+      [
+       {
+        "kind": "image",
+        "src": "img/cat/hero-cover.jpg",
+        "alt": "Composite fence with fleur-de-lis lattice bands along a garden"
+       }
+      ]
      ]
     },
     {
@@ -168,88 +188,125 @@ const CONTENT = {
     },
     {
      "type": "cards",
+     "background": true,
      "variant": "why",
      "columns": 3,
-     "background": true,
-     "title": "Why Choose FenceSets",
-     "items": [
-      {
-       "title": "Water resistant",
-       "text": "A sealed outer shell keeps water out, so boards won't rot, swell or grow mold."
-      },
-      {
-       "title": "Freeze-thaw stable",
-       "text": "Holds its shape through cold winters without cracking or warping."
-      },
-      {
-       "title": "UV protected",
-       "text": "UV stabilizers in the shell help the color resist fading in strong sun."
-      },
-      {
-       "title": "Real wood-grain look",
-       "text": "Embossed wood grain gives the warm look of real wood, without the upkeep."
-      },
-      {
-       "title": "No splinters",
-       "text": "Smooth to the touch and friendly to kids and pets."
-      },
-      {
-       "title": "Low upkeep",
-       "text": "No painting, staining or sealing. Rinse with water to clean."
-      }
+     "cols": [
+      [
+       {
+        "kind": "title",
+        "text": "Why Choose FenceSets"
+       },
+       {
+        "kind": "card",
+        "title": "Water resistant",
+        "text": "A sealed outer shell keeps water out, so boards won't rot, swell or grow mold."
+       },
+       {
+        "kind": "card",
+        "title": "Freeze-thaw stable",
+        "text": "Holds its shape through cold winters without cracking or warping."
+       },
+       {
+        "kind": "card",
+        "title": "UV protected",
+        "text": "UV stabilizers in the shell help the color resist fading in strong sun."
+       },
+       {
+        "kind": "card",
+        "title": "Real wood-grain look",
+        "text": "Embossed wood grain gives the warm look of real wood, without the upkeep."
+       },
+       {
+        "kind": "card",
+        "title": "No splinters",
+        "text": "Smooth to the touch and friendly to kids and pets."
+       },
+       {
+        "kind": "card",
+        "title": "Low upkeep",
+        "text": "No painting, staining or sealing. Rinse with water to clean."
+       }
+      ]
      ]
     },
     {
      "type": "cards",
+     "spaced": true,
      "variant": "steps",
      "columns": 4,
-     "title": "How It Works",
-     "items": [
-      {
-       "title": "Choose a style",
-       "text": "10 styles: privacy, semi-privacy, decorative and modern."
-      },
-      {
-       "title": "Pick height & color",
-       "text": "4', 5' or 6' tall. Coffee, Teak, Black or White."
-      },
-      {
-       "title": "Count your sections",
-       "text": "One kit covers 6 feet. Our calculator does the math."
-      },
-      {
-       "title": "Send your request",
-       "text": "We confirm availability, price and delivery, then you pay."
-      }
-     ],
-     "buttons": [
-      {
-       "label": "Open Fence Calculator",
-       "href": "calculator.html",
-       "style": "primary"
-      },
-      {
-       "label": "Watch Installation Video",
-       "href": "diy.html#install",
-       "style": "outline"
-      }
-     ],
-     "spaced": true
+     "cols": [
+      [
+       {
+        "kind": "title",
+        "text": "How It Works"
+       },
+       {
+        "kind": "card",
+        "title": "Choose a style",
+        "text": "10 styles: privacy, semi-privacy, decorative and modern."
+       },
+       {
+        "kind": "card",
+        "title": "Pick height & color",
+        "text": "4', 5' or 6' tall. Coffee, Teak, Black or White."
+       },
+       {
+        "kind": "card",
+        "title": "Count your sections",
+        "text": "One kit covers 6 feet. Our calculator does the math."
+       },
+       {
+        "kind": "card",
+        "title": "Send your request",
+        "text": "We confirm availability, price and delivery, then you pay."
+       },
+       {
+        "kind": "button",
+        "label": "Open Fence Calculator",
+        "href": "calculator.html"
+       },
+       {
+        "kind": "button",
+        "label": "Watch Installation Video",
+        "href": "diy.html#install",
+        "style": "outline"
+       }
+      ]
+     ]
     },
     {
      "type": "band",
-     "eyebrow": "Contractor Program",
-     "title": "Better Projects. Better Pricing.",
-     "text": "Contractor pricing on complete section kits for verified contractors, builders and dealers.",
-     "button": {
-      "label": "Get Contractor Pricing",
-      "href": "contractors.html#apply",
-      "style": "primary"
-     },
-     "items": [
-      "Contractor price list after approval",
-      "Bulk orders handled by our team",
-      "Catalog and installation guide for your clients"
+     "cols": [
+      [
+       {
+        "kind": "label",
+        "text": "Contractor Program"
+       },
+       {
+        "kind": "title",
+        "text": "Better Projects. Better Pricing."
+       },
+       {
+        "kind": "text",
+        "text": "Contractor pricing on complete section kits for verified contractors, builders and dealers."
+       },
+       {
+        "kind": "button",
+        "label": "Get Contractor Pricing",
+        "href": "contractors.html#apply"
+       }
+      ],
+      [
+       {
+        "kind": "list",
+        "items": [
+         "Contractor price list after approval",
+         "Bulk orders handled by our team",
+         "Catalog and installation guide for your clients"
+        ]
+       }
+      ]
      ]
     },
     {
@@ -262,8 +319,27 @@ const CONTENT = {
     {
      "type": "contact",
      "anchor": "contact",
-     "title": "Questions? Talk to our team.",
-     "showAddress": true
+     "cols": [
+      [
+       {
+        "kind": "title",
+        "text": "Questions? Talk to our team."
+       },
+       {
+        "kind": "address"
+       }
+      ],
+      [
+       {
+        "kind": "call",
+        "label": "Call"
+       },
+       {
+        "kind": "email",
+        "label": "Email us"
+       }
+      ]
+     ]
     }
    ]
   },
@@ -273,59 +349,84 @@ const CONTENT = {
    "blocks": [
     {
      "type": "hero",
-     "eyebrow": "DIY · Do It Yourself",
-     "title": "Your Fence.",
-     "accent": "Made Simple.",
-     "text": "Complete composite fence kits for homeowners. One kit = one 6-foot section with boards, aluminum post, rails and caps. Choose your style, then follow the installation instructions.",
-     "image": "img/cat/hero-patio.jpg",
-     "imageAlt": "Composite fence around a backyard patio",
-     "buttons": [
-      {
-       "label": "Shop Fence Kits",
-       "href": "#shop",
-       "style": "primary"
-      },
-      {
-       "label": "Installation Instructions",
-       "href": "#install",
-       "style": "outline"
-      }
+     "cols": [
+      [
+       {
+        "kind": "label",
+        "text": "DIY · Do It Yourself"
+       },
+       {
+        "kind": "title",
+        "text": "Your Fence.",
+        "accent": "Made Simple."
+       },
+       {
+        "kind": "text",
+        "text": "Complete composite fence kits for homeowners. One kit = one 6-foot section with boards, aluminum post, rails and caps. Choose your style, then follow the installation instructions."
+       },
+       {
+        "kind": "button",
+        "label": "Shop Fence Kits",
+        "href": "#shop"
+       },
+       {
+        "kind": "button",
+        "label": "Installation Instructions",
+        "href": "#install",
+        "style": "outline"
+       }
+      ],
+      [
+       {
+        "kind": "image",
+        "src": "img/cat/hero-patio.jpg",
+        "alt": "Composite fence around a backyard patio"
+       }
+      ]
      ]
     },
     {
      "type": "cards",
      "variant": "steps",
      "columns": 4,
-     "title": "How it works",
-     "items": [
-      {
-       "title": "Choose your style",
-       "text": "Privacy, Semi-Privacy, Decorative or Modern Designs."
-      },
-      {
-       "title": "Pick height & color",
-       "text": "4', 5' or 6' tall. Coffee, Teak, Black or White boards."
-      },
-      {
-       "title": "Count your kits",
-       "text": "Our calculator counts the 6-foot sections you need."
-      },
-      {
-       "title": "Get a quote and install",
-       "text": "Our team confirms price and delivery. Then follow the instructions."
-      }
-     ],
-     "buttons": [
-      {
-       "label": "Open Fence Calculator",
-       "href": "calculator.html",
-       "style": "primary"
-      },
-      {
-       "label": "Get a Quote",
-       "href": "quote.html",
-       "style": "outline"
-      }
+     "cols": [
+      [
+       {
+        "kind": "title",
+        "text": "How it works"
+       },
+       {
+        "kind": "card",
+        "title": "Choose your style",
+        "text": "Privacy, Semi-Privacy, Decorative or Modern Designs."
+       },
+       {
+        "kind": "card",
+        "title": "Pick height & color",
+        "text": "4', 5' or 6' tall. Coffee, Teak, Black or White boards."
+       },
+       {
+        "kind": "card",
+        "title": "Count your kits",
+        "text": "Our calculator counts the 6-foot sections you need."
+       },
+       {
+        "kind": "card",
+        "title": "Get a quote and install",
+        "text": "Our team confirms price and delivery. Then follow the instructions."
+       },
+       {
+        "kind": "button",
+        "label": "Open Fence Calculator",
+        "href": "calculator.html"
+       },
+       {
+        "kind": "button",
+        "label": "Get a Quote",
+        "href": "quote.html",
+        "style": "outline"
+       }
+      ]
      ]
     },
     {
@@ -370,47 +471,73 @@ const CONTENT = {
    "blocks": [
     {
      "type": "hero",
-     "eyebrow": "Contractor Program",
-     "title": "Better Projects.",
-     "accent": "Better Pricing.",
-     "text": "Contractor pricing on complete section kits for contractors, builders and dealers. Apply once — after approval, our team sends you the contractor price list and handles your bulk orders.",
-     "image": "img/cat/hero-about.jpg",
-     "imageAlt": "Long composite fence run installed beside a house",
-     "buttons": [
-      {
-       "label": "Apply Now",
-       "href": "#apply",
-       "style": "primary"
-      },
-      {
-       "label": "Get a Quote",
-       "href": "quote.html",
-       "style": "outline"
-      }
+     "cols": [
+      [
+       {
+        "kind": "label",
+        "text": "Contractor Program"
+       },
+       {
+        "kind": "title",
+        "text": "Better Projects.",
+        "accent": "Better Pricing."
+       },
+       {
+        "kind": "text",
+        "text": "Contractor pricing on complete section kits for contractors, builders and dealers. Apply once — after approval, our team sends you the contractor price list and handles your bulk orders."
+       },
+       {
+        "kind": "button",
+        "label": "Apply Now",
+        "href": "#apply"
+       },
+       {
+        "kind": "button",
+        "label": "Get a Quote",
+        "href": "quote.html",
+        "style": "outline"
+       }
+      ],
+      [
+       {
+        "kind": "image",
+        "src": "img/cat/hero-about.jpg",
+        "alt": "Long composite fence run installed beside a house"
+       }
+      ]
      ]
     },
     {
      "type": "cards",
      "variant": "steps",
      "columns": 4,
-     "title": "How it works",
-     "items": [
-      {
-       "title": "Apply",
-       "text": "Company details and EIN. Takes about 2 minutes."
-      },
-      {
-       "title": "We verify",
-       "text": "Our team reviews your business information."
-      },
-      {
-       "title": "Get approved",
-       "text": "We send you contractor pricing on every kit, gate and part."
-      },
-      {
-       "title": "Order in bulk",
-       "text": "Send bulk orders through the quote form or call our team."
-      }
+     "cols": [
+      [
+       {
+        "kind": "title",
+        "text": "How it works"
+       },
+       {
+        "kind": "card",
+        "title": "Apply",
+        "text": "Company details and EIN. Takes about 2 minutes."
+       },
+       {
+        "kind": "card",
+        "title": "We verify",
+        "text": "Our team reviews your business information."
+       },
+       {
+        "kind": "card",
+        "title": "Get approved",
+        "text": "We send you contractor pricing on every kit, gate and part."
+       },
+       {
+        "kind": "card",
+        "title": "Order in bulk",
+        "text": "Send bulk orders through the quote form or call our team."
+       }
+      ]
      ]
     },
     {
@@ -458,46 +585,75 @@ const CONTENT = {
     },
     {
      "type": "imageText",
-     "title": "How the fence goes together",
-     "image": "img/cat/parts-diagram.jpg",
-     "imageAlt": "Diagram of the fence system: aluminum cap, L-bracket, top rail insert, WPC board, aluminum post, bottom rail insert and H-shaped ground post",
-     "text": "Aluminum post, bottom and top rail inserts, WPC fence boards, L-brackets, screws and an aluminum cap. Need a corner at an odd angle? The Multi-Angle Swivel Kit lets a run turn to almost any angle. A steel base plate mounts a line post to concrete — no digging.",
-     "buttons": [
-      {
-       "label": "Download the full catalog (PDF)",
-       "href": "fencesets-catalog-2026.pdf",
-       "style": "outline"
-      }
+     "cols": [
+      [
+       {
+        "kind": "image",
+        "src": "img/cat/parts-diagram.jpg",
+        "alt": "Diagram of the fence system: aluminum cap, L-bracket, top rail insert, WPC board, aluminum post, bottom rail insert and H-shaped ground post"
+       }
+      ],
+      [
+       {
+        "kind": "title",
+        "text": "How the fence goes together"
+       },
+       {
+        "kind": "text",
+        "text": "Aluminum post, bottom and top rail inserts, WPC fence boards, L-brackets, screws and an aluminum cap. Need a corner at an odd angle? The Multi-Angle Swivel Kit lets a run turn to almost any angle. A steel base plate mounts a line post to concrete — no digging."
+       },
+       {
+        "kind": "button",
+        "label": "Download the full catalog (PDF)",
+        "href": "fencesets-catalog-2026.pdf",
+        "style": "outline"
+       }
+      ]
      ]
     },
     {
      "type": "cards",
      "variant": "info",
      "columns": 3,
-     "items": [
-      {
-       "anchor": "shipping",
-       "title": "Shipping",
-       "text": "Fence systems are supplied from Kentucky. Delivery cost and timing depend on your address and order size. Our team confirms delivery details with you before the order is confirmed and before you pay."
-      },
-      {
-       "anchor": "warranty",
-       "title": "Warranty",
-       "text": "Please [contact us](#contact) for warranty information."
-      },
-      {
-       "anchor": "returns",
-       "title": "Returns",
-       "text": "Please contact us about returns before you order. Our team explains the terms for your order when we confirm it."
-      }
+     "cols": [
+      [
+       {
+        "kind": "card",
+        "title": "Shipping",
+        "text": "Fence systems are supplied from Kentucky. Delivery cost and timing depend on your address and order size. Our team confirms delivery details with you before the order is confirmed and before you pay.",
+        "anchor": "shipping"
+       },
+       {
+        "kind": "card",
+        "title": "Warranty",
+        "text": "Please [contact us](#contact) for warranty information.",
+        "anchor": "warranty"
+       },
+       {
+        "kind": "card",
+        "title": "Returns",
+        "text": "Please contact us about returns before you order. Our team explains the terms for your order when we confirm it.",
+        "anchor": "returns"
+       }
+      ]
      ]
     },
     {
      "type": "text",
      "card": true,
      "narrow": true,
-     "title": "How ordering works",
-     "text": "1. Choose your fence kits, gates and parts and send a quote request.\n2. Your request is saved and our team is notified.\n3. We check availability, final price and delivery, then contact you.\n4. After we confirm the order, we ask for payment.\n5. We prepare and ship your order.\n\nSending a request is not a confirmed order, and nothing is charged online."
+     "cols": [
+      [
+       {
+        "kind": "title",
+        "text": "How ordering works"
+       },
+       {
+        "kind": "text",
+        "text": "1. Choose your fence kits, gates and parts and send a quote request.\n2. Your request is saved and our team is notified.\n3. We check availability, final price and delivery, then contact you.\n4. After we confirm the order, we ask for payment.\n5. We prepare and ship your order.\n\nSending a request is not a confirmed order, and nothing is charged online."
+       }
+      ]
+     ]
     },
     {
      "type": "faq",
@@ -508,9 +664,31 @@ const CONTENT = {
     {
      "type": "contact",
      "anchor": "contact",
-     "title": "Contact Us",
-     "text": "FenceSets is a brand of United Source Group LLC.",
-     "showAddress": true
+     "cols": [
+      [
+       {
+        "kind": "title",
+        "text": "Contact Us"
+       },
+       {
+        "kind": "address"
+       },
+       {
+        "kind": "text",
+        "text": "FenceSets is a brand of United Source Group LLC."
+       }
+      ],
+      [
+       {
+        "kind": "call",
+        "label": "Call"
+       },
+       {
+        "kind": "email",
+        "label": "Email us"
+       }
+      ]
+     ]
     }
    ]
   }

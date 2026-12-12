@@ -109,8 +109,8 @@ test('content: admin edits a page block, site serves it, history restores it', a
   assert.equal((await anon('/api/admin/content')).status, 401);
   const a = await login();
   let r = await a('/api/admin/content'); assert.equal(r.status, 200);
-  const pages = r.data.content.pages, oldTitle = pages.home.blocks[0].title;
-  pages.home.blocks[0].title = 'New <b>title</b> test';
+  const pages = r.data.content.pages, title = p => p.home.blocks[0].cols[0].find(e => e.kind === 'title'), oldTitle = title(pages).text;
+  title(pages).text = 'New <b>title</b> test';
   r = await a('/api/admin/content/pages', { method: 'PUT', body: { value: pages } }); assert.equal(r.status, 200);
   let js = await (await fetch(base + '/content.js')).text();
   assert.ok(js.includes('New \\u003cb>title'), 'content.js shows the saved title, with < escaped');
@@ -120,11 +120,30 @@ test('content: admin edits a page block, site serves it, history restores it', a
   r = await a('/api/admin/content/faq', { method: 'PUT', body: { value: [{ q: 'x' }] } }); assert.equal(r.status, 400);
   // history: restore the first save of pages → then reset to original
   r = await a('/api/admin/history?key=pages'); assert.ok(r.data.history.length >= 1);
-  r = await a('/api/admin/content/pages', { method: 'DELETE' }); assert.equal(r.status, 200); assert.equal(r.data.value.home.blocks[0].title, oldTitle);
+  r = await a('/api/admin/content/pages', { method: 'DELETE' }); assert.equal(r.status, 200); assert.equal(title(r.data.value).text, oldTitle);
   const saved = (await a('/api/admin/history?key=pages')).data.history.find(h => h.note === 'Saved');
-  r = await a(`/api/admin/history/${saved.id}/restore`, { method: 'POST' }); assert.equal(r.status, 200); assert.equal(r.data.value.home.blocks[0].title, 'New <b>title</b> test');
+  r = await a(`/api/admin/history/${saved.id}/restore`, { method: 'POST' }); assert.equal(r.status, 200); assert.equal(title(r.data.value).text, 'New <b>title</b> test');
   await a('/api/admin/content/pages', { method: 'DELETE' });
   r = await a('/api/admin/activity'); assert.ok(r.data.activity.some(x => x.action === 'content.saved' && x.by === 'admin@test.local'));
+});
+
+test('pages: the older block format is converted to elements; bad elements are rejected', async () => {
+  const a = await login(), put = blocks => a('/api/admin/content/pages', { method: 'PUT', body: { value: { home: { title: 'T', description: '', blocks } } } });
+  let r = await put([
+    { type: 'hero', anchor: 'top', title: 'H', accent: 'A', text: 'x', image: 'img/a.jpg', imageAlt: 'alt', imageSide: 'left', imageSize: 'large', buttons: [{ label: 'Go', href: 'diy.html', style: 'outline' }], paths: [{ title: 'P', href: 'a.html', style: 'tinted' }], badges: ['b'] },
+    { type: 'contact', title: 'C', showAddress: true }, { type: 'faq', title: 'FAQ', limit: 4 }]);
+  assert.equal(r.status, 200);
+  const [hero, contact, faq] = r.data.value.home.blocks;
+  assert.deepEqual(hero, { type: 'hero', anchor: 'top', split: '3-2', cols: [[{ kind: 'image', src: 'img/a.jpg', alt: 'alt' }],
+    [{ kind: 'title', text: 'H', accent: 'A' }, { kind: 'text', text: 'x' }, { kind: 'choice', title: 'P', href: 'a.html', style: 'tinted' }, { kind: 'button', label: 'Go', href: 'diy.html', style: 'outline' }, { kind: 'badges', items: ['b'] }]] });
+  assert.deepEqual(contact.cols.map(c => c.map(e => e.kind)), [['title', 'address'], ['call', 'email']]);
+  assert.deepEqual(faq, { type: 'faq', title: 'FAQ', limit: 4 });
+  const again = await put(r.data.value.home.blocks); assert.deepEqual(again.data.value, r.data.value); // a second save changes nothing
+  for (const bad of [{ type: 'hero', cols: 'x' }, { type: 'hero', cols: [[], [], []] }, { type: 'hero', cols: [[{ kind: 'script' }], []] }, { type: 'hero', cols: [[{ kind: 'constructor' }]] },
+    { type: 'hero', cols: [[{ kind: 'title', text: { a: 1 } }]] }, { type: 'hero', cols: [[{ kind: 'badges', items: [1] }]] }, { type: 'hero', split: '9-1', cols: [[]] }, { type: 'faq', cols: [[]] }, { type: 'text', cols: [[null]] }])
+    assert.equal((await put([bad])).status, 400, JSON.stringify(bad));
+  assert.deepEqual((await a('/api/admin/content')).data.content.pages, r.data.value); // rejected saves left the content as it was
+  await a('/api/admin/content/pages', { method: 'DELETE' });
 });
 
 test('catalog: hidden styles leave the public catalog; generated files carry no prices', async () => {

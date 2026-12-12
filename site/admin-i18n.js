@@ -6,6 +6,7 @@ Everything on the website is edited here. Changes show in the live preview at on
 Each page (Home, DIY, Contractors, Support) is a list of blocks. Click a block on the left to edit its texts, pictures and buttons.
 - ↑ ↓ move a block, ◉ hides or shows it, ⧉ duplicates it, ✕ deletes it.
 - "Add a block" puts a new block below the selected one.
+- Most blocks are made of elements (title, text, image, buttons, cards). Open an element to edit, hide, duplicate or move it.
 - Text formatting: **bold** with two stars, links as [text](page.html), an empty line starts a new paragraph, lines starting with "- " become a list.
 
 **Pictures and video**
@@ -31,6 +32,7 @@ const ADMIN_RU = {
 Каждая страница (Главная, DIY, Подрядчики, Поддержка) — это список блоков. Нажмите на блок слева, чтобы изменить тексты, картинки и кнопки.
 - ↑ ↓ — переместить блок, ◉ — скрыть или показать, ⧉ — дублировать, ✕ — удалить.
 - «Добавить блок» вставляет новый блок под выбранным.
+- Большинство блоков состоит из элементов (заголовок, текст, картинка, кнопки, карточки). Откройте элемент, чтобы изменить, скрыть, дублировать или переместить его.
 - Оформление текста: **жирный** — двумя звёздочками, ссылка — [текст](page.html), пустая строка — новый абзац, строки с «- » — список.
 
 **Фото и видео**
@@ -144,6 +146,11 @@ const ADMIN_RU = {
   'Undo': 'Отменить', 'Redo': 'Повторить', 'Nothing to undo': 'Нечего отменять', 'Nothing to redo': 'Нечего повторять', 'Drag to move': 'Перетащите, чтобы переместить',
   'Drop the block here': 'Отпустите, чтобы вставить блок сюда', 'Block added': 'Блок добавлен',
   'Drag into the list or the preview, or click to add below the selected block.': 'Перетащите в список или в просмотр, либо нажмите, чтобы добавить под выбранным блоком.',
+  'Column widths': 'Ширина колонок', 'Equal': 'Одинаковые', 'Left wider': 'Левая шире', 'Right wider': 'Правая шире', 'Cards in a row': 'Карточек в ряд',
+  'Text link': 'Ссылка текстом', 'Choice card': 'Карточка выбора', 'Card': 'Карточка', 'List': 'Список', 'Phone button': 'Кнопка «Позвонить»', 'Email button': 'Кнопка «Написать»',
+  'The address comes from Site settings.': 'Адрес берётся из «Настроек сайта».', 'The phone number comes from Site settings.': 'Номер телефона берётся из «Настроек сайта».', 'The email comes from Site settings.': 'Email берётся из «Настроек сайта».',
+  'Text before the number': 'Текст перед номером', 'Elements': 'Элементы', 'Left column': 'Левая колонка', 'Right column': 'Правая колонка', 'Empty column': 'Колонка пустая', 'Add an element': 'Добавить элемент',
+  'Swap the columns': 'Поменять колонки местами', 'Move to the right column': 'В правую колонку', 'Move to the left column': 'В левую колонку',
   'Saved': 'Сохранено', 'Reset to original': 'Сброшено к исходному',
   'content.restored': 'вернул(а) версию', 'content.saved': 'сохранил(а)', 'content.reset': 'сбросил(а)', 'media.upload': 'загрузил(а) файл', 'media.delete': 'удалил(а) файл', 'team.add': 'добавил(а) сотрудника', 'team.update': 'изменил(а) сотрудника', 'team.remove': 'удалил(а) сотрудника',
   'order.update': 'обновил(а) заявку', 'contractor.approved': 'одобрил(а) подрядчика', 'contractor.rejected': 'отклонил(а) подрядчика', 'contractor.pending': 'вернул(а) подрядчика на проверку', 'price.update': 'изменил(а) цену', 'password.changed': 'сменил(а) пароль',

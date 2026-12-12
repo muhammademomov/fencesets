@@ -14,19 +14,76 @@ const btns = (list, cls = 'cta') => (list || []).filter(x => x && x.label).lengt
 const head = b => (b.title || b.text || b.linkLabel)
   ? `<div class="sec-h"><div>${b.eyebrow ? `<div class="eyebrow">${esc(b.eyebrow)}</div>` : ''}${b.title ? `<h2>${esc(b.title)}</h2>` : ''}${b.text ? `<p>${md(b.text, true)}</p>` : ''}</div>${b.linkLabel ? `<a class="link" href="${href(b.linkHref)}"${/\.pdf$/i.test(b.linkHref || '') ? ' target="_blank" rel="noopener"' : ''}>${esc(b.linkLabel)}</a>` : ''}</div>` : '';
 
-BLOCK.hero = b => sec(b, `<div class="wrap hero-g${b.imageSide === 'left' ? ' hero-left' : ''}${b.imageSize ? ' hs-' + esc(b.imageSize) : ''}">
- <div>
-  ${b.eyebrow ? `<div class="eyebrow">${esc(b.eyebrow)}</div>` : ''}
-  <h1>${esc(b.title)}${b.accent ? ` <span class="acc">${esc(b.accent)}</span>` : ''}</h1>
-  ${b.subtitle ? `<p class="sub">${esc(b.subtitle)}</p>` : ''}
-  ${b.text ? `<p class="desc"${b.eyebrow ? ' style="margin-top:16px"' : ''}>${md(b.text, true)}</p>` : ''}
-  ${(b.paths || []).length ? `<div class="paths">${b.paths.map(p => `<a class="card${p.style === 'tinted' ? ' pro' : ''}" href="${href(p.href)}"><span class="eyebrow">${esc(p.eyebrow)}</span><b>${esc(p.title)}</b><span class="go">${esc(p.link)}</span></a>`).join('')}</div>` : ''}
-  ${btns(b.buttons)}
-  ${(b.badges || []).length ? `<div class="badges">${b.badges.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}
- </div>
- ${b.image ? `<img class="hero-img" src="${src(b.image)}" alt="${esc(b.imageAlt || '')}" fetchpriority="high">` : ''}
-</div>`, ' class="hero"');
+/* ---------- element blocks ----------
+   hero, cards, band, imageText, text, buttons and contact are built from elements:
+   b.cols = [[{ kind, … }, …], …] — one or two columns, elements top to bottom. b.type is the look.
+   Neighbouring buttons, choice cards and cards share one row (a "group"). data-e="column.index" marks each element for the admin preview. */
+const pdf = u => /\.pdf$/i.test(u || '') ? ' target="_blank" rel="noopener"' : '';
+const GROUP = { button: 'cta', call: 'cta', email: 'cta', choice: 'paths', card: 'cards' };
+const EL = {
+  label: (e, b, at) => e.text ? `<div class="eyebrow"${at}${b.type === 'band' ? ' style="color:var(--mint)"' : ''}>${esc(e.text)}</div>` : '',
+  title(e, b, at, c) {
+    const tag = b.type === 'hero' && c.firstTitle ? 'h1' : b.type === 'imageText' || b.type === 'contact' ? 'h3' : 'h2';
+    return e.text || e.accent ? `<${tag}${at}${b.type === 'text' ? ` style="font-size:${b.card ? 24 : 32}px"` : ''}>${esc(e.text)}${e.accent ? ` <span class="acc">${esc(e.accent)}</span>` : ''}</${tag}>` : '';
+  },
+  subtitle: (e, b, at) => e.text ? `<p class="sub"${at}>${esc(e.text)}</p>` : '',
+  text(e, b, at, c) {
+    if (!e.text) return '';
+    if (b.type === 'text') return `<div class="mute rich"${at} style="margin-top:12px">${md(e.text)}</div>`;
+    const t = md(e.text, true);
+    if (c.head) return `<p${at}>${t}</p>`;
+    if (b.type === 'hero') return `<p class="desc"${at}${c.hasLabel ? ' style="margin-top:16px"' : ''}>${t}</p>`;
+    if (b.type === 'band') return `<p${at} style="margin-top:12px">${t}</p>`;
+    if (b.type === 'contact') return `<p class="small mute"${at} style="margin:6px 0 0">${t}</p>`;
+    return `<p class="mute"${at} style="margin-top:8px">${t}</p>`;
+  },
+  link: (e, b, at, c) => { if (!e.text) return ''; const a = `<a class="link"${c.head ? at : ''} href="${href(e.href)}"${pdf(e.href)}>${esc(e.text)}</a>`; return c.head ? a : `<p${at} style="margin:12px 0 0">${a}</p>`; },
+  image: (e, b, at) => !e.src ? '' : b.type === 'hero' ? `<img class="hero-img"${at} src="${src(e.src)}" alt="${esc(e.alt || '')}" fetchpriority="high">`
+    : `<img${at} src="${src(e.src)}" alt="${esc(e.alt || '')}" class="card" style="padding:12px;background:#fff;width:100%" loading="lazy">`,
+  button: (e, b, at) => e.label ? `<a class="btn${e.style === 'outline' ? ' ghost' : ''}"${at} href="${href(e.href)}"${pdf(e.href)}>${esc(e.label)}</a>` : '',
+  call: (e, b, at) => `<a class="btn"${at} href="tel:${CONFIG.tel}">${esc(e.label || 'Call')} ${esc(CONFIG.phone)}</a>`,
+  email: (e, b, at) => `<a class="btn ghost"${at} href="mailto:${esc(CONFIG.email)}">${esc(e.label || 'Email us')}</a>`,
+  choice: (e, b, at) => `<a class="card${e.style === 'tinted' ? ' pro' : ''}"${at} href="${href(e.href)}"><span class="eyebrow">${esc(e.eyebrow)}</span><b>${esc(e.title)}</b><span class="go">${esc(e.link)}</span></a>`,
+  card: (e, b, at) => b.variant === 'info'
+    ? `<div class="card pad"${at}${e.anchor ? ` id="${esc(e.anchor)}"` : ''}>${e.title ? `<h2 style="font-size:24px">${esc(e.title)}</h2>` : ''}<p class="mute" style="margin-top:10px">${md(e.text, true)}</p></div>`
+    : `<div class="card"${at}${e.anchor ? ` id="${esc(e.anchor)}"` : ''}>${b.variant === 'steps' ? `<h3>${esc(e.title)}</h3>` : `<b>${esc(e.title)}</b>`}<p>${md(e.text, true)}</p></div>`,
+  badges: (e, b, at) => (e.items || []).length ? `<div class="badges"${at}>${e.items.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : '',
+  list: (e, b, at) => (e.items || []).length ? `<ul${at}${b.type === 'band' ? '' : ' class="mute"'}>${e.items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '',
+  address: (e, b, at) => `<p class="mute"${at} style="margin:6px 0 0">${esc(CONFIG.address)}</p>`,
+};
+const HEAD_KINDS = ['label', 'title', 'text', 'link'];
+function column(b, c) { // HTML of one column
+  const hasLabel = b.cols.flat().some(e => e.kind === 'label' && e.text && !e.hidden);
+  const list = b.cols[c].map((e, i) => ({ e, at: ` data-e="${c}.${i}"` })).filter(x => !x.e.hidden && EL[x.e.kind]);
+  let out = '', i = 0, firstTitle = b.cols.findIndex(x => x.some(e => e.kind === 'title' && !e.hidden)) === c;
+  const one = (x, ctx = {}) => { const h = EL[x.e.kind](x.e, b, x.at, { hasLabel, firstTitle, ...ctx }); if (x.e.kind === 'title') firstTitle = false; return h; };
+  const run = test => { const r = []; while (i < list.length && test(list[i].e)) r.push(list[i++]); return r; };
+  if (b.type === 'cards') { // section heading: label, title and text on the left, link on the right
+    const h = run(e => HEAD_KINDS.includes(e.kind)), links = h.filter(x => x.e.kind === 'link');
+    if (h.length) out += `<div class="sec-h"><div>${h.filter(x => x.e.kind !== 'link').map(x => one(x, { head: true })).join('')}</div>${links.map(x => one(x, { head: true })).join('')}</div>`;
+  }
+  while (i < list.length) {
+    const g = GROUP[list[i].e.kind]; if (!g) { out += one(list[i++]); continue; }
+    const first = !out, html = run(e => GROUP[e.kind] === g).map(x => one(x)).join(''); if (!html) continue;
+    if (g === 'cta') out += `<div class="cta"${b.type === 'contact' ? ` style="margin:${first ? 0 : '12px 0 0'}"` : ''}>${html}</div>`;
+    else if (g === 'paths') out += `<div class="paths">${html}</div>`;
+    else out += `<div class="${{ 2: 'g2', 3: 'g3', 4: 'g4' }[b.columns] || 'g3'} ${{ steps: 'how', info: '' }[b.variant] ?? 'why'}"${b.type === 'cards' ? '' : ' style="margin-top:20px"'}>${html}</div>`;
+  }
+  return out;
+}
+const only = (b, c, kind) => { const l = b.cols[c].filter(e => !e.hidden); return l.length > 0 && l.every(e => e.kind === kind); };
+const columns = b => b.cols.map((_, c) => `<div class="col${only(b, c, 'image') ? ' col-img' : ''}" data-c="${c}">${column(b, c)}</div>`).join('');
+const widths = b => b.split === '3-2' ? ' cw-32' : b.split === '2-3' ? ' cw-23' : '';
 
+BLOCK.hero = b => sec(b, `<div class="wrap hero-g${widths(b)}">${columns(b)}</div>`, ' class="hero"');
+BLOCK.cards = b => sec(b, `<div class="wrap">${columns(b)}</div>`);
+BLOCK.band = b => sec(b, `<div class="wrap"><div class="band${widths(b)}">${columns(b)}</div></div>`);
+BLOCK.imageText = b => sec(b, `<div class="wrap g2${widths(b)}" style="align-items:center">${columns(b)}</div>`);
+BLOCK.text = b => sec(b, `<div class="wrap"${b.narrow ? ' style="max-width:820px"' : ''}>${b.card ? `<div class="card pad">${columns(b)}</div>` : columns(b)}</div>`);
+BLOCK.buttons = b => sec(b, `<div class="wrap">${columns(b)}</div>`);
+BLOCK.contact = b => sec(b, `<div class="wrap"><div class="card pad contact-row">${columns(b)}</div></div>`);
+
+/* ---------- widget blocks (filled from the catalog and other sections) ---------- */
 BLOCK.categories = b => {
   const cats = CATALOG.categories.filter(c => CATALOG.styles.some(s => s.category === c.id));
   return sec(b, `<div class="wrap">${head(b)}<div class="g4">${cats.map(c => {
@@ -35,32 +92,10 @@ BLOCK.categories = b => {
   }).join('')}</div></div>`);
 };
 
-BLOCK.cards = b => {
-  const cols = { 2: 'g2', 3: 'g3', 4: 'g4' }[b.columns] || 'g3';
-  const item = x => b.variant === 'info'
-    ? `<div class="card pad"${x.anchor ? ` id="${esc(x.anchor)}"` : ''}>${x.title ? `<h2 style="font-size:24px">${esc(x.title)}</h2>` : ''}<p class="mute" style="margin-top:10px">${md(x.text, true)}</p></div>`
-    : b.variant === 'steps' ? `<div class="card"><h3>${esc(x.title)}</h3><p>${md(x.text, true)}</p></div>`
-    : `<div class="card"><b>${esc(x.title)}</b><p>${md(x.text, true)}</p></div>`;
-  const cls = b.variant === 'steps' ? 'how' : b.variant === 'info' ? '' : 'why';
-  return sec(b, `<div class="wrap">${head(b)}<div class="${cols} ${cls}">${(b.items || []).map(item).join('')}</div>${btns(b.buttons)}</div>`);
-};
-
-BLOCK.band = b => sec(b, `<div class="wrap"><div class="band">
- <div>${b.eyebrow ? `<div class="eyebrow" style="color:var(--mint)">${esc(b.eyebrow)}</div>` : ''}<h2>${esc(b.title)}</h2>
-  ${b.text ? `<p style="margin-top:12px">${md(b.text, true)}</p>` : ''}
-  ${b.button && b.button.label ? `<a class="btn" href="${href(b.button.href)}" style="margin-top:12px">${esc(b.button.label)}</a>` : ''}</div>
- ${(b.items || []).length ? `<ul>${b.items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<div></div>'}
-</div></div>`);
-
 BLOCK.faq = b => {
   const list = b.limit ? CONTENT.faq.slice(0, b.limit) : CONTENT.faq;
   return sec(b, `<div class="wrap" style="max-width:820px">${head(b)}<div class="faq">${list.map(x => `<details><summary>${esc(x.q)}</summary><p>${md(x.a, true)}</p></details>`).join('')}</div></div>`);
 };
-
-BLOCK.contact = b => sec(b, `<div class="wrap"><div class="card pad contact-row">
- <div><h3>${esc(b.title)}</h3>${b.showAddress ? `<p class="mute" style="margin:6px 0 0">${esc(CONFIG.address)}</p>` : ''}${b.text ? `<p class="small mute" style="margin:6px 0 0">${md(b.text, true)}</p>` : ''}</div>
- <div class="cta" style="margin:0"><a class="btn" href="tel:${CONFIG.tel}">Call ${esc(CONFIG.phone)}</a><a class="btn ghost" href="mailto:${esc(CONFIG.email)}">Email us</a></div>
-</div></div>`);
 
 BLOCK.products = b => sec(b, `<div class="wrap">${head(b)}
  ${b.filters ? `<div class="filters" role="group" aria-label="Filter by category" data-filters></div>` : ''}
@@ -96,18 +131,6 @@ BLOCK.install = b => {
   ${btns(b.buttons)}
  </div>`);
 };
-
-BLOCK.imageText = b => sec(b, `<div class="wrap g2${b.reverse ? ' it-rev' : ''}${b.imageSize ? ' it-' + esc(b.imageSize) : ''}" style="align-items:center">
- ${b.image ? `<img src="${src(b.image)}" alt="${esc(b.imageAlt || '')}" class="card" style="padding:12px;background:#fff;width:100%${b.reverse ? ';order:2' : ''}" loading="lazy">` : ''}
- <div>${b.title ? `<h3>${esc(b.title)}</h3>` : ''}${b.text ? `<p class="mute" style="margin-top:8px">${md(b.text, true)}</p>` : ''}${btns(b.buttons)}</div>
-</div>`);
-
-BLOCK.text = b => {
-  const body = `${b.title ? `<h2 style="font-size:${b.card ? 24 : 32}px">${esc(b.title)}</h2>` : ''}<div class="mute rich" style="margin-top:12px">${md(b.text)}</div>${btns(b.buttons)}`;
-  return sec(b, `<div class="wrap"${b.narrow ? ' style="max-width:820px"' : ''}>${b.card ? `<div class="card pad">${body}</div>` : body}</div>`);
-};
-
-BLOCK.buttons = b => sec(b, `<div class="wrap">${b.title ? `<h2>${esc(b.title)}</h2>` : ''}${btns(b.buttons)}</div>`);
 
 BLOCK.contractorForm = b => sec(b, `<div class="wrap" style="max-width:820px"><div class="card pad">
  <h2>${esc(b.title)}</h2>${b.text ? `<p class="mute" style="margin:8px 0 20px">${md(b.text, true)}</p>` : ''}

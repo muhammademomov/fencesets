@@ -239,8 +239,19 @@ document.addEventListener('click', e => {
   if (act === 'del') { if (!confirm(L('Delete this item?'))) return; a.splice(i, 1); OPEN.clear(); }
   if (act === 'up' && i > 0) { [a[i - 1], a[i]] = [a[i], a[i - 1]]; OPEN.clear(); }
   if (act === 'down' && i < a.length - 1) { [a[i + 1], a[i]] = [a[i], a[i + 1]]; OPEN.clear(); }
+  if (/^(e|img)/.test(act)) { // page elements: p = [pages, page, blocks, n, cols, column]
+    const bl = get(C, p.slice(0, 4)), c = p[5], e = a[i], openAt = (cc, k) => { OPEN.clear(); OPEN.add(JSON.stringify([...p.slice(0, 5), cc, k])); };
+    if (act === 'ehide') { if (e.hidden) delete e.hidden; else e.hidden = true; }
+    if (act === 'edup') { a.splice(i + 1, 0, clone(e)); openAt(c, i + 1); }
+    if (act === 'ecol') { a.splice(i, 1); bl.cols[1 - c].push(e); openAt(1 - c, bl.cols[1 - c].length - 1); }
+    if (act === 'imgsize') setImgSize(bl, c, b.dataset.v);
+    if (act === 'imgside') { if (+b.dataset.v === c) return; swapCols(bl); openAt(1 - c, i); }
+  }
   touch(p[0]); redraw();
 });
+
+// Swap the two columns; each column keeps its width.
+function swapCols(bl) { bl.cols.reverse(); if (bl.split) bl.split = bl.split === '3-2' ? '2-3' : '3-2'; }
 
 /* ---------- media picker ---------- */
 async function loadMedia() { MEDIA = (await api('/api/admin/media')).media; }
@@ -286,33 +297,66 @@ const BTN = { k: 'buttons', label: 'Buttons', type: 'list', addLabel: 'Add butto
   fields: [{ k: 'label', label: 'Button text' }, { k: 'href', label: 'Link', type: 'link' }, { k: 'style', label: 'Style', type: 'select', opts: [['', 'Green (main)'], ['outline', 'White with border']] }] };
 const HEAD = [{ k: 'eyebrow', label: 'Small label above the title' }, { k: 'title', label: 'Title' }, { k: 'text', label: 'Text under the title', type: 'area', rows: 2 }, { k: 'linkLabel', label: 'Link on the right: text' }, { k: 'linkHref', label: 'Link on the right: address', type: 'link' }];
 const COMMON = [{ k: 'anchor', label: 'Anchor', hint: '(for links like page.html#anchor)' }, { k: 'spaced', label: 'Extra space above', type: 'check' }, { k: 'background', label: 'White background band', type: 'check' }];
+const SPLIT = { k: 'split', label: 'Column widths', type: 'select', opts: [['', 'Equal'], ['3-2', 'Left wider'], ['2-3', 'Right wider']] };
 const BLOCKS = {
-  hero: { name: 'Top banner', fields: [{ k: 'eyebrow', label: 'Small label above the title' }, { k: 'title', label: 'Title' }, { k: 'accent', label: 'Title, green part' }, { k: 'subtitle', label: 'Subtitle' }, { k: 'text', label: 'Text', type: 'area' },
-    { k: 'image', label: 'Image', type: 'image' }, { k: 'imageSize', label: 'Image size', type: 'select', opts: [['', 'Medium'], ['small', 'Small'], ['large', 'Large']] }, { k: 'imageSide', label: 'Image side', type: 'select', opts: [['', 'Right'], ['left', 'Left']] }, { k: 'imageAlt', label: 'Image description (for Google and screen readers)' },
-    { k: 'paths', label: 'Choice cards (DIY / Contractor)', type: 'list', addLabel: 'Add card', item: { eyebrow: 'For', title: 'Title', link: 'Open →', href: 'diy.html' },
-      fields: [{ k: 'eyebrow', label: 'Small label' }, { k: 'title', label: 'Title' }, { k: 'link', label: 'Link text' }, { k: 'href', label: 'Link', type: 'link' }, { k: 'style', label: 'Style', type: 'select', opts: [['', 'White'], ['tinted', 'Green tint']] }] },
-    BTN, { k: 'badges', label: 'Badges', type: 'strings' }],
-    item: { type: 'hero', title: 'New headline', subtitle: '', text: '', buttons: [{ label: 'Get Quote', href: 'quote.html' }] } },
+  hero: { name: 'Top banner', fields: [SPLIT],
+    item: { type: 'hero', cols: [[{ kind: 'title', text: 'New headline' }, { kind: 'button', label: 'Get Quote', href: 'quote.html' }], []] } },
   categories: { name: 'Style tiles', note: 'Shows one tile per product category from Products.', fields: HEAD, item: { type: 'categories', title: 'Shop by Style' } },
-  cards: { name: 'Cards', fields: [...HEAD, { k: 'variant', label: 'Card look', type: 'select', opts: [['why', 'Benefits'], ['steps', 'Steps'], ['info', 'Info blocks']] }, { k: 'columns', label: 'Columns', type: 'select', num: true, opts: [[2, '2'], [3, '3'], [4, '4']] },
-    { k: 'items', label: 'Cards', type: 'list', addLabel: 'Add card', item: { title: 'Title', text: 'Text' }, fields: [{ k: 'title', label: 'Title' }, { k: 'text', label: 'Text', type: 'area' }, { k: 'anchor', label: 'Anchor' }] }, BTN],
-    item: { type: 'cards', title: 'New section', variant: 'why', columns: 3, items: [{ title: 'Title', text: 'Text' }] } },
-  band: { name: 'Dark band', fields: [{ k: 'eyebrow', label: 'Small label above the title' }, { k: 'title', label: 'Title' }, { k: 'text', label: 'Text', type: 'area' },
-    { k: 'button', label: 'Button', type: 'obj', fields: [{ k: 'label', label: 'Button text' }, { k: 'href', label: 'Link', type: 'link' }] }, { k: 'items', label: 'List on the right', type: 'strings' }],
-    item: { type: 'band', title: 'Headline', text: '', items: [] } },
+  cards: { name: 'Cards', fields: [{ k: 'variant', label: 'Card look', type: 'select', opts: [['why', 'Benefits'], ['steps', 'Steps'], ['info', 'Info blocks']] }, { k: 'columns', label: 'Cards in a row', type: 'select', num: true, opts: [[2, '2'], [3, '3'], [4, '4']] }],
+    item: { type: 'cards', variant: 'why', columns: 3, cols: [[{ kind: 'title', text: 'New section' }, { kind: 'card', title: 'Title', text: 'Text' }]] } },
+  band: { name: 'Dark band', fields: [SPLIT], item: { type: 'band', cols: [[{ kind: 'title', text: 'Headline' }], []] } },
   faq: { name: 'FAQ', note: 'Questions are edited in the FAQ section.', fields: [...HEAD, { k: 'limit', label: 'How many questions to show (empty = all)', type: 'num', min: 0, step: 1 }], item: { type: 'faq', title: 'Questions & Answers', limit: 4 } },
-  contact: { name: 'Contact bar', note: 'Phone, email and address come from Site settings.', fields: [{ k: 'title', label: 'Title' }, { k: 'text', label: 'Text', type: 'area', rows: 2 }, { k: 'showAddress', label: 'Show address', type: 'check' }], item: { type: 'contact', title: 'Questions? Talk to our team.', showAddress: true } },
+  contact: { name: 'Contact bar', note: 'Phone, email and address come from Site settings.', fields: [],
+    item: { type: 'contact', cols: [[{ kind: 'title', text: 'Questions? Talk to our team.' }, { kind: 'address' }], [{ kind: 'call', label: 'Call' }, { kind: 'email', label: 'Email us' }]] } },
   products: { name: 'Product grid', note: 'Products come from the Products section.', fields: [...HEAD, { k: 'filters', label: 'Category filter buttons', type: 'check' }, { k: 'showPrice', label: 'Show price or "Request a Quote"', type: 'check' }, { k: 'showSkus', label: 'Show SKUs instead of heights', type: 'check' }, { k: 'showGates', label: 'Show the gates card below', type: 'check' }, { k: 'columns', label: 'Columns', type: 'select', num: true, opts: [[3, '3'], [4, '4']] }],
     item: { type: 'products', title: 'Fence Kits', filters: true, showPrice: true, columns: 3 } },
   install: { name: 'Installation', note: 'The video and steps are edited in the Installation section.', fields: [...HEAD, { k: 'showVideo', label: 'Show video', type: 'check' }, { k: 'showSteps', label: 'Show steps', type: 'check' }, { k: 'showConcrete', label: 'Show concrete-mount steps', type: 'check' }, BTN],
     item: { type: 'install', title: 'Installation', showVideo: true, showSteps: true } },
-  imageText: { name: 'Image + text', fields: [{ k: 'image', label: 'Image', type: 'image' }, { k: 'imageSize', label: 'Image size', type: 'select', opts: [['', 'Medium'], ['small', 'Small'], ['large', 'Large']] }, { k: 'reverse', label: 'Image side', type: 'select', opts: [['', 'Left'], ['1', 'Right']], bool: true }, { k: 'imageAlt', label: 'Image description (for Google and screen readers)' }, { k: 'title', label: 'Title' }, { k: 'text', label: 'Text', type: 'area' }, BTN],
-    item: { type: 'imageText', title: 'Title', text: 'Text', image: '' } },
-  text: { name: 'Text', fields: [{ k: 'title', label: 'Title' }, { k: 'text', label: 'Text', type: 'area', rows: 6 }, { k: 'card', label: 'In a white card', type: 'check' }, { k: 'narrow', label: 'Narrow column', type: 'check' }, BTN], item: { type: 'text', title: 'Title', text: 'Text', narrow: true } },
-  buttons: { name: 'Buttons', fields: [{ k: 'title', label: 'Title' }, BTN], item: { type: 'buttons', buttons: [{ label: 'Get Quote', href: 'quote.html' }] } },
+  imageText: { name: 'Image + text', fields: [SPLIT], item: { type: 'imageText', cols: [[{ kind: 'image', src: '', alt: '' }], [{ kind: 'title', text: 'Title' }, { kind: 'text', text: 'Text' }]] } },
+  text: { name: 'Text', fields: [{ k: 'card', label: 'In a white card', type: 'check' }, { k: 'narrow', label: 'Narrow column', type: 'check' }], item: { type: 'text', narrow: true, cols: [[{ kind: 'title', text: 'Title' }, { kind: 'text', text: 'Text' }]] } },
+  buttons: { name: 'Buttons', fields: [], item: { type: 'buttons', cols: [[{ kind: 'button', label: 'Get Quote', href: 'quote.html' }]] } },
   contractorForm: { name: 'Contractor application form', note: 'Applications arrive in Contractors.', fields: [{ k: 'title', label: 'Title' }, { k: 'text', label: 'Text', type: 'area', rows: 2 }, { k: 'successText', label: 'Message after sending', type: 'area', rows: 2 }, { k: 'businessTypes', label: 'Business types', type: 'strings' }],
     item: { type: 'contractorForm', title: 'Apply for a contractor account', text: '', successText: 'Application received. Our team will contact you.', businessTypes: ['Fence contractor', 'General contractor', 'Landscaper', 'Builder', 'Other'] } },
 };
+
+/* ---------- elements: the parts of a block (block.cols = one or two columns of { kind, … }) ---------- */
+const E_STYLE = BTN.fields[2];
+const KINDS = {
+  label: { name: 'Small label', fields: [{ k: 'text', label: 'Text' }], item: { text: 'Label' } },
+  title: { name: 'Title', fields: [{ k: 'text', label: 'Title' }, { k: 'accent', label: 'Title, green part' }], item: { text: 'Title' } },
+  subtitle: { name: 'Subtitle', fields: [{ k: 'text', label: 'Text' }], item: { text: 'Subtitle' } },
+  text: { name: 'Text', fields: [{ k: 'text', label: 'Text', type: 'area', rows: 5 }], item: { text: 'Text' } },
+  image: { name: 'Image', fields: [{ k: 'src', label: 'Image', type: 'image' }, { k: 'alt', label: 'Image description (for Google and screen readers)' }], item: { src: '', alt: '' } },
+  button: { name: 'Button', fields: [{ k: 'label', label: 'Button text' }, { k: 'href', label: 'Link', type: 'link' }, E_STYLE], item: { label: 'Get Quote', href: 'quote.html' } },
+  link: { name: 'Text link', fields: [{ k: 'text', label: 'Link text' }, { k: 'href', label: 'Link', type: 'link' }], item: { text: 'Learn more →', href: 'index.html' } },
+  choice: { name: 'Choice card', fields: [{ k: 'eyebrow', label: 'Small label' }, { k: 'title', label: 'Title' }, { k: 'link', label: 'Link text' }, { k: 'href', label: 'Link', type: 'link' }, { k: 'style', label: 'Style', type: 'select', opts: [['', 'White'], ['tinted', 'Green tint']] }], item: { eyebrow: 'For', title: 'Title', link: 'Open →', href: 'diy.html' } },
+  card: { name: 'Card', fields: [{ k: 'title', label: 'Title' }, { k: 'text', label: 'Text', type: 'area' }, { k: 'anchor', label: 'Anchor' }], item: { title: 'Title', text: 'Text' } },
+  badges: { name: 'Badges', fields: [{ k: 'items', label: 'Badges', type: 'strings' }], item: { items: ['Badge'] } },
+  list: { name: 'List', fields: [{ k: 'items', label: 'List', type: 'strings' }], item: { items: ['Item'] } },
+  address: { name: 'Address', note: 'The address comes from Site settings.', fields: [], item: {} },
+  call: { name: 'Phone button', note: 'The phone number comes from Site settings.', fields: [{ k: 'label', label: 'Text before the number' }], item: { label: 'Call' } },
+  email: { name: 'Email button', note: 'The email comes from Site settings.', fields: [{ k: 'label', label: 'Button text' }], item: { label: 'Email us' } },
+};
+const elemText = e => e.title || [e.text, e.accent].filter(Boolean).join(' ') || e.label || (e.items || []).join(' · ') || (e.src || '').split('/').pop() || '';
+const blockText = b => { if (!b.cols) return b.title || '—'; const l = b.cols.flat(), e = l.find(x => x.kind === 'title') || l.find(x => elemText(x)); return (e && elemText(e)) || '—'; };
+// Picture size and side are column settings: the picture's column is wider / narrower, left / right.
+const imgSize = (b, c) => !b.split ? '' : (b.split === '3-2') === (c === 0) ? 'large' : 'small';
+const setImgSize = (b, c, z) => { if (z) b.split = (z === 'large') === (c === 0) ? '3-2' : '2-3'; else delete b.split; };
+function elemRow(b, base, c, i) {
+  const e = b.cols[c][i], K = KINDS[e.kind] || { name: e.kind, fields: [] }, list = [...base, 'cols', c], id = JSON.stringify([...list, i]), open = OPEN.has(id), two = b.cols.length === 2;
+  const ab = (act, t, extra = '') => `<button class="mini" type="button" data-act="${act}" ${dp(list)} data-i="${i}"${extra}>${L(t)}</button>`;
+  const body = () => `${K.note ? `<p class="note small" style="margin:0 0 10px">${L(K.note)}</p>` : ''}${fields(K.fields, [...list, i])}
+    ${e.kind === 'image' && two ? `<div class="af" style="margin-top:10px">${L('Image size')}<div class="minis">${[['small', 'Small'], ['', 'Medium'], ['large', 'Large']].map(([z, t]) => ab('imgsize', t, ` data-v="${z}" aria-pressed="${imgSize(b, c) === z}"`)).join('')}</div></div>
+     <div class="af" style="margin-top:10px">${L('Image side')}<div class="minis">${[[0, 'Left'], [1, 'Right']].map(([k, t]) => ab('imgside', t, ` data-v="${k}" aria-pressed="${c === k}"`)).join('')}</div></div>` : ''}
+    <div class="minis" style="margin-top:12px">${ab('ehide', e.hidden ? 'Show' : 'Hide')}${ab('edup', 'Duplicate')}${two ? ab('ecol', c === 0 ? 'Move to the right column' : 'Move to the left column') : ''}</div>`;
+  return `<div class="li${open ? '' : ' closed'}${e.hidden ? ' off' : ''}"><header data-tog="${esc(id)}" draggable="true" data-dl="${esc(JSON.stringify(list))}" data-di="${i}"><b class="grip" aria-hidden="true">⠿</b><span><small class="ek">${L(K.name)}</small><span class="ex">${esc(elemText(e) || '—')}</span></span>${moveBtns(list, i, b.cols[c].length)}</header>${open ? body() : ''}</div>`;
+}
+function elemPanel(b, base) {
+  const two = b.cols.length === 2;
+  return b.cols.map((col, c) => `<div class="af ecol"><b>${L(!two ? 'Elements' : c === 0 ? 'Left column' : 'Right column')}</b><div class="lst">${col.map((_, i) => elemRow(b, base, c, i)).join('') || `<p class="mute small" style="margin:0">${L('Empty column')}</p>`}</div>
+    <select class="adde" data-adde="${c}" aria-label="${L('Add an element')}"><option value="">+ ${L('Add an element')}</option>${Object.entries(KINDS).map(([k, x]) => `<option value="${k}">${esc(L(x.name))}</option>`).join('')}</select></div>`).join('')
+    + (two ? `<button class="addb" type="button" id="swapCols">⇄ ${L('Swap the columns')}</button>` : '');
+}
 const PAGES = [['home', 'Home', 'index.html'], ['diy', 'DIY', 'diy.html'], ['contractors', 'Contractors', 'contractors.html'], ['support', 'Support', 'support.html']];
 
 /* ---------- sections ---------- */
@@ -325,7 +369,7 @@ const SECTIONS = {
       const blocks = C.pages[PG.page].blocks;
       return `<div class="subtabs">${PAGES.map(([k, t]) => `<button class="chip" type="button" data-page="${k}" aria-pressed="${k === PG.page}">${L(t)}</button>`).join('')}</div>
       <div class="blist">${blocks.map((b, i) => `<div class="brow${b.hidden ? ' off' : ''}" data-sel="${i}" aria-current="${i === PG.sel}" tabindex="0" role="button"><b class="grip" title="${L('Drag to move')}" aria-hidden="true">⠿</b>
-        <div class="bt"><b>${L((BLOCKS[b.type] || {}).name || b.type)}</b><span>${esc(b.title || b.accent || (b.buttons && b.buttons[0] && b.buttons[0].label) || '—')}</span></div>
+        <div class="bt"><b>${L((BLOCKS[b.type] || {}).name || b.type)}</b><span>${esc(blockText(b))}</span></div>
         <button class="ib" type="button" data-bk="hide" data-i="${i}" title="${L(b.hidden ? 'Show' : 'Hide')}" aria-label="${L(b.hidden ? 'Show' : 'Hide')}">${b.hidden ? '◌' : '◉'}</button>
         <button class="ib" type="button" data-bk="up" data-i="${i}" aria-label="${L('Move up')}" title="${L('Move up')}"${i === 0 ? ' disabled' : ''}>↑</button>
         <button class="ib" type="button" data-bk="down" data-i="${i}" aria-label="${L('Move down')}" title="${L('Move down')}"${i === blocks.length - 1 ? ' disabled' : ''}>↓</button>
@@ -342,7 +386,8 @@ const SECTIONS = {
       if (!b) return `<div class="panel"><p class="mute">${L('This page has no blocks. Add one on the left.')}</p></div>` + meta;
       const S = BLOCKS[b.type] || { name: b.type, fields: [] };
       return `<div class="panel"><h3>${L(S.name)}${b.hidden ? ` <span class="badge">${L('Hidden')}</span>` : ''}</h3>${S.note ? `<p class="note small" style="margin:-4px 0 12px">${L(S.note)}</p>` : ''}
-        ${fields(S.fields, ['pages', PG.page, 'blocks', PG.sel])}
+        ${b.cols ? elemPanel(b, ['pages', PG.page, 'blocks', PG.sel]) : ''}
+        ${S.fields.length ? fields(S.fields, ['pages', PG.page, 'blocks', PG.sel]) : ''}
         <details style="margin-top:14px"><summary class="small" style="cursor:pointer;font-weight:700">${L('Spacing and anchor')}</summary><div style="margin-top:10px">${fields(COMMON, ['pages', PG.page, 'blocks', PG.sel])}</div></details></div>${meta}`;
     },
     bind() {
@@ -359,6 +404,11 @@ const SECTIONS = {
         if (a[i] && a[i].hidden === undefined) delete a[i].hidden;
         PV.focus = PG.sel; OPEN.clear(); touch('pages'); redraw();
       });
+      $$('[data-adde]').forEach(x => x.onchange = () => {
+        const K = KINDS[x.value], c = +x.dataset.adde, col = blocks()[PG.sel].cols[c]; if (!K) return;
+        col.push({ kind: x.value, ...clone(K.item) }); OPEN.clear(); OPEN.add(JSON.stringify(['pages', PG.page, 'blocks', PG.sel, 'cols', c, col.length - 1])); touch('pages'); redraw();
+      });
+      const sw = $('#swapCols'); if (sw) sw.onclick = () => { swapCols(blocks()[PG.sel]); OPEN.clear(); touch('pages'); redraw(); };
       $$('.pal-i').forEach(b => b.onclick = () => addBlockAt(b.dataset.t, Math.min(PG.sel + 1, blocks().length)));
       Sortable.create($('.pal'), { group: { name: 'blk', pull: 'clone', put: false }, sort: false, animation: 150,
         setData: (dt, el) => { dt.setData('application/x-fs-block', el.dataset.t); dt.setData('text/plain', ''); },
@@ -368,7 +418,11 @@ const SECTIONS = {
         onAdd: ev => { const t = ev.item.dataset.t; ev.item.parentNode.removeChild(ev.item); addBlockAt(t, ev.newIndex); } });
       $('#pvT').onclick = () => { const pv = $('.pv'); pv.classList.toggle('hide-m'); $('#pvT').textContent = L(pv.classList.contains('hide-m') ? 'Show preview' : 'Hide preview'); };
     },
-    onInput(p) { if (p[3] === PG.sel && (p[4] === 'title' || p[4] === 'accent')) { const r = $(`[data-sel="${PG.sel}"] .bt span`); if (r) r.textContent = get(C, ['pages', PG.page, 'blocks', PG.sel, 'title']) || '—'; } },
+    onInput(p) { // keep the block list and the element headers in step with typing
+      if (p[2] !== 'blocks') return;
+      const r = $(`[data-sel="${p[3]}"] .bt span`); if (r) r.textContent = blockText(get(C, p.slice(0, 4)));
+      if (p[4] === 'cols') { const id = JSON.stringify(p.slice(0, 7)), h = $$('[data-tog]').find(x => x.dataset.tog === id); if (h) h.querySelector('.ex').textContent = elemText(get(C, p.slice(0, 7))) || '—'; }
+    },
   },
 
   /* ----- FAQ ----- */
@@ -622,7 +676,7 @@ document.addEventListener('drop', e => {
   const p = JSON.parse(DRAG.list), a = get(C, p), from = DRAG.i, to = +t.dataset.di; DRAG = null;
   if (from === to || !Array.isArray(a)) return;
   const [x] = a.splice(from, 1); a.splice(to, 0, x); OPEN.clear();
-  if (p[2] === 'blocks') { PG.sel = to; PV.focus = to; } if (p[1] === 'styles' && p.length === 2) PR.sel = to;
+  if (p[2] === 'blocks' && p.length === 3) { PG.sel = to; PV.focus = to; } if (p[1] === 'styles' && p.length === 2) PR.sel = to;
   touch(p[0]); redraw();
 });
 
@@ -633,7 +687,7 @@ function strings(o, path, out = []) {
   else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) strings(v, [...path, Array.isArray(o) ? +k : k], out);
   return out;
 }
-const HIDDEN_KEYS = /^(type|anchor|style|variant|id|code|sku|href|linkHref|category|infill|hex|unit|photoColor)$/;
+const HIDDEN_KEYS = /^(type|kind|split|anchor|style|variant|id|code|sku|href|linkHref|category|infill|hex|unit|photoColor)$/;
 function bestMatch(list, msg) {
   let best = null, score = 0;
   const texts = [plain(msg.node), plain(msg.text)].filter(Boolean);
@@ -660,6 +714,10 @@ function onPick(msg) {
   // Which page the preview shows (any tab): its blocks are searched first, so a click on Settings or FAQ still finds page texts.
   const pageKey = cur === 'pages' ? PG.page : (PAGES.find(x => x[2] === msg.page) || [])[0];
   const inBlock = msg.block != null && !msg.area && pageKey && get(C, ['pages', pageKey, 'blocks', msg.block]);
+  if (inBlock && msg.el && inBlock.cols) { // the preview says which element was clicked ("column.index")
+    const [c, i] = msg.el.split('.').map(Number), base = ['pages', pageKey, 'blocks', msg.block, 'cols', c, i], e = get(C, base);
+    const h = e ? bestMatch(strings(e, base), msg) : hit; if (h.path) return focusField(h.path);
+  }
   if (inBlock) { const base = ['pages', pageKey, 'blocks', msg.block]; hit = bestMatch(strings(get(C, base), base), msg); }
   if (hit.score < 900) for (const key of msg.area ? ['site'] : ['faq', 'install', 'site', 'texts', 'catalog']) {
     const h = bestMatch(strings(C[key], [key]), msg); if (h.score > hit.score) hit = h;
