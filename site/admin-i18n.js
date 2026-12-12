@@ -8,6 +8,7 @@ Each page (Home, DIY, Contractors, Support) is a list of blocks. Click a block o
 - "Add a block" puts a new block below the selected one.
 - Most blocks are made of elements (title, text, image, buttons, cards). Open an element to edit, hide, duplicate or move it.
 - In the preview, drag any text, picture, button or card to a new place: in the same block, the other column or another block. In the Phone view, dragging changes the order on phones only.
+- Colors: "Block style" and "Style" of an element change only that part. Colors and fonts of the whole website are in Site settings.
 - Text formatting: **bold** with two stars, links as [text](page.html), an empty line starts a new paragraph, lines starting with "- " become a list.
 
 **Pictures and video**
@@ -35,6 +36,7 @@ const ADMIN_RU = {
 - «Добавить блок» вставляет новый блок под выбранным.
 - Большинство блоков состоит из элементов (заголовок, текст, картинка, кнопки, карточки). Откройте элемент, чтобы изменить, скрыть, дублировать или переместить его.
 - В просмотре тяните мышью любой текст, картинку, кнопку или карточку на новое место: внутри блока, в другую колонку или в другой блок. В режиме «Телефон» порядок меняется только для телефона.
+- Цвета: «Стиль блока» и «Вид» элемента меняют только эту часть. Цвета и шрифты всего сайта — в «Настройках сайта».
 - Оформление текста: **жирный** — двумя звёздочками, ссылка — [текст](page.html), пустая строка — новый абзац, строки с «- » — список.
 
 **Фото и видео**
@@ -148,6 +150,14 @@ const ADMIN_RU = {
   'Undo': 'Отменить', 'Redo': 'Повторить', 'Nothing to undo': 'Нечего отменять', 'Nothing to redo': 'Нечего повторять', 'Drag to move': 'Перетащите, чтобы переместить',
   'Drop the block here': 'Отпустите, чтобы вставить блок сюда', 'Block added': 'Блок добавлен',
   'Drag into the list or the preview, or click to add below the selected block.': 'Перетащите в список или в просмотр, либо нажмите, чтобы добавить под выбранным блоком.',
+  'Automatic': 'Авто', 'Own color': 'Свой цвет', 'Reset': 'Сброс', 'Main color': 'Основной цвет', 'Accent': 'Акцент', 'Secondary text': 'Второстепенный текст', 'Page background': 'Фон страницы', 'Cards and header': 'Карточки и шапка',
+  'Block style': 'Стиль блока', 'Remove own style': 'Убрать свой стиль', 'Background': 'Фон', 'Background picture': 'Картинка на фоне', 'Darken the picture, %': 'Затемнить картинку, %', 'Text color': 'Цвет текста',
+  'Space above': 'Отступ сверху', 'Space below': 'Отступ снизу', 'Alignment': 'Выравнивание', 'Center': 'По центру', 'None': 'Нет', 'Extra large': 'Очень большой', 'Full width of the screen': 'На всю ширину экрана',
+  'Text size, px': 'Размер текста, px', '(large text gets smaller on phones)': '(крупный текст на телефоне уменьшается)', 'Thickness': 'Толщина', 'Normal': 'Обычная', 'Semi-bold': 'Полужирная', 'Bold': 'Жирная', 'Extra bold': 'Очень жирная',
+  'Button color': 'Цвет кнопок', 'Button size': 'Размер кнопки', 'Button shape': 'Форма кнопок', 'Rounded corners, px': 'Скругление углов, px', 'Width, % of the column': 'Ширина, % колонки', 'Shape': 'Форма', 'As in the file': 'Как в файле', 'Square': 'Квадрат', '3:4 (tall)': '3:4 (высокая)',
+  'Color of the green part': 'Цвет зелёной части', 'Colors and fonts': 'Цвета и шрифты', 'These apply to the whole website. Empty = the original look.': 'Действуют на весь сайт. Пусто — исходный вид.', 'Back to the original colors and fonts': 'Вернуть исходные цвета и шрифты',
+  'Rounded (original)': 'Скруглённая (исходная)', 'Square corners': 'Прямые углы', 'Slightly rounded': 'Чуть скруглённая', 'Pill': 'Овальная', 'Text font': 'Шрифт текста', 'Heading font': 'Шрифт заголовков',
+  'Colors and fonts, contacts, menu, footer and short page texts.': 'Цвета и шрифты, контакты, меню, подвал и короткие тексты страниц.',
   'Wide': 'Шире', 'More room for the preview': 'Больше места для просмотра', 'Click to edit, drag to move': 'Нажмите, чтобы изменить. Тяните, чтобы переместить',
   'Dragging here changes the order on phones only': 'Здесь порядок меняется только для телефона', 'Group': 'Группа', 'Drag the whole group': 'Перетащить всю группу',
   'cannot be placed here': 'сюда нельзя', 'on the phone: only inside its own block': 'на телефоне: только внутри своего блока',

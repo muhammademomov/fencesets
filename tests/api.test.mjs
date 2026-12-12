@@ -148,6 +148,21 @@ test('pages: the older block format is converted to elements; bad elements are r
   await a('/api/admin/content/pages', { method: 'DELETE' });
 });
 
+test('style: own colors of blocks, elements and the site theme are checked', async () => {
+  const a = await login(), put = (key, value) => a('/api/admin/content/' + key, { method: 'PUT', body: { value } });
+  const page = (look, el) => ({ home: { title: 'T', description: '', blocks: [{ type: 'text', look, cols: [[{ kind: 'title', text: 'x', look: el }]] }] } });
+  let r = await put('pages', page({ bg: '@dark', color: '#ffffff', bgImage: '/uploads/a.jpg', shade: 50, pt: 'xl', pb: 'none', align: 'center', full: true }, { color: '@accent', color2: '#00ff00', size: 48, weight: 700, align: 'right' }));
+  assert.equal(r.status, 200); assert.equal(r.data.value.home.blocks[0].look.bg, '@dark');
+  for (const bad of [{ bg: 'red;position:fixed' }, { bg: '@nope' }, { pt: '10px' }, { shade: 200 }, { bgImage: "x.jpg');color:red" }, { other: 1 }, 'x', null]) assert.equal((await put('pages', page(bad))).status, 400, JSON.stringify(bad));
+  for (const bad of [{ size: '48px' }, { size: 999 }, { weight: 123 }, { ratio: '9/9' }, { color: 'url(x)' }]) assert.equal((await put('pages', page(undefined, bad))).status, 400, JSON.stringify(bad));
+  await a('/api/admin/content/pages', { method: 'DELETE' });
+  const site = (await a('/api/admin/content')).data.content.site;
+  r = await put('site', { ...site, theme: { primary: '#123456', btnShape: '99', headFont: 'Playfair Display' } }); assert.equal(r.status, 200);
+  assert.ok((await (await fetch(base + '/content.js')).text()).includes('"primary":"#123456"'));
+  for (const bad of [{ primary: 'blue' }, { font: 'x"}' }, { btnShape: 5 }, { unknown: '#123456' }, []]) assert.equal((await put('site', { ...site, theme: bad })).status, 400, JSON.stringify(bad));
+  await a('/api/admin/content/site', { method: 'DELETE' });
+});
+
 test('catalog: hidden styles leave the public catalog; generated files carry no prices', async () => {
   const a = await login();
   const cat0 = (await a('/api/admin/content')).data.content.catalog;

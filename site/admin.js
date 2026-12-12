@@ -199,8 +199,12 @@ function field(f, path) {
   switch (f.type || 'text') {
     case 'text': return `<label class="af">${lab}<input ${dp(p)} value="${esc(v ?? '')}"${f.ph ? ` placeholder="${esc(L(f.ph))}"` : ''}></label>`;
     case 'area': return `<label class="af">${lab}<textarea ${dp(p)} rows="${f.rows || 3}">${esc(v ?? '')}</textarea>${f.noMd ? '' : `<span class="hint">${L('Formatting: **bold**, [link text](page.html), empty line = new paragraph, "- " = list')}</span>`}</label>`;
-    case 'num': return `<label class="af">${lab}<input type="number" step="${f.step || 'any'}" ${f.min != null ? `min="${f.min}"` : ''} ${dp(p)} data-num value="${v ?? ''}"></label>`;
+    case 'num': return `<label class="af">${lab}<input type="number" step="${f.step || 'any'}" ${f.min != null ? `min="${f.min}"` : ''}${f.max != null ? ` max="${f.max}" data-clamp` : ''}${f.ph ? ` placeholder="${esc(L(f.ph))}"` : ''} ${dp(p)} data-num value="${v ?? ''}"></label>`;
     case 'color': return `<label class="af">${lab}<span class="sl"><input type="color" ${dp(p)} value="${esc(v || '#000000')}" style="width:60px;padding:2px"><code>${esc(v || '')}</code></span></label>`;
+    case 'hue': { // color: theme colors (they follow the theme) + any own color; empty = automatic
+      const own = isHex(v) ? v : '', shown = v ? colorHex(v) : f.def || '';
+      return `<div class="af hue">${lab}<div class="hues">${f.hexOnly ? '' : `<button class="hu none" type="button" data-hue="" ${dp(p)} aria-pressed="${!v}" title="${L('Automatic')}" aria-label="${L('Automatic')}"></button>${[...Object.keys(THEME_VAR).map(k => ['@' + k, HUE_NAMES[k]]), ['#ffffff', 'White']].map(([k, t]) => `<button class="hu" type="button" data-hue="${k}" ${dp(p)} aria-pressed="${v === k}" title="${L(t)}" aria-label="${L(t)}" style="background:${themedHex(k)}"></button>`).join('')}`}
+       <input type="color" ${dp(p)} value="${esc(themedHex(v) || shown || '#ffffff')}" aria-label="${L('Own color')}"><input class="hex" data-hex ${dp(p)} value="${esc(own)}" placeholder="${esc(f.hexOnly ? shown : '#')}" maxlength="7" spellcheck="false" aria-label="HEX">${f.hexOnly && v ? `<button class="mini" type="button" data-hue="" ${dp(p)}>${L('Reset')}</button>` : ''}</div></div>`; }
     case 'check': return `<label class="af chk"><input type="checkbox" ${dp(p)} data-bool${v ? ' checked' : ''}>${lab}</label>`;
     case 'select': { const opts = typeof f.opts === 'function' ? f.opts() : f.opts;
       const cv = f.bool ? (v ? '1' : '') : v;
@@ -221,6 +225,20 @@ function field(f, path) {
   return '';
 }
 const OPEN = new Set();
+// Style and theme keep only what was chosen: an empty value means "automatic", so its key goes away.
+function pruneLook(p) {
+  const n = p.findIndex((k, i) => (k === 'look' && p[0] === 'pages') || (k === 'theme' && i === 1 && p[0] === 'site')); if (n < 0) return;
+  const at = p.slice(0, n + 1), o = get(C, at); if (!o) { const up = get(C, p.slice(0, n)); if (up) delete up[p[n]]; return; }
+  for (const k of Object.keys(o)) if (o[k] === '' || o[k] == null || o[k] === false) delete o[k];
+  if (!Object.keys(o).length) delete get(C, p.slice(0, n))[p[n]];
+}
+const HUE_NAMES = { primary: 'Main color', accent: 'Accent', text: 'Text', muted: 'Secondary text', bg: 'Page background', card: 'Cards and header', dark: 'Dark band' };
+const themedHex = v => isHex(v) ? v : typeof v === 'string' && v[0] === '@' ? themeHex(v.slice(1), C.site.theme || {}) : '';
+// "Style" sections stay open or closed while editing.
+const LOOK_OPEN = { block: false, elem: false };
+document.addEventListener('toggle', e => { if (e.target.dataset && e.target.dataset.look) LOOK_OPEN[e.target.dataset.look] = e.target.open; }, true);
+const lookBox = (kind, title, list, path) => list.length ? `<details class="look" data-look="${kind}"${LOOK_OPEN[kind] ? ' open' : ''}><summary>${L(title)}${get(C, [...path, 'look']) ? ' <i aria-hidden="true">●</i>' : ''}</summary>${fields(list, [...path, 'look'])}
+  ${get(C, [...path, 'look']) ? `<button class="mini" type="button" data-hue="" ${dp([...path, 'look'])} style="margin-top:10px">${L('Remove own style')}</button>` : ''}</details>` : '';
 const moveBtns = (p, i, n) => `<button class="ib" type="button" title="${L('Move up')}" aria-label="${L('Move up')}" data-act="up" ${dp(p)} data-i="${i}"${i === 0 ? ' disabled' : ''}>↑</button><button class="ib" type="button" title="${L('Move down')}" aria-label="${L('Move down')}" data-act="down" ${dp(p)} data-i="${i}"${i === n - 1 ? ' disabled' : ''}>↓</button><button class="ib del" type="button" title="${L('Delete')}" aria-label="${L('Delete')}" data-act="del" ${dp(p)} data-i="${i}">✕</button>`;
 
 // One set of delegated handlers for every form in #pane.
@@ -228,10 +246,16 @@ document.addEventListener('input', e => {
   const el = e.target; if (!el.dataset || !el.dataset.p || !el.closest('#pane,#edm')) return;
   const p = JSON.parse(el.dataset.p);
   let v = el.dataset.bool !== undefined ? el.checked : el.value;
-  if (el.dataset.num !== undefined) v = el.value === '' ? null : Number(el.value);
+  if (el.dataset.num !== undefined) { v = el.value === '' ? null : Number(el.value); if (v != null && el.dataset.clamp !== undefined && (v < +el.min || v > +el.max)) return el.classList.add('bad'); el.classList.remove('bad'); }
   if (el.dataset.sbool !== undefined) v = el.value === '1';
-  setAt(C, p, v);
-  if (el.type === 'color') el.nextElementSibling.textContent = v;
+  if (el.dataset.hex !== undefined) { // typed HEX: used once it is a full color
+    v = v.trim().toLowerCase(); if (v && v[0] !== '#') v = '#' + v; if (/^#[0-9a-f]{3}$/.test(v)) v = '#' + [...v.slice(1)].map(x => x + x).join('');
+    el.classList.toggle('bad', !!v && !isHex(v)); if (v && !isHex(v)) return;
+    const pick = el.parentElement.querySelector('[type=color]'); if (v) pick.value = v;
+  }
+  setAt(C, p, v); pruneLook(p);
+  if (el.type === 'color') { const n = el.nextElementSibling; if (n.dataset.hex !== undefined) { n.value = v; n.classList.remove('bad'); } else n.textContent = v; }
+  if (el.closest('.hue')) el.closest('.hue').querySelectorAll('.hu').forEach(x => x.setAttribute('aria-pressed', x.dataset.hue === (get(C, p) || '')));
   if (el.closest('.media-f')) { const th = el.closest('.media-f').querySelector('.th'); if (th && !el.closest('[data-kind=video]')) th.style.backgroundImage = `url('${src(v)}')`; }
   TYPING = true; touch(p[0]); TYPING = false;
   const S = SECTIONS[cur]; if (S.onInput) S.onInput(p);
@@ -239,10 +263,12 @@ document.addEventListener('input', e => {
 
 document.addEventListener('click', e => {
   if (!e.target.closest || !e.target.closest('#pane,#edm')) return;
+  const hu = e.target.closest('[data-hue]');
+  if (hu) { const p = JSON.parse(hu.dataset.p); setAt(C, p, hu.dataset.hue); pruneLook(p); touch(p[0]); return redraw(); }
   const tog = e.target.closest('[data-tog]');
   if (tog && !e.target.closest('button')) { const id = tog.dataset.tog; OPEN.has(id) ? OPEN.delete(id) : OPEN.add(id); return redraw(); }
   const pk = e.target.closest('[data-pick]');
-  if (pk) return openPicker(pk.dataset.pick, url => { const p = JSON.parse(pk.dataset.p); setAt(C, p, url); touch(p[0]); redraw(); });
+  if (pk) return openPicker(pk.dataset.pick, url => { const p = JSON.parse(pk.dataset.p); setAt(C, p, url); pruneLook(p); touch(p[0]); redraw(); });
   const b = e.target.closest('[data-act]'); if (!b) return;
   const p = JSON.parse(b.dataset.p), a = get(C, p) || [], i = +b.dataset.i;
   if (!Array.isArray(get(C, p))) setAt(C, p, a);
@@ -349,6 +375,16 @@ const KINDS = {
   call: { name: 'Phone button', note: 'The phone number comes from Site settings.', fields: [{ k: 'label', label: 'Text before the number' }], item: { label: 'Call' } },
   email: { name: 'Email button', note: 'The email comes from Site settings.', fields: [{ k: 'label', label: 'Button text' }], item: { label: 'Email us' } },
 };
+// Style fields
+const O_AL = [['', 'Automatic'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right']], O_PAD = [['', 'Automatic'], ['none', 'None'], ['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']];
+const F_COLOR = { k: 'color', label: 'Text color', type: 'hue' }, F_BG = { k: 'bg', label: 'Background', type: 'hue' }, F_RADIUS = { k: 'radius', label: 'Rounded corners, px', type: 'num', min: 0, max: 99, ph: 'Automatic' };
+const LOOK_BLOCK = [F_BG, { k: 'bgImage', label: 'Background picture', type: 'image' }, { k: 'shade', label: 'Darken the picture, %', type: 'num', min: 0, max: 90, ph: '40' }, F_COLOR,
+  { k: 'pt', label: 'Space above', type: 'select', opts: O_PAD }, { k: 'pb', label: 'Space below', type: 'select', opts: O_PAD }, { k: 'align', label: 'Alignment', type: 'select', opts: O_AL }, { k: 'full', label: 'Full width of the screen', type: 'check' }];
+const LOOK_TEXT = [F_COLOR, { k: 'size', label: 'Text size, px', type: 'num', min: 10, max: 140, ph: 'Automatic', hint: '(large text gets smaller on phones)' }, { k: 'weight', label: 'Thickness', type: 'select', num: true, opts: [['', 'Automatic'], [400, 'Normal'], [500, 'Medium'], [600, 'Semi-bold'], [700, 'Bold'], [800, 'Extra bold']] }, { k: 'align', label: 'Alignment', type: 'select', opts: O_AL }];
+const LOOK_BTN = [{ ...F_BG, label: 'Button color' }, F_COLOR, { k: 'btn', label: 'Button size', type: 'select', opts: [['', 'Medium'], ['s', 'Small'], ['l', 'Large']] }, F_RADIUS];
+const LOOK_CARD = [F_BG, F_COLOR, F_RADIUS];
+const LOOK_IMG = [{ k: 'width', label: 'Width, % of the column', type: 'num', min: 10, max: 100, ph: '100' }, { k: 'ratio', label: 'Shape', type: 'select', opts: [['', 'Automatic'], ['auto', 'As in the file'], ['16/9', '16:9'], ['3/2', '3:2'], ['4/3', '4:3'], ['1/1', 'Square'], ['3/4', '3:4 (tall)']] }, F_RADIUS];
+const LOOK_OF = { image: LOOK_IMG, button: LOOK_BTN, call: LOOK_BTN, email: LOOK_BTN, card: LOOK_CARD, choice: LOOK_CARD, title: [F_COLOR, { k: 'color2', label: 'Color of the green part', type: 'hue' }, ...LOOK_TEXT.slice(1)] };
 const elemText = e => e.title || [e.text, e.accent].filter(Boolean).join(' ') || e.label || (e.items || []).join(' · ') || (e.src || '').split('/').pop() || '';
 const blockText = b => { if (!b.cols) return b.title || '—'; const l = b.cols.flat(), e = l.find(x => x.kind === 'title') || l.find(x => elemText(x)); return (e && elemText(e)) || '—'; };
 // Picture size and side are column settings: the picture's column is wider / narrower, left / right.
@@ -360,6 +396,7 @@ function elemRow(b, base, c, i) {
   const body = () => `${K.note ? `<p class="note small" style="margin:0 0 10px">${L(K.note)}</p>` : ''}${fields(K.fields, [...list, i])}
     ${e.kind === 'image' && two ? `<div class="af" style="margin-top:10px">${L('Image size')}<div class="minis">${[['small', 'Small'], ['', 'Medium'], ['large', 'Large']].map(([z, t]) => ab('imgsize', t, ` data-v="${z}" aria-pressed="${imgSize(b, c) === z}"`)).join('')}</div></div>
      <div class="af" style="margin-top:10px">${L('Image side')}<div class="minis">${[[0, 'Left'], [1, 'Right']].map(([k, t]) => ab('imgside', t, ` data-v="${k}" aria-pressed="${c === k}"`)).join('')}</div></div>` : ''}
+    ${lookBox('elem', 'Style', LOOK_OF[e.kind] || LOOK_TEXT, [...list, i])}
     <div class="minis" style="margin-top:12px">${ab('ehide', e.hidden ? 'Show' : 'Hide')}${ab('edup', 'Duplicate')}${two ? ab('ecol', c === 0 ? 'Move to the right column' : 'Move to the left column') : ''}</div>`;
   return `<div class="li${open ? '' : ' closed'}${e.hidden ? ' off' : ''}"><header data-tog="${esc(id)}"><b class="grip" aria-hidden="true">⠿</b><span><small class="ek">${L(K.name)}</small><span class="ex">${esc(elemText(e) || '—')}</span></span>${moveBtns(list, i, b.cols[c].length)}</header>${open ? body() : ''}</div>`;
 }
@@ -401,6 +438,7 @@ const SECTIONS = {
       return `<div class="panel"><h3>${L(S.name)}${b.hidden ? ` <span class="badge">${L('Hidden')}</span>` : ''}</h3>${S.note ? `<p class="note small" style="margin:-4px 0 12px">${L(S.note)}</p>` : ''}
         ${b.cols ? elemPanel(b, ['pages', PG.page, 'blocks', PG.sel]) : ''}
         ${S.fields.length ? fields(S.fields, ['pages', PG.page, 'blocks', PG.sel]) : ''}
+        ${lookBox('block', 'Block style', LOOK_BLOCK, ['pages', PG.page, 'blocks', PG.sel])}
         <details style="margin-top:14px"><summary class="small" style="cursor:pointer;font-weight:700">${L('Spacing and anchor')}</summary><div style="margin-top:10px">${fields(COMMON, ['pages', PG.page, 'blocks', PG.sel])}</div></details></div>${meta}`;
     },
     bind() {
@@ -474,11 +512,21 @@ const SECTIONS = {
 
   /* ----- site settings ----- */
   settings: {
-    title: 'Site settings', sub: 'Contacts, menu, footer and short page texts.', preview: () => 'index.html',
+    title: 'Site settings', sub: 'Colors and fonts, contacts, menu, footer and short page texts.', preview: () => 'index.html',
+    onInput(p) { // the button color follows the main color until it is set
+      if (p[1] !== 'theme' || p[2] !== 'primary' || (C.site.theme || {}).btnBg) return;
+      const el = $$('input.hex').find(x => x.dataset.p === JSON.stringify(['site', 'theme', 'btnBg'])), h = themeHex('primary', C.site.theme || {}); if (el) { el.placeholder = h; el.previousElementSibling.value = h; }
+    },
     draw: () => {
       const LINK = [{ k: 'label', label: 'Text' }, { k: 'href', label: 'Link', type: 'link' }];
       const TX = { 'shop.title': 'Shop page: title', 'shop.intro': 'Shop page: intro', 'gates.title': 'Gates page: title', 'gates.intro': 'Gates page: intro', 'gates.postsWarning': 'Gates page: posts warning', 'quote.title': 'Quote form: title', 'quote.intro': 'Quote form: intro', 'quote.note': 'Quote form: note', 'quote.thanks': 'Quote form: after sending', 'price.quote': 'Price label when no price', 'price.quoteHint': 'Hint under that label' };
-      return `<div class="panel"><h3>${L('Contacts')}</h3>${fields([{ k: 'phone', label: 'Phone' }, { k: 'email', label: 'Email' }, { k: 'address', label: 'Address' }], ['site'])}</div>
+      const HU = (k, label) => ({ k, label, type: 'hue', hexOnly: true, def: THEME_DEF[k] || (k === 'btnBg' ? themeHex('primary', C.site.theme || {}) : '#ffffff') });
+      const FN = [['', 'Automatic'], ...Object.keys(FONTS).map(f => [f, f])];
+      return `<div class="panel"><h3>${L('Colors and fonts')}</h3><p class="mute small" style="margin:-4px 0 12px">${L('These apply to the whole website. Empty = the original look.')}</p>
+       <div class="hgrid">${fields([HU('primary', 'Main color'), HU('accent', 'Accent'), HU('text', 'Text'), HU('muted', 'Secondary text'), HU('bg', 'Page background'), HU('card', 'Cards and header'), HU('dark', 'Dark band'), HU('btnBg', 'Button color'), HU('btnText', 'Button text'),
+        { k: 'btnShape', label: 'Button shape', type: 'select', opts: [['', 'Rounded (original)'], ['0', 'Square corners'], ['6', 'Slightly rounded'], ['99', 'Pill']] }, { k: 'font', label: 'Text font', type: 'select', opts: FN }, { k: 'headFont', label: 'Heading font', type: 'select', opts: FN }], ['site', 'theme'])}</div>
+       ${C.site.theme ? `<button class="mini" type="button" data-hue="" ${dp(['site', 'theme'])} style="margin-top:12px">${L('Back to the original colors and fonts')}</button>` : ''}</div>
+      <div class="panel"><h3>${L('Contacts')}</h3>${fields([{ k: 'phone', label: 'Phone' }, { k: 'email', label: 'Email' }, { k: 'address', label: 'Address' }], ['site'])}</div>
       <div class="panel"><h3>${L('Brand')}</h3>${fields([{ k: 'brandName', label: 'Company name' }, { k: 'logo', label: 'Logo', type: 'image' }, { k: 'catalogPdf', label: 'Catalog PDF', type: 'file' }, { k: 'colorNote', label: 'Note about colors' }], ['site'])}</div>
       <div class="panel"><h3>${L('Top menu')}</h3>${field({ k: 'nav', label: '', type: 'list', addLabel: 'Add menu link', item: { label: 'Page', href: 'index.html' }, fields: LINK }, ['site'])}
        <div style="margin-top:12px">${field({ k: 'quoteButton', label: 'Button on the right', type: 'obj', fields: LINK }, ['site'])}</div></div>
@@ -708,7 +756,7 @@ function bestMatch(list, msg) {
   let best = null, score = 0;
   const texts = [plain(msg.node), plain(msg.text)].filter(Boolean);
   for (const [p, v] of list) {
-    if (HIDDEN_KEYS.test(String(p[p.length - 1]))) continue;
+    if (HIDDEN_KEYS.test(String(p[p.length - 1])) || p.includes('look') || p[1] === 'theme') continue;
     let s = 0;
     if (msg.src && v === msg.src) s = 2000;
     else {

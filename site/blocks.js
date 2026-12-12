@@ -5,10 +5,64 @@
 const BLOCK = {};
 const BLOCK_INIT = {};
 // Spacing: first block gets top space; tinted blocks get a background; others sit close to the block above unless "spaced".
-const secStyle = b => b._first && b.type !== 'hero' ? ' style="padding-top:36px"'
-  : b.background ? ' style="background:var(--card);border-top:1px solid var(--line);border-bottom:1px solid var(--line)"'
-  : b.spaced || b.type === 'hero' || b.type === 'install' ? '' : ' style="padding-top:0"';
-const sec = (b, inner, extra = '') => `<section${b.anchor ? ` id="${esc(b.anchor)}"` : ''}${extra}${secStyle(b)}>${inner}</section>`;
+const secStyle = b => b._first && b.type !== 'hero' ? 'padding-top:36px'
+  : b.background ? 'background:var(--card);border-top:1px solid var(--line);border-bottom:1px solid var(--line)'
+  : b.spaced || b.type === 'hero' || b.type === 'install' ? '' : 'padding-top:0';
+
+/* Own style of a block (b.look) and of an element (e.look); only known values reach the page.
+   block:   { bg, color: color, bgImage, shade: 0–90, pt, pb: none|s|m|l|xl, align: left|center|right, full }
+   element: { color, color2, bg: color, size: px, weight, align, radius: px, width: %, ratio, btn: s|l } */
+const PADS = { none: '0', s: 'clamp(16px,3vw,28px)', m: 'clamp(32px,5vw,56px)', l: 'clamp(48px,7vw,88px)', xl: 'clamp(64px,10vw,140px)' };
+const boxed = b => b.type === 'band' || b.type === 'contact' || (b.type === 'text' && !!b.card); // the block is a panel: its background belongs to the panel
+const lookOf = x => x.look && typeof x.look === 'object' ? x.look : {};
+const num = (v, lo, hi) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null;
+const bgUrl = u => { u = src(u); return u && !/[\s'"()\\&]/.test(u) ? u : ''; };
+function blockLook(b) {
+  const k = lookOf(b), img = bgUrl(k.bgImage), bg = colorCss(k.bg), shade = num(k.shade, 0, 90) ?? 40, fill = [], cls = [];
+  if (bg) fill.push(`background:${bg}`);
+  if (img) fill.push(`background:linear-gradient(rgba(0,0,0,${shade / 100}),rgba(0,0,0,${shade / 100})),url(${img}) center/cover`);
+  // Text color: chosen, or picked so that it can be read on the new background.
+  const dark = img ? shade >= 30 : bg ? isDark(k.bg) : null, usual = b.type === 'band';
+  const color = colorCss(k.color) || (dark === null || dark === usual ? '' : dark ? '#ffffff' : 'var(--ink0)'), light = colorCss(k.color) ? !isDark(k.color) : dark;
+  const out = [];
+  if (color) { out.push(`--ink:${color}`, `--mute:color-mix(in srgb,${color} 78%,transparent)`, 'color:var(--ink)'); cls.push('tx'); if (light) cls.push('lt'); }
+  if (fill.length && !boxed(b) && !PADS[k.pt]) out.push(`padding-top:${PADS.l}`);
+  if (PADS[k.pt]) out.push(`padding-top:${PADS[k.pt]}`);
+  if (PADS[k.pb]) out.push(`padding-bottom:${PADS[k.pb]}`);
+  if (['left', 'center', 'right'].includes(k.align)) cls.push('al-' + k.align[0]);
+  if (k.full) cls.push('fw');
+  return { section: [...(boxed(b) ? [] : fill), ...out].join(';'), box: boxed(b) ? fill.join(';') : '', cls: cls.join(' ') };
+}
+const sec = (b, inner, extra = '') => {
+  const k = blockLook(b), cls = [extra, k.cls].filter(Boolean).join(' '), st = [secStyle(b), k.section].filter(Boolean).join(';');
+  return `<section${b.anchor ? ` id="${esc(b.anchor)}"` : ''}${cls ? ` class="${cls}"` : ''}${st ? ` style="${st}"` : ''}>${inner}</section>`;
+};
+const TEXT_KINDS = ['label', 'title', 'subtitle', 'text', 'link', 'list', 'badges', 'address'];
+function elemLook(e) { // CSS of one element
+  const k = lookOf(e), out = [], color = colorCss(k.color), bg = colorCss(k.bg), px = num(k.size, 10, 140), radius = num(k.radius, 0, 99), w = num(k.width, 10, 100);
+  if (TEXT_KINDS.includes(e.kind)) {
+    if (color) out.push(`color:${color}`, `--mute:${color}`); if (color && e.kind === 'link') out.push(`--acc:${color}`);
+    if (px) out.push(`font-size:${px <= 20 ? px + 'px' : `clamp(${Math.max(18, Math.round(px * .6))}px,${+(px / 12.8).toFixed(2)}vw,${px}px)`}`); // large sizes shrink on phones
+    if ([400, 500, 600, 700, 800].includes(k.weight)) out.push(`font-weight:${k.weight}`);
+    if (['left', 'center', 'right'].includes(k.align)) { out.push(`text-align:${k.align}`, `justify-content:${{ left: 'flex-start', center: 'center', right: 'flex-end' }[k.align]}`); if (k.align !== 'left') out.push('max-width:none'); }
+  } else if (GROUP[e.kind] === 'cta') {
+    const ghost = e.style === 'outline' || e.kind === 'email';
+    if (bg) out.push(ghost ? `--card:${bg}` : `--btn:${bg};--btn2:color-mix(in srgb,${bg} 84%,#000)`);
+    if (color || bg) out.push(`color:${color || readable(k.bg)}`); if (ghost && color) out.push(`border-color:${color}`);
+    if (radius != null) out.push(`border-radius:${radius}px`);
+  } else if (e.kind === 'card' || e.kind === 'choice') {
+    const c = color || (bg ? (isDark(k.bg) ? '#ffffff' : 'var(--ink0)') : '');
+    if (bg) out.push(`background:${bg}`, 'border-color:transparent'); if (c) out.push(`--ink:${c}`, `--mute:color-mix(in srgb,${c} 78%,transparent)`, 'color:var(--ink)'); if (c && (color || isDark(k.bg))) out.push(`--acc:${c}`);
+    if (radius != null) out.push(`border-radius:${radius}px`);
+  } else if (e.kind === 'image') {
+    if (radius != null) out.push(`border-radius:${radius}px`);
+    if (w) out.push(`width:${w}%`); if (w && w < 100) out.push('margin-left:auto', 'margin-right:auto');
+    if (k.ratio === 'auto') out.push('aspect-ratio:auto', 'height:auto'); else if (/^(16\/9|3\/2|4\/3|1\/1|3\/4)$/.test(k.ratio)) out.push(`aspect-ratio:${k.ratio}`, 'object-fit:cover');
+  }
+  return out.join(';');
+}
+// Adds CSS to the first tag of a piece of HTML.
+const addStyle = (html, css) => css ? html.replace(/^<(\w+)([^>]*)>/, (m, tag, at) => / style="/.test(at) ? `<${tag}${at.replace(/ style="([^"]*)"/, (x, old) => ` style="${old.replace(/;$/, '')};${css}"`)}>` : `<${tag}${at} style="${css}">`) : html;
 const btns = (list, cls = 'cta') => (list || []).filter(x => x && x.label).length
   ? `<div class="${cls}">${list.filter(x => x && x.label).map(x => `<a class="btn${x.style === 'outline' ? ' ghost' : ''}" href="${href(x.href)}"${/\.pdf$/i.test(x.href || '') ? ' target="_blank" rel="noopener"' : ''}>${esc(x.label)}</a>`).join('')}</div>` : '';
 const head = b => (b.title || b.text || b.linkLabel)
@@ -20,11 +74,12 @@ const head = b => (b.title || b.text || b.linkLabel)
    Neighbouring buttons, choice cards and cards share one row (a "group"). data-e="column.index" marks each element for the admin preview. */
 const pdf = u => /\.pdf$/i.test(u || '') ? ' target="_blank" rel="noopener"' : '';
 const GROUP = { button: 'cta', call: 'cta', email: 'cta', choice: 'paths', card: 'cards' };
+const btnSize = e => ({ s: ' b-s', l: ' b-l' })[lookOf(e).btn] || '';
 const EL = {
   label: (e, b, at) => e.text ? `<div class="eyebrow"${at}${b.type === 'band' ? ' style="color:var(--mint)"' : ''}>${esc(e.text)}</div>` : '',
   title(e, b, at, c) {
     const tag = b.type === 'hero' && c.firstTitle ? 'h1' : b.type === 'imageText' || b.type === 'contact' ? 'h3' : 'h2';
-    return e.text || e.accent ? `<${tag}${at}${b.type === 'text' ? ` style="font-size:${b.card ? 24 : 32}px"` : ''}>${esc(e.text)}${e.accent ? ` <span class="acc">${esc(e.accent)}</span>` : ''}</${tag}>` : '';
+    return e.text || e.accent ? `<${tag}${at}${b.type === 'text' ? ` style="font-size:${b.card ? 24 : 32}px"` : ''}>${esc(e.text)}${e.accent ? ` <span class="acc"${colorCss(lookOf(e).color2) ? ` style="color:${colorCss(lookOf(e).color2)}"` : ''}>${esc(e.accent)}</span>` : ''}</${tag}>` : '';
   },
   subtitle: (e, b, at) => e.text ? `<p class="sub"${at}>${esc(e.text)}</p>` : '',
   text(e, b, at, c) {
@@ -40,9 +95,9 @@ const EL = {
   link: (e, b, at, c) => { if (!e.text) return ''; const a = `<a class="link"${c.head ? at : ''} href="${href(e.href)}"${pdf(e.href)}>${esc(e.text)}</a>`; return c.head ? a : `<p${at} style="margin:12px 0 0">${a}</p>`; },
   image: (e, b, at) => !e.src ? '' : b.type === 'hero' ? `<img class="hero-img"${at} src="${src(e.src)}" alt="${esc(e.alt || '')}" fetchpriority="high">`
     : `<img${at} src="${src(e.src)}" alt="${esc(e.alt || '')}" class="card" style="padding:12px;background:#fff;width:100%" loading="lazy">`,
-  button: (e, b, at) => e.label ? `<a class="btn${e.style === 'outline' ? ' ghost' : ''}"${at} href="${href(e.href)}"${pdf(e.href)}>${esc(e.label)}</a>` : '',
-  call: (e, b, at) => `<a class="btn"${at} href="tel:${CONFIG.tel}">${esc(e.label || 'Call')} ${esc(CONFIG.phone)}</a>`,
-  email: (e, b, at) => `<a class="btn ghost"${at} href="mailto:${esc(CONFIG.email)}">${esc(e.label || 'Email us')}</a>`,
+  button: (e, b, at) => e.label ? `<a class="btn${e.style === 'outline' ? ' ghost' : ''}${btnSize(e)}"${at} href="${href(e.href)}"${pdf(e.href)}>${esc(e.label)}</a>` : '',
+  call: (e, b, at) => `<a class="btn${btnSize(e)}"${at} href="tel:${CONFIG.tel}">${esc(e.label || 'Call')} ${esc(CONFIG.phone)}</a>`,
+  email: (e, b, at) => `<a class="btn ghost${btnSize(e)}"${at} href="mailto:${esc(CONFIG.email)}">${esc(e.label || 'Email us')}</a>`,
   choice: (e, b, at) => `<a class="card${e.style === 'tinted' ? ' pro' : ''}"${at} href="${href(e.href)}"><span class="eyebrow">${esc(e.eyebrow)}</span><b>${esc(e.title)}</b><span class="go">${esc(e.link)}</span></a>`,
   card: (e, b, at) => b.variant === 'info'
     ? `<div class="card pad"${at}${e.anchor ? ` id="${esc(e.anchor)}"` : ''}>${e.title ? `<h2 style="font-size:24px">${esc(e.title)}</h2>` : ''}<p class="mute" style="margin-top:10px">${md(e.text, true)}</p></div>`
@@ -54,13 +109,13 @@ const EL = {
 // Phone order: elements may carry 'mo' (a number). If any element of a block has it, phones show the block as one list in that order.
 // An element without its own number stays after the element before it. Groups and the section heading move as one piece.
 const phoneOrder = b => { const all = b.cols.flat(); if (!all.some(e => Number.isInteger(e.mo))) return null; let last = 0; return new Map(all.map(e => [e, last = Number.isInteger(e.mo) ? e.mo : last])); };
-const withOrder = (html, n) => html.replace(/^<(\w+)([^>]*)>/, (m, tag, at) => / style="/.test(at) ? `<${tag}${at.replace(' style="', ` style="--mo:${n};`)}>` : `<${tag}${at} style="--mo:${n}">`);
+const withOrder = (html, n) => addStyle(html, `--mo:${n}`);
 const HEAD_KINDS = ['label', 'title', 'text', 'link'];
 function column(b, c, order) { // HTML of one column
   const hasLabel = b.cols.flat().some(e => e.kind === 'label' && e.text && !e.hidden);
   const list = b.cols[c].map((e, i) => ({ e, at: ` data-e="${c}.${i}"` })).filter(x => !x.e.hidden && EL[x.e.kind]);
   let out = '', i = 0, firstTitle = b.cols.findIndex(x => x.some(e => e.kind === 'title' && !e.hidden)) === c;
-  const one = (x, ctx = {}) => { let h = EL[x.e.kind](x.e, b, x.at, { hasLabel, firstTitle, ...ctx }); if (x.e.kind === 'title') firstTitle = false; if (order && h) h = withOrder(h, order.get(x.e)); return h; };
+  const one = (x, ctx = {}) => { let h = EL[x.e.kind](x.e, b, x.at, { hasLabel, firstTitle, ...ctx }); if (x.e.kind === 'title') firstTitle = false; if (h && x.e.look) h = addStyle(h, elemLook(x.e)); if (order && h) h = withOrder(h, order.get(x.e)); return h; };
   const min = xs => Math.min(...xs.map(x => order.get(x.e))), unit = (h, xs) => order && h ? withOrder(h, min(xs)) : h;
   const run = test => { const r = []; while (i < list.length && test(list[i].e)) r.push(list[i++]); return r; };
   if (b.type === 'cards') { // section heading: label, title and text on the left, link on the right
@@ -79,12 +134,12 @@ function column(b, c, order) { // HTML of one column
 const only = (b, c, kind) => { const l = b.cols[c].filter(e => !e.hidden); return l.length > 0 && l.every(e => e.kind === kind); };
 // The box that holds the columns: cw-* = column widths, one = the other column is empty, mo = own order on phones.
 function box(b, cls, style = '') {
-  const order = phoneOrder(b), cols = b.cols.map((_, c) => column(b, c, order));
+  const order = phoneOrder(b), cols = b.cols.map((_, c) => column(b, c, order)); style = [style, blockLook(b).box].filter(Boolean).join(';'); if (boxed(b)) cls += ' bx';
   return `<div class="${cls}${b.split === '3-2' ? ' cw-32' : b.split === '2-3' ? ' cw-23' : ''}${cols.length === 2 && cols.some(x => !x) ? ' one' : ''}${order ? ' mo' : ''}"${style ? ` style="${style}"` : ''}>${
     cols.map((h, c) => `<div class="col${only(b, c, 'image') ? ' col-img' : ''}" data-c="${c}">${h}</div>`).join('')}</div>`;
 }
 
-BLOCK.hero = b => sec(b, box(b, 'wrap hero-g'), ' class="hero"');
+BLOCK.hero = b => sec(b, box(b, 'wrap hero-g'), 'hero');
 BLOCK.cards = b => sec(b, box(b, 'wrap'));
 BLOCK.band = b => sec(b, `<div class="wrap">${box(b, 'band')}</div>`);
 BLOCK.imageText = b => sec(b, box(b, 'wrap g2', 'align-items:center'));

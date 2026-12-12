@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { gunzipSync } from 'node:zlib';
-import { migratePages, pagesError } from './page-model.mjs';
+import { migratePages, pagesError, themeError } from './page-model.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = join(ROOT, 'site');
@@ -142,6 +142,7 @@ function validateContent(key, v) {
   if (key === 'calculator') { const w = Number(v.sectionWidth), e = Number(v.extraPercent ?? 0);
     if (!(w > 0 && w <= 50)) bad('Section width must be between 0 and 50 ft.'); if (!(e >= 0 && e <= 100)) bad('Extra must be 0–100%.'); }
   if (key === 'site' && (typeof v.phone !== 'string' || typeof v.email !== 'string' || !Array.isArray(v.nav))) bad('Phone, email and menu are required.');
+  if (key === 'site') { const e = themeError(v.theme); if (e) bad(e); }
   if (key === 'catalog') {
     for (const k of ['colors', 'categories', 'styles', 'components']) if (!Array.isArray(v[k])) bad(`Catalog is missing ${k}.`);
     if (!obj(v.gates) || !Array.isArray(v.gates.kits) || !Array.isArray(v.gates.frames)) bad('Catalog is missing gates.');

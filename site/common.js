@@ -65,6 +65,38 @@ function md(s, inline) {
   }).join('');
 }
 const T = k => (CONTENT.texts || {})[k] ?? '';
+/* ---------- theme (Site settings → Colors and fonts) ----------
+   CONTENT.site.theme = { primary, accent, text, muted, bg, card, dark, btnBg, btnText: '#rrggbb', btnShape, font, headFont }. Empty = the original look.
+   Block and element colors are '#rrggbb' or a theme color '@name' (it follows the theme). */
+const THEME_DEF = { primary: '#1f6b4f', accent: '#7fdcb4', text: '#1c2220', muted: '#5d6964', bg: '#f6f7f5', card: '#ffffff', dark: '#1c2220' };
+const THEME_VAR = { primary: '--acc', accent: '--mint', text: '--ink0', muted: '--mute0', bg: '--bg', card: '--card', dark: '--dark' };
+const FONTS = { Onest: '400;500;600;700;800', Inter: '400;500;600;700;800', Manrope: '400;500;600;700;800', Montserrat: '400;500;600;700;800', Poppins: '400;500;600;700;800', Roboto: '400;500;600;700;800', 'Open Sans': '400;500;600;700;800',
+  Lato: '400;700;900', Nunito: '400;500;600;700;800', Oswald: '400;500;600;700', 'Playfair Display': '400;500;600;700;800', Merriweather: '400;500;600;700;800' };
+const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+const themeHex = (k, t = (CONTENT.site || {}).theme || {}) => isHex(t[k]) ? t[k] : THEME_DEF[k];
+const colorCss = v => isHex(v) ? v : typeof v === 'string' && Object.hasOwn(THEME_VAR, v.slice(1)) && v[0] === '@' ? `var(--t-${v.slice(1)})` : '';
+const colorHex = v => isHex(v) ? v : colorCss(v) ? themeHex(v.slice(1)) : '';
+const isDark = v => { const h = colorHex(v); if (!h) return false; const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b < .2; };
+const readable = bg => isDark(bg) ? '#ffffff' : '#0b1712'; // text color that can be read on this background
+function applyTheme() {
+  const t = (CONTENT.site || {}).theme || {}, v = [], has = k => isHex(t[k]), mix = (c, p, w) => `color-mix(in srgb,${c} ${p}%,${w})`;
+  for (const [k, name] of Object.entries(THEME_VAR)) if (has(k)) v.push(`${name}:${t[k]}`);
+  if (has('primary')) v.push(`--acc2:${mix(t.primary, 84, '#000')}`, `--soft:${mix(t.primary, 10, 'var(--card)')}`, `--softb:${mix(t.primary, 24, 'var(--card)')}`, `--btnt:${readable(t.primary)}`, `--acct:${readable(t.primary)}`);
+  if (has('card')) v.push(`--hdr:${mix(t.card, 92, 'transparent')}`);
+  if (has('card') || has('text')) v.push(`--line:${mix('var(--ink0)', 12, 'var(--card)')}`);
+  if (has('btnBg')) v.push(`--btn:${t.btnBg}`, `--btn2:${mix(t.btnBg, 84, '#000')}`, `--btnt:${readable(t.btnBg)}`);
+  if (has('btnText')) v.push(`--btnt:${t.btnText}`);
+  if (['0', '6', '99'].includes(t.btnShape)) v.push(`--br:${t.btnShape}px`, `--brs:${t.btnShape}px`);
+  const want = [];
+  for (const [k, name] of [['font', '--f'], ['headFont', '--fh']]) if (Object.hasOwn(FONTS, t[k] || '')) { v.push(`${name}:"${t[k]}",Onest,system-ui,sans-serif`); if (t[k] !== 'Onest') want.push(t[k]); }
+  for (const f of new Set(want)) if (!document.querySelector(`link[data-font="${f}"]`)) {
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.font = f; l.href = `https://fonts.googleapis.com/css2?family=${f.replace(/ /g, '+')}:wght@${FONTS[f]}&display=swap`; document.head.appendChild(l);
+  }
+  let st = document.getElementById('theme'); if (!st) { st = document.createElement('style'); st.id = 'theme'; document.head.appendChild(st); }
+  st.textContent = v.length ? `:root{${v.join(';')}}` : '';
+}
+if (!/admin(\.html)?$/.test(location.pathname)) applyTheme(); // the admin panel itself keeps its own look
+
 // Live preview from the admin panel: it sends the draft content to this page in an iframe.
 // The visual block editor (drag handles) is loaded only inside the admin preview, on the Pages tab.
 function loadScript(src) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
@@ -109,6 +141,7 @@ function previewListener(redraw) {
 
 /* ---------- header & footer (from CONTENT.site) ---------- */
 function renderChrome(active) {
+  applyTheme();
   const S = CONTENT.site, page = location.pathname.split('/').pop() || 'index.html';
   const LOGO = `<a class="brand" href="index.html" aria-label="${esc(S.brandName)} home"><img src="${src(S.logo)}" alt=""><span class="bt">${S.brandName === 'FenceSets' ? 'Fence<em>Sets</em>' : esc(S.brandName)}</span></a>`;
   const h = $('#hdr');

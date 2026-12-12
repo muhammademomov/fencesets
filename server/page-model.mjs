@@ -2,7 +2,7 @@
    - element blocks (hero, cards, band, imageText, text, buttons, contact):
        { type, ...look settings, split?: '3-2' | '2-3', cols: [[element, …], [element, …]] }
      'type' is the look, 'cols' holds one or two columns of elements, top to bottom.
-       element = { kind, ...its own fields, hidden?, mo? (place on phones) }
+       element = { kind, ...its own fields, hidden?, mo? (place on phones), look? (own style) }
    - widget blocks (categories, products, faq, install, contractorForm): fixed fields, filled from other sections.
    migratePages() turns the older format (fixed fields in every block) into this one. It is safe to run twice. */
 
@@ -41,7 +41,7 @@ const TO_COLS = {
   buttons: b => ({ cols: [[...title(b), ...buttons(b.buttons)]] }),
   contact: b => ({ cols: [[...title(b), ...(b.showAddress ? [el('address')] : []), ...text(b)], [el('call', { label: 'Call' }), el('email', { label: 'Email us' })]] }),
 };
-const KEEP = ['type', 'hidden', 'anchor', 'spaced', 'background', 'variant', 'columns', 'card', 'narrow']; // look settings that stay on the block
+const KEEP = ['type', 'hidden', 'anchor', 'spaced', 'background', 'variant', 'columns', 'card', 'narrow', 'look']; // look settings that stay on the block
 
 export function migrateBlock(b) {
   if (!isObj(b) || b.cols || !Object.hasOwn(TO_COLS, b.type)) return b;
@@ -60,6 +60,23 @@ export const ELEMENT_FIELDS = {
   button: ['label', 'href', 'style'], choice: ['eyebrow', 'title', 'link', 'href', 'style'], card: ['title', 'text', 'anchor'],
   badges: ['items'], list: ['items'], address: [], call: ['label'], email: ['label'],
 };
+/* Own style ("look") of blocks and elements: only these fields and values. A color is '#rrggbb' or a theme color '@name'. */
+const COLORS = ['primary', 'accent', 'text', 'muted', 'bg', 'card', 'dark'];
+const hex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+const color = v => hex(v) || (typeof v === 'string' && v[0] === '@' && COLORS.includes(v.slice(1)));
+const range = (a, b) => v => Number.isFinite(v) && v >= a && v <= b, oneOf = (...l) => v => l.includes(v);
+const BLOCK_LOOK = { bg: color, color, bgImage: v => typeof v === 'string' && (v === '' || /^(https:\/\/[^\s'"()\\&]+|\/?[\w./-]+)$/i.test(v)), shade: range(0, 90), pt: oneOf('none', 's', 'm', 'l', 'xl'), pb: oneOf('none', 's', 'm', 'l', 'xl'), align: oneOf('left', 'center', 'right'), full: oneOf(true, false) };
+const ELEMENT_LOOK = { color, color2: color, bg: color, size: range(10, 140), weight: oneOf(400, 500, 600, 700, 800), align: BLOCK_LOOK.align, radius: range(0, 99), width: range(10, 100), ratio: oneOf('auto', '16/9', '3/2', '4/3', '1/1', '3/4'), btn: oneOf('s', 'l') };
+const badLook = (look, rules) => { if (look === undefined) return ''; if (!isObj(look)) return 'Invalid style.'; const k = Object.keys(look).find(k => !Object.hasOwn(rules, k) || !rules[k](look[k])); return k ? `Invalid style value: ${k.slice(0, 20)}.` : ''; };
+/* Site theme (site.theme): colors and fonts. Returns an error text or ''. */
+export function themeError(t) {
+  if (t === undefined) return '';
+  if (!isObj(t)) return 'Invalid theme.';
+  for (const [k, v] of Object.entries(t)) {
+    if ([...COLORS, 'btnBg', 'btnText'].includes(k) ? !hex(v) : k === 'btnShape' ? !['0', '6', '99'].includes(v) : k === 'font' || k === 'headFont' ? typeof v !== 'string' || !/^[A-Za-z ]{2,30}$/.test(v) : true) return `Invalid theme value: ${k.slice(0, 20)}.`;
+  }
+  return '';
+}
 /* Returns an error text, or '' when the pages are fine. */
 export function pagesError(v) {
   if (!isObj(v)) return 'Invalid content.';
@@ -67,12 +84,14 @@ export function pagesError(v) {
     if (!/^[a-z0-9-]{1,40}$/.test(k) || !isObj(pg) || !Array.isArray(pg.blocks)) return 'Invalid page.';
     for (const b of pg.blocks) {
       if (!isObj(b) || typeof b.type !== 'string') return 'Each block needs a type.';
+      const bl = badLook(b.look, BLOCK_LOOK); if (bl) return bl;
       if (b.cols === undefined) continue;
       if (!Object.hasOwn(TO_COLS, b.type)) return `Block "${b.type}" cannot hold elements.`;
       if (!Array.isArray(b.cols) || b.cols.length < 1 || b.cols.length > 2 || !b.cols.every(Array.isArray)) return 'A block needs one or two columns.';
       if (b.split != null && !['', '3-2', '2-3'].includes(b.split)) return 'Invalid column widths.';
       for (const e of b.cols.flat()) {
         if (!isObj(e) || typeof e.kind !== 'string' || !Object.hasOwn(ELEMENT_FIELDS, e.kind)) return `Unknown element: ${isObj(e) ? String(e.kind).slice(0, 40) : typeof e}.`;
+        const l = badLook(e.look, ELEMENT_LOOK); if (l) return l;
         if (e.mo !== undefined && !(Number.isInteger(e.mo) && e.mo >= 0 && e.mo < 1000)) return 'Invalid phone order.';
         for (const f of ELEMENT_FIELDS[e.kind]) {
           if (e[f] == null) continue;
