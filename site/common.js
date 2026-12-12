@@ -126,7 +126,6 @@ function previewListener(redraw) {
   const target = t => t.closest('img,video,h1,h2,h3,h4,p,li,summary,a,button,b,span,label,small') || t;
   document.addEventListener('mouseover', e => { if (hov) hov.classList.remove('fs-hov'); hov = null; if (e.target.closest('.fs-bt,#fs-eb')) return; hov = target(e.target); hov.classList.add('fs-hov'); });
   document.addEventListener('click', e => {
-    if (e.target.closest('.menu-b')) return; // the phone menu opens in the preview too
     const bar = e.target.closest('.fs-bt');
     if (bar) { e.preventDefault(); e.stopPropagation(); return window.parent.postMessage({ type: 'fs-select', block: +bar.parentElement.dataset.b }, location.origin); }
     const el = target(e.target); if (el.closest('details') && el.tagName === 'SUMMARY') { e.preventDefault(); el.parentElement.open = !el.parentElement.open; }
@@ -140,16 +139,17 @@ function previewListener(redraw) {
   window.parent.postMessage({ type: 'fs-preview-ready' }, location.origin);
 }
 
-/* ---------- phone menu: the button in the header opens the list of pages ---------- */
-function openMenu(on) {
-  const h = $('#hdr'), b = h && h.querySelector('.menu-b'); if (!b) return;
-  h.classList.toggle('open', on); b.setAttribute('aria-expanded', on); b.setAttribute('aria-label', on ? 'Close menu' : 'Menu');
-}
-document.addEventListener('click', e => {
-  const open = !!$('#hdr.open'), b = e.target.closest('.menu-b');
-  if (b) openMenu(!open); else if (open && (!e.target.closest('#hdr') || e.target.closest('a'))) openMenu(false);
-});
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#hdr.open')) { openMenu(false); $('.menu-b').focus(); } });
+/* ---------- icons of the phone menu (a bar at the bottom); an unknown page gets the last one ---------- */
+const NAV_ICONS = [
+  [/^index\.html/, '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>'],
+  [/^diy\.html/, '<path d="M14.5 6.5a4 4 0 0 1 5-1.2l-2.6 2.6 1.2 1.2 2.6-2.6a4 4 0 0 1-5.4 5L8.500 18.300a1.900 1.900 0 0 1-2.800-2.800l6.800-6.800a4 4 0 0 1 2-2.200z"/>'],
+  [/^contractors\.html/, '<path d="M3 17h18v2H3zM5 17v-2a7 7 0 0 1 14 0v2M10 8.300V5h4v3.300M10 8.300V12M14 8.300V12"/>'],
+  [/^support\.html/, '<path d="M4 5h16v11h-8l-4 4v-4H4zM8 9h8M8 12h5"/>'],
+  [/^(shop|gates|product)\.html/, '<path d="M5 20V7l2-2 2 2v13M10.500 20V7l1.500-2 1.500 2v13M15 20V7l2-2 2 2v13M3 10h18M3 16h18"/>'],
+  [/^calculator\.html/, '<path d="M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/>'],
+  [/./, '<path d="M5 6h14M5 12h14M5 18h14"/>'],
+];
+const navIcon = u => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_ICONS.find(([r]) => r.test(u || '-'))[1]}</svg>`;
 
 /* ---------- header & footer (from CONTENT.site) ---------- */
 function renderChrome(active) {
@@ -158,10 +158,8 @@ function renderChrome(active) {
   const LOGO = `<a class="brand" href="index.html" aria-label="${esc(S.brandName)} home"><img src="${src(S.logo)}" alt=""><span class="bt">${S.brandName === 'FenceSets' ? 'Fence<em>Sets</em>' : esc(S.brandName)}</span></a>`;
   const h = $('#hdr');
   if (h) h.innerHTML = `<div class="wrap hbar">${LOGO}
-  <nav class="nav" id="menu" aria-label="Main">${(S.nav || []).map(n => `<a href="${href(n.href)}"${n.href === page || n.href.replace('.html', '') === active ? ' aria-current="page"' : ''}>${esc(n.label)}</a>`).join('')}</nav>
-  ${S.quoteButton && S.quoteButton.label ? `<a class="btn sm qbtn" href="${href(S.quoteButton.href)}"${active === 'quote' ? ' aria-current="page"' : ''}>${esc(S.quoteButton.label)}</a>` : ''}
-  <button class="menu-b" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><i></i></button></div>`;
-  openMenu(false);
+  <nav class="nav" aria-label="Main">${(S.nav || []).map(n => `<a href="${href(n.href)}"${n.href === page || n.href.replace('.html', '') === active ? ' aria-current="page"' : ''}>${navIcon(n.href)}${esc(n.label)}</a>`).join('')}</nav>
+  ${S.quoteButton && S.quoteButton.label ? `<a class="btn sm qbtn" href="${href(S.quoteButton.href)}"${active === 'quote' ? ' aria-current="page"' : ''}>${esc(S.quoteButton.label)}</a>` : ''}</div>`;
   const f = $('#ftr');
   if (f) f.innerHTML = `<div class="wrap fgrid">
   <div>${LOGO}<p class="mute small" style="margin-top:12px">${md(S.footerAbout, true)}</p>
