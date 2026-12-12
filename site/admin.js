@@ -56,7 +56,7 @@ const NAV = [
 function shell() {
   document.documentElement.lang = LANG;
   $('#app').innerHTML = `<div class="ad"><aside class="ad-side">
-   <a class="brand" href="index.html" target="_blank" rel="noopener"><img src="img/logo.svg" alt=""><span>FenceSets</span></a>
+   <a class="brand" href="index.html" target="_blank" rel="noopener"><img src="img/logo.svg?v=2" alt=""><span>FenceSets</span></a>
    ${NAV.map(([g, items]) => `<div class="grp">${L(g)}</div>${items.map(([k, t]) => `<button class="nv" data-go="${k}" aria-current="${k === cur}">${L(t)}<span class="cnt" id="n-${k}" hidden></span></button>`).join('')}`).join('')}
    <div class="foot">${langSwitch()}<span>${esc(ME.name || ME.email)}<br><span style="opacity:.7">${ME.owner ? L('Owner') : L('Staff')}</span></span><a href="index.html" target="_blank" rel="noopener">${L('Open website')}</a><button type="button" id="out">${L('Sign out')}</button></div>
   </aside><div class="ad-main"><div class="ad-top"><div><h1 id="ttl"></h1><div class="sub" id="sub"></div></div><div class="savebar" id="savebar"></div></div><div id="pane"></div></div></div>`;

@@ -568,9 +568,11 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.pdf': 'application/pdf', '.mp4': 'video/mp4', '.ico': 'image/x-icon' };
 TYPES['.gif'] = 'image/gif';
 function sendFile(req, res, file, cache) {
-  const size = statSync(file).size, type = TYPES[extname(file).toLowerCase()] || 'application/octet-stream';
-  const h = { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Accept-Ranges': 'bytes', 'Cache-Control': cache };
-  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+  const st = statSync(file), size = st.size, etag = `"${size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`, type = TYPES[extname(file).toLowerCase()] || 'application/octet-stream';
+  const h = { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Accept-Ranges': 'bytes', 'Cache-Control': cache, ETag: etag };
+  // the browser keeps a copy and asks whether it is still the same: "304" = yes, nothing is downloaded again
+  if (String(req.headers['if-none-match'] || '').split(',').some(x => x.trim().replace(/^W\//, '') === etag)) { res.writeHead(304, { 'Cache-Control': cache, ETag: etag }); return res.end(); }
+  const range = req.headers['if-range'] && req.headers['if-range'] !== etag ? null : /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
   if (range && (range[1] || range[2])) { // video players ask for parts of the file
     let start = range[1] ? Number(range[1]) : size - Number(range[2]), end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
     if (start < 0) start = 0;
@@ -597,7 +599,7 @@ function serveStatic(req, res, url) {
   const file = normalize(join(SITE, rel));
   if (!file.startsWith(SITE + sep) || rel.split('/').some(s => s.startsWith('.'))) { res.writeHead(404); return res.end('Not found'); }
   if (!existsSync(file) || !statSync(file).isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
-  sendFile(req, res, file, /\.(jpg|png|webp|svg|mp4|pdf)$/.test(file) ? 'public, max-age=86400' : 'no-cache');
+  sendFile(req, res, file, 'no-cache'); // always checked with the server, so a replaced logo, photo or PDF is seen at once
 }
 
 export const server = http.createServer(async (req, res) => {

@@ -259,3 +259,12 @@ test('odd addresses like // do not crash the server', async () => {
   });
   assert.equal((await fetch(base + '/api/health')).status, 200);
 });
+
+test('replaced pictures are seen at once: files are revalidated, unchanged ones answer 304', async () => {
+  const r = await fetch(base + '/img/logo.svg'); const etag = r.headers.get('etag'); await r.arrayBuffer();
+  assert.equal(r.status, 200); assert.equal(r.headers.get('cache-control'), 'no-cache'); assert.ok(etag);
+  assert.equal((await fetch(base + '/img/logo.svg?v=2', { headers: { 'If-None-Match': etag } })).status, 304);
+  const old = await fetch(base + '/img/logo.svg', { headers: { 'If-None-Match': '"old"' } }); await old.arrayBuffer(); assert.equal(old.status, 200);
+  const part = await fetch(base + '/install-guide.mp4', { headers: { Range: 'bytes=0-99' } });
+  assert.equal(part.status, 206); assert.equal((await part.arrayBuffer()).byteLength, 100);
+});
