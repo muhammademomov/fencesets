@@ -45,7 +45,7 @@ function drawItem(){
   <div><b>${esc(it.name)}</b><div class="small mute">${esc(it.detail||'')} · ${it.sku}</div>
   ${it.colorRequired?`<label class="small" style="display:block;margin-top:8px">Board color * <select id="col" style="width:auto;margin-left:6px"><option value="">Choose…</option>${CATALOG.colors.map(c=>`<option${c.name===color?' selected':''}>${c.name}</option>`).join('')}</select></label>`:''}
   <div class="small" style="margin-top:8px">Price: ${Prices.label(it.sku)}</div></div>
-  <div class="qty"><button type="button" data-d="-1" aria-label="Decrease quantity">−</button><input id="qty" type="number" min="1" max="9999" value="${qty}" aria-label="Quantity"><button type="button" data-d="1" aria-label="Increase quantity">+</button></div></div>
+  <div class="qty"><button type="button" data-d="-1" aria-label="Decrease quantity">−</button><input id="qty" type="number" inputmode="numeric" min="1" max="9999" value="${qty}" aria-label="Quantity"><button type="button" data-d="1" aria-label="Increase quantity">+</button></div></div>
   ${it.kind==='gate'?'<p class="warn small" style="margin-top:10px">Gate posts are not included in gate kits. Ask us about posts in the message.</p>':''}`;
 }
 $('#item').addEventListener('click',e=>{const d=e.target.closest('[data-d]');if(d){qty=Math.max(1,Math.min(9999,qty+(+d.dataset.d)));$('#qty').value=qty}});

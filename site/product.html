@@ -78,6 +78,9 @@ function render(){
 function bind(){
  $('#hSel').onclick=e=>{const b=e.target.closest('[data-h]');if(!b)return;h=+b.dataset.h;history.replaceState(null,'',`product.html?style=${s.id}&h=${h}`);const y=scrollY;render();scrollTo(0,y);track('select_height',{sku:V().sku})};
  $('.thumbs').onclick=e=>{const b=e.target.closest('[data-g]');if(!b)return;$('#gMain').src=b.dataset.g;$$('.thumbs button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
+ let sx=0,sy=0;const gm=$('#gMain'); // phones: swipe the photo
+ gm.ontouchstart=e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY};
+ gm.ontouchend=e=>{const t=e.changedTouches[0],dx=t.clientX-sx,l=$$('.thumbs button');if(Math.abs(dx)<40||Math.abs(dx)<2*Math.abs(t.clientY-sy))return;const n=l[l.findIndex(x=>x.getAttribute('aria-pressed')==='true')+(dx<0?1:-1)];if(n)n.click()};
  $$('[data-d]').forEach(b=>b.onclick=()=>{const i=$('#qty');i.value=Math.max(1,Math.min(9999,(+i.value||1)+(+b.dataset.d)))});
  $('#add').onclick=add;$('#add2').onclick=add;
 }

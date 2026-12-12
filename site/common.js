@@ -126,6 +126,7 @@ function previewListener(redraw) {
   const target = t => t.closest('img,video,h1,h2,h3,h4,p,li,summary,a,button,b,span,label,small') || t;
   document.addEventListener('mouseover', e => { if (hov) hov.classList.remove('fs-hov'); hov = null; if (e.target.closest('.fs-bt,#fs-eb')) return; hov = target(e.target); hov.classList.add('fs-hov'); });
   document.addEventListener('click', e => {
+    if (e.target.closest('.menu-b')) return; // the phone menu opens in the preview too
     const bar = e.target.closest('.fs-bt');
     if (bar) { e.preventDefault(); e.stopPropagation(); return window.parent.postMessage({ type: 'fs-select', block: +bar.parentElement.dataset.b }, location.origin); }
     const el = target(e.target); if (el.closest('details') && el.tagName === 'SUMMARY') { e.preventDefault(); el.parentElement.open = !el.parentElement.open; }
@@ -139,6 +140,17 @@ function previewListener(redraw) {
   window.parent.postMessage({ type: 'fs-preview-ready' }, location.origin);
 }
 
+/* ---------- phone menu: the button in the header opens the list of pages ---------- */
+function openMenu(on) {
+  const h = $('#hdr'), b = h && h.querySelector('.menu-b'); if (!b) return;
+  h.classList.toggle('open', on); b.setAttribute('aria-expanded', on); b.setAttribute('aria-label', on ? 'Close menu' : 'Menu');
+}
+document.addEventListener('click', e => {
+  const open = !!$('#hdr.open'), b = e.target.closest('.menu-b');
+  if (b) openMenu(!open); else if (open && (!e.target.closest('#hdr') || e.target.closest('a'))) openMenu(false);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#hdr.open')) { openMenu(false); $('.menu-b').focus(); } });
+
 /* ---------- header & footer (from CONTENT.site) ---------- */
 function renderChrome(active) {
   applyTheme();
@@ -146,8 +158,10 @@ function renderChrome(active) {
   const LOGO = `<a class="brand" href="index.html" aria-label="${esc(S.brandName)} home"><img src="${src(S.logo)}" alt=""><span class="bt">${S.brandName === 'FenceSets' ? 'Fence<em>Sets</em>' : esc(S.brandName)}</span></a>`;
   const h = $('#hdr');
   if (h) h.innerHTML = `<div class="wrap hbar">${LOGO}
-  <nav class="nav" aria-label="Main">${(S.nav || []).map(n => `<a href="${href(n.href)}"${n.href === page || n.href.replace('.html', '') === active ? ' aria-current="page"' : ''}>${esc(n.label)}</a>`).join('')}</nav>
-  ${S.quoteButton && S.quoteButton.label ? `<a class="btn sm qbtn" href="${href(S.quoteButton.href)}"${active === 'quote' ? ' aria-current="page"' : ''}>${esc(S.quoteButton.label)}</a>` : ''}</div>`;
+  <nav class="nav" id="menu" aria-label="Main">${(S.nav || []).map(n => `<a href="${href(n.href)}"${n.href === page || n.href.replace('.html', '') === active ? ' aria-current="page"' : ''}>${esc(n.label)}</a>`).join('')}</nav>
+  ${S.quoteButton && S.quoteButton.label ? `<a class="btn sm qbtn" href="${href(S.quoteButton.href)}"${active === 'quote' ? ' aria-current="page"' : ''}>${esc(S.quoteButton.label)}</a>` : ''}
+  <button class="menu-b" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><i></i></button></div>`;
+  openMenu(false);
   const f = $('#ftr');
   if (f) f.innerHTML = `<div class="wrap fgrid">
   <div>${LOGO}<p class="mute small" style="margin-top:12px">${md(S.footerAbout, true)}</p>
