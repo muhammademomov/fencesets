@@ -92,7 +92,7 @@ function previewListener(redraw) {
   document.head.appendChild(st);
   let hov = null;
   const target = t => t.closest('img,video,h1,h2,h3,h4,p,li,summary,a,button,b,span,label,small') || t;
-  document.addEventListener('mouseover', e => { if (hov) hov.classList.remove('fs-hov'); hov = null; if (e.target.closest('.fs-bt')) return; hov = target(e.target); hov.classList.add('fs-hov'); });
+  document.addEventListener('mouseover', e => { if (hov) hov.classList.remove('fs-hov'); hov = null; if (e.target.closest('.fs-bt,#fs-eb')) return; hov = target(e.target); hov.classList.add('fs-hov'); });
   document.addEventListener('click', e => {
     const bar = e.target.closest('.fs-bt');
     if (bar) { e.preventDefault(); e.stopPropagation(); return window.parent.postMessage({ type: 'fs-select', block: +bar.parentElement.dataset.b }, location.origin); }

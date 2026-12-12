@@ -51,37 +51,46 @@ const EL = {
   list: (e, b, at) => (e.items || []).length ? `<ul${at}${b.type === 'band' ? '' : ' class="mute"'}>${e.items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '',
   address: (e, b, at) => `<p class="mute"${at} style="margin:6px 0 0">${esc(CONFIG.address)}</p>`,
 };
+// Phone order: elements may carry 'mo' (a number). If any element of a block has it, phones show the block as one list in that order.
+// An element without its own number stays after the element before it. Groups and the section heading move as one piece.
+const phoneOrder = b => { const all = b.cols.flat(); if (!all.some(e => Number.isInteger(e.mo))) return null; let last = 0; return new Map(all.map(e => [e, last = Number.isInteger(e.mo) ? e.mo : last])); };
+const withOrder = (html, n) => html.replace(/^<(\w+)([^>]*)>/, (m, tag, at) => / style="/.test(at) ? `<${tag}${at.replace(' style="', ` style="--mo:${n};`)}>` : `<${tag}${at} style="--mo:${n}">`);
 const HEAD_KINDS = ['label', 'title', 'text', 'link'];
-function column(b, c) { // HTML of one column
+function column(b, c, order) { // HTML of one column
   const hasLabel = b.cols.flat().some(e => e.kind === 'label' && e.text && !e.hidden);
   const list = b.cols[c].map((e, i) => ({ e, at: ` data-e="${c}.${i}"` })).filter(x => !x.e.hidden && EL[x.e.kind]);
   let out = '', i = 0, firstTitle = b.cols.findIndex(x => x.some(e => e.kind === 'title' && !e.hidden)) === c;
-  const one = (x, ctx = {}) => { const h = EL[x.e.kind](x.e, b, x.at, { hasLabel, firstTitle, ...ctx }); if (x.e.kind === 'title') firstTitle = false; return h; };
+  const one = (x, ctx = {}) => { let h = EL[x.e.kind](x.e, b, x.at, { hasLabel, firstTitle, ...ctx }); if (x.e.kind === 'title') firstTitle = false; if (order && h) h = withOrder(h, order.get(x.e)); return h; };
+  const min = xs => Math.min(...xs.map(x => order.get(x.e))), unit = (h, xs) => order && h ? withOrder(h, min(xs)) : h;
   const run = test => { const r = []; while (i < list.length && test(list[i].e)) r.push(list[i++]); return r; };
   if (b.type === 'cards') { // section heading: label, title and text on the left, link on the right
     const h = run(e => HEAD_KINDS.includes(e.kind)), links = h.filter(x => x.e.kind === 'link');
-    if (h.length) out += `<div class="sec-h"><div>${h.filter(x => x.e.kind !== 'link').map(x => one(x, { head: true })).join('')}</div>${links.map(x => one(x, { head: true })).join('')}</div>`;
+    if (h.length) out += unit(`<div class="sec-h"><div>${h.filter(x => x.e.kind !== 'link').map(x => one(x, { head: true })).join('')}</div>${links.map(x => one(x, { head: true })).join('')}</div>`, h);
   }
   while (i < list.length) {
     const g = GROUP[list[i].e.kind]; if (!g) { out += one(list[i++]); continue; }
-    const first = !out, html = run(e => GROUP[e.kind] === g).map(x => one(x)).join(''); if (!html) continue;
-    if (g === 'cta') out += `<div class="cta"${b.type === 'contact' ? ` style="margin:${first ? 0 : '12px 0 0'}"` : ''}>${html}</div>`;
-    else if (g === 'paths') out += `<div class="paths">${html}</div>`;
-    else out += `<div class="${{ 2: 'g2', 3: 'g3', 4: 'g4' }[b.columns] || 'g3'} ${{ steps: 'how', info: '' }[b.variant] ?? 'why'}"${b.type === 'cards' ? '' : ' style="margin-top:20px"'}>${html}</div>`;
+    const first = !out, xs = run(e => GROUP[e.kind] === g), html = xs.map(x => one(x)).join(''), at = ` data-g="${g}"`; if (!html) continue;
+    if (g === 'cta') out += unit(`<div class="cta"${at}${b.type === 'contact' ? ` style="margin:${first ? 0 : '12px 0 0'}"` : ''}>${html}</div>`, xs);
+    else if (g === 'paths') out += unit(`<div class="paths"${at}>${html}</div>`, xs);
+    else out += unit(`<div class="${{ 2: 'g2', 3: 'g3', 4: 'g4' }[b.columns] || 'g3'} ${{ steps: 'how', info: '' }[b.variant] ?? 'why'}"${at}${b.type === 'cards' ? '' : ' style="margin-top:20px"'}>${html}</div>`, xs);
   }
   return out;
 }
 const only = (b, c, kind) => { const l = b.cols[c].filter(e => !e.hidden); return l.length > 0 && l.every(e => e.kind === kind); };
-const columns = b => b.cols.map((_, c) => `<div class="col${only(b, c, 'image') ? ' col-img' : ''}" data-c="${c}">${column(b, c)}</div>`).join('');
-const widths = b => b.split === '3-2' ? ' cw-32' : b.split === '2-3' ? ' cw-23' : '';
+// The box that holds the columns: cw-* = column widths, one = the other column is empty, mo = own order on phones.
+function box(b, cls, style = '') {
+  const order = phoneOrder(b), cols = b.cols.map((_, c) => column(b, c, order));
+  return `<div class="${cls}${b.split === '3-2' ? ' cw-32' : b.split === '2-3' ? ' cw-23' : ''}${cols.length === 2 && cols.some(x => !x) ? ' one' : ''}${order ? ' mo' : ''}"${style ? ` style="${style}"` : ''}>${
+    cols.map((h, c) => `<div class="col${only(b, c, 'image') ? ' col-img' : ''}" data-c="${c}">${h}</div>`).join('')}</div>`;
+}
 
-BLOCK.hero = b => sec(b, `<div class="wrap hero-g${widths(b)}">${columns(b)}</div>`, ' class="hero"');
-BLOCK.cards = b => sec(b, `<div class="wrap">${columns(b)}</div>`);
-BLOCK.band = b => sec(b, `<div class="wrap"><div class="band${widths(b)}">${columns(b)}</div></div>`);
-BLOCK.imageText = b => sec(b, `<div class="wrap g2${widths(b)}" style="align-items:center">${columns(b)}</div>`);
-BLOCK.text = b => sec(b, `<div class="wrap"${b.narrow ? ' style="max-width:820px"' : ''}>${b.card ? `<div class="card pad">${columns(b)}</div>` : columns(b)}</div>`);
-BLOCK.buttons = b => sec(b, `<div class="wrap">${columns(b)}</div>`);
-BLOCK.contact = b => sec(b, `<div class="wrap"><div class="card pad contact-row">${columns(b)}</div></div>`);
+BLOCK.hero = b => sec(b, box(b, 'wrap hero-g'), ' class="hero"');
+BLOCK.cards = b => sec(b, box(b, 'wrap'));
+BLOCK.band = b => sec(b, `<div class="wrap">${box(b, 'band')}</div>`);
+BLOCK.imageText = b => sec(b, box(b, 'wrap g2', 'align-items:center'));
+BLOCK.text = b => sec(b, b.card ? `<div class="wrap"${b.narrow ? ' style="max-width:820px"' : ''}>${box(b, 'card pad')}</div>` : box(b, 'wrap', b.narrow ? 'max-width:820px' : ''));
+BLOCK.buttons = b => sec(b, box(b, 'wrap'));
+BLOCK.contact = b => sec(b, `<div class="wrap">${box(b, 'card pad contact-row')}</div>`);
 
 /* ---------- widget blocks (filled from the catalog and other sections) ---------- */
 BLOCK.categories = b => {

@@ -2,7 +2,7 @@
    - element blocks (hero, cards, band, imageText, text, buttons, contact):
        { type, ...look settings, split?: '3-2' | '2-3', cols: [[element, …], [element, …]] }
      'type' is the look, 'cols' holds one or two columns of elements, top to bottom.
-       element = { kind, ...its own fields, hidden? }
+       element = { kind, ...its own fields, hidden?, mo? (place on phones) }
    - widget blocks (categories, products, faq, install, contractorForm): fixed fields, filled from other sections.
    migratePages() turns the older format (fixed fields in every block) into this one. It is safe to run twice. */
 
@@ -73,6 +73,7 @@ export function pagesError(v) {
       if (b.split != null && !['', '3-2', '2-3'].includes(b.split)) return 'Invalid column widths.';
       for (const e of b.cols.flat()) {
         if (!isObj(e) || typeof e.kind !== 'string' || !Object.hasOwn(ELEMENT_FIELDS, e.kind)) return `Unknown element: ${isObj(e) ? String(e.kind).slice(0, 40) : typeof e}.`;
+        if (e.mo !== undefined && !(Number.isInteger(e.mo) && e.mo >= 0 && e.mo < 1000)) return 'Invalid phone order.';
         for (const f of ELEMENT_FIELDS[e.kind]) {
           if (e[f] == null) continue;
           if (f === 'items' ? !Array.isArray(e[f]) || e[f].some(x => typeof x !== 'string') : typeof e[f] !== 'string') return `Invalid value in "${e.kind}".`;

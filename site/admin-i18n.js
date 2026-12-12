@@ -7,6 +7,7 @@ Each page (Home, DIY, Contractors, Support) is a list of blocks. Click a block o
 - ↑ ↓ move a block, ◉ hides or shows it, ⧉ duplicates it, ✕ deletes it.
 - "Add a block" puts a new block below the selected one.
 - Most blocks are made of elements (title, text, image, buttons, cards). Open an element to edit, hide, duplicate or move it.
+- In the preview, drag any text, picture, button or card to a new place: in the same block, the other column or another block. In the Phone view, dragging changes the order on phones only.
 - Text formatting: **bold** with two stars, links as [text](page.html), an empty line starts a new paragraph, lines starting with "- " become a list.
 
 **Pictures and video**
@@ -33,6 +34,7 @@ const ADMIN_RU = {
 - ↑ ↓ — переместить блок, ◉ — скрыть или показать, ⧉ — дублировать, ✕ — удалить.
 - «Добавить блок» вставляет новый блок под выбранным.
 - Большинство блоков состоит из элементов (заголовок, текст, картинка, кнопки, карточки). Откройте элемент, чтобы изменить, скрыть, дублировать или переместить его.
+- В просмотре тяните мышью любой текст, картинку, кнопку или карточку на новое место: внутри блока, в другую колонку или в другой блок. В режиме «Телефон» порядок меняется только для телефона.
 - Оформление текста: **жирный** — двумя звёздочками, ссылка — [текст](page.html), пустая строка — новый абзац, строки с «- » — список.
 
 **Фото и видео**
@@ -146,6 +148,11 @@ const ADMIN_RU = {
   'Undo': 'Отменить', 'Redo': 'Повторить', 'Nothing to undo': 'Нечего отменять', 'Nothing to redo': 'Нечего повторять', 'Drag to move': 'Перетащите, чтобы переместить',
   'Drop the block here': 'Отпустите, чтобы вставить блок сюда', 'Block added': 'Блок добавлен',
   'Drag into the list or the preview, or click to add below the selected block.': 'Перетащите в список или в просмотр, либо нажмите, чтобы добавить под выбранным блоком.',
+  'Wide': 'Шире', 'More room for the preview': 'Больше места для просмотра', 'Click to edit, drag to move': 'Нажмите, чтобы изменить. Тяните, чтобы переместить',
+  'Dragging here changes the order on phones only': 'Здесь порядок меняется только для телефона', 'Group': 'Группа', 'Drag the whole group': 'Перетащить всю группу',
+  'cannot be placed here': 'сюда нельзя', 'on the phone: only inside its own block': 'на телефоне: только внутри своего блока',
+  'This block has its own order on phones.': 'У этого блока свой порядок на телефоне.', 'Same order as on the computer': 'Вернуть порядок как на компьютере',
+  'Hidden. To show it again, open it in the list of elements.': 'Скрыто. Чтобы вернуть, откройте элемент в списке.', 'Deleted. ↶ brings it back.': 'Удалено. Вернуть — ↶.',
   'Column widths': 'Ширина колонок', 'Equal': 'Одинаковые', 'Left wider': 'Левая шире', 'Right wider': 'Правая шире', 'Cards in a row': 'Карточек в ряд',
   'Text link': 'Ссылка текстом', 'Choice card': 'Карточка выбора', 'Card': 'Карточка', 'List': 'Список', 'Phone button': 'Кнопка «Позвонить»', 'Email button': 'Кнопка «Написать»',
   'The address comes from Site settings.': 'Адрес берётся из «Настроек сайта».', 'The phone number comes from Site settings.': 'Номер телефона берётся из «Настроек сайта».', 'The email comes from Site settings.': 'Email берётся из «Настроек сайта».',

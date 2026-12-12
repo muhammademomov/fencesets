@@ -140,9 +140,11 @@ test('pages: the older block format is converted to elements; bad elements are r
   assert.deepEqual(faq, { type: 'faq', title: 'FAQ', limit: 4 });
   const again = await put(r.data.value.home.blocks); assert.deepEqual(again.data.value, r.data.value); // a second save changes nothing
   for (const bad of [{ type: 'hero', cols: 'x' }, { type: 'hero', cols: [[], [], []] }, { type: 'hero', cols: [[{ kind: 'script' }], []] }, { type: 'hero', cols: [[{ kind: 'constructor' }]] },
-    { type: 'hero', cols: [[{ kind: 'title', text: { a: 1 } }]] }, { type: 'hero', cols: [[{ kind: 'badges', items: [1] }]] }, { type: 'hero', split: '9-1', cols: [[]] }, { type: 'faq', cols: [[]] }, { type: 'text', cols: [[null]] }])
+    { type: 'hero', cols: [[{ kind: 'title', text: { a: 1 } }]] }, { type: 'hero', cols: [[{ kind: 'badges', items: [1] }]] }, { type: 'hero', split: '9-1', cols: [[]] }, { type: 'faq', cols: [[]] }, { type: 'text', cols: [[null]] }, { type: 'text', cols: [[{ kind: 'title', text: 'x', mo: '1;color:red' }]] }, { type: 'text', cols: [[{ kind: 'title', text: 'x', mo: -1 }]] }])
     assert.equal((await put([bad])).status, 400, JSON.stringify(bad));
   assert.deepEqual((await a('/api/admin/content')).data.content.pages, r.data.value); // rejected saves left the content as it was
+  r = await put([{ type: 'text', cols: [[{ kind: 'title', text: 'x', mo: 1 }, { kind: 'text', text: 'y', mo: 0 }]] }]); // own order on phones
+  assert.equal(r.status, 200); assert.equal(r.data.value.home.blocks[0].cols[0][1].mo, 0);
   await a('/api/admin/content/pages', { method: 'DELETE' });
 });
 

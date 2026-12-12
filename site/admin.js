@@ -148,13 +148,24 @@ document.addEventListener('keydown', e => {
 window.addEventListener('beforeunload', e => { if (dirty.size) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------- live preview ---------- */
-const PV = { frame: null, ready: false, url: '', focus: null, device: localStorage.getItem('fs-admin-dev') || 'desktop' };
-const previewBox = () => `<div class="pv hide-m"><div class="pv-bar"><span>${L('Live preview')}<span class="pv-hint">${L('Click any text or picture to edit it')}</span></span>
- <button type="button" data-dev="desktop" aria-pressed="${PV.device === 'desktop'}">${L('Desktop')}</button><button type="button" data-dev="mobile" aria-pressed="${PV.device === 'mobile'}">${L('Phone')}</button><a id="pvOpen" target="_blank" rel="noopener">${L('Open')} ↗</a></div>
+const PV = { frame: null, ready: false, url: '', focus: null, device: localStorage.getItem('fs-admin-dev') || 'desktop', wide: localStorage.getItem('fs-admin-wide') === '1' };
+const PV_W = 1000; // the computer view is at least this wide; it is shrunk to fit
+const previewBox = () => `<div class="pv hide-m"><div class="pv-bar"><span>${L('Live preview')}<span class="pv-hint" id="pvHint"></span></span>
+ <button type="button" id="pvWide" aria-pressed="${PV.wide}" title="${L('More room for the preview')}">⤢ ${L('Wide')}</button> <button type="button" data-dev="desktop" aria-pressed="${PV.device === 'desktop'}">${L('Desktop')}</button><button type="button" data-dev="mobile" aria-pressed="${PV.device === 'mobile'}">${L('Phone')}</button><a id="pvOpen" target="_blank" rel="noopener">${L('Open')} ↗</a></div>
  <div class="pv-box ${PV.device}"><iframe title="Preview"></iframe></div></div>`;
+function fitPreview() {
+  const box = $('.pv-box'), f = PV.frame; if (!box || !f || !box.clientWidth) return;
+  const k = PV.device === 'desktop' ? Math.min(1, box.clientWidth / PV_W) : 1;
+  Object.assign(f.style, k < 1 ? { width: PV_W + 'px', height: box.clientHeight / k + 'px', transform: `scale(${k})` } : { width: '', height: '', transform: '' });
+  box.classList.toggle('shrunk', k < 1);
+  $('#pvHint').textContent = L(cur !== 'pages' ? 'Click any text or picture to edit it' : PV.device === 'mobile' ? 'Dragging here changes the order on phones only' : 'Click to edit, drag to move');
+}
 function bindPreview() {
   PV.frame = $('.pv iframe'); PV.ready = false;
-  $$('[data-dev]').forEach(b => b.onclick = () => { PV.device = b.dataset.dev; localStorage.setItem('fs-admin-dev', PV.device); $('.pv-box').className = 'pv-box ' + PV.device; $$('[data-dev]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  $$('[data-dev]').forEach(b => b.onclick = () => { PV.device = b.dataset.dev; localStorage.setItem('fs-admin-dev', PV.device); $('.pv-box').className = 'pv-box ' + PV.device; $$('[data-dev]').forEach(x => x.setAttribute('aria-pressed', x === b)); fitPreview(); pushPreview(); });
+  const wide = () => { $('.edp').classList.toggle('big', PV.wide); $('#pvWide').setAttribute('aria-pressed', PV.wide); };
+  $('#pvWide').onclick = () => { PV.wide = !PV.wide; localStorage.setItem('fs-admin-wide', PV.wide ? '1' : '0'); wide(); }; wide();
+  new ResizeObserver(fitPreview).observe($('.pv-box')); fitPreview();
 }
 function setPreview(url) {
   if (!PV.frame || !url) return;
@@ -168,7 +179,8 @@ function pushPreview() {
   if (!PV.ready || !PV.frame || !PV.frame.contentWindow) return;
   const { catalog, ...content } = C;
   PV.frame.contentWindow.postMessage({ type: 'fs-preview', content: clone(content), catalog: publicCatalog(catalog), focus: PV.focus,
-    edit: cur === 'pages' ? { names: Object.fromEntries(Object.entries(BLOCKS).map(([k, x]) => [k, L(x.name)])), sel: PG.sel, labels: { drag: L('Drag to move'), drop: L('Drop the block here') } } : null }, location.origin);
+    edit: cur === 'pages' ? { names: Object.fromEntries(Object.entries(BLOCKS).map(([k, x]) => [k, L(x.name)])), sel: PG.sel, phone: PV.device === 'mobile', kinds: Object.fromEntries(Object.entries(KINDS).map(([k, x]) => [k, L(x.name)])),
+      labels: { drag: L('Drag to move'), drop: L('Drop the block here'), group: L('Group'), groupT: L('Drag the whole group'), dup: L('Duplicate'), hide: L('Hide'), del: L('Delete'), no: L('cannot be placed here'), noPhone: L('on the phone: only inside its own block') } } : null }, location.origin);
   PV.focus = null;
 }
 let pvT; const schedulePreview = () => { clearTimeout(pvT); pvT = setTimeout(pushPreview, 250); };
@@ -349,13 +361,14 @@ function elemRow(b, base, c, i) {
     ${e.kind === 'image' && two ? `<div class="af" style="margin-top:10px">${L('Image size')}<div class="minis">${[['small', 'Small'], ['', 'Medium'], ['large', 'Large']].map(([z, t]) => ab('imgsize', t, ` data-v="${z}" aria-pressed="${imgSize(b, c) === z}"`)).join('')}</div></div>
      <div class="af" style="margin-top:10px">${L('Image side')}<div class="minis">${[[0, 'Left'], [1, 'Right']].map(([k, t]) => ab('imgside', t, ` data-v="${k}" aria-pressed="${c === k}"`)).join('')}</div></div>` : ''}
     <div class="minis" style="margin-top:12px">${ab('ehide', e.hidden ? 'Show' : 'Hide')}${ab('edup', 'Duplicate')}${two ? ab('ecol', c === 0 ? 'Move to the right column' : 'Move to the left column') : ''}</div>`;
-  return `<div class="li${open ? '' : ' closed'}${e.hidden ? ' off' : ''}"><header data-tog="${esc(id)}" draggable="true" data-dl="${esc(JSON.stringify(list))}" data-di="${i}"><b class="grip" aria-hidden="true">⠿</b><span><small class="ek">${L(K.name)}</small><span class="ex">${esc(elemText(e) || '—')}</span></span>${moveBtns(list, i, b.cols[c].length)}</header>${open ? body() : ''}</div>`;
+  return `<div class="li${open ? '' : ' closed'}${e.hidden ? ' off' : ''}"><header data-tog="${esc(id)}"><b class="grip" aria-hidden="true">⠿</b><span><small class="ek">${L(K.name)}</small><span class="ex">${esc(elemText(e) || '—')}</span></span>${moveBtns(list, i, b.cols[c].length)}</header>${open ? body() : ''}</div>`;
 }
 function elemPanel(b, base) {
   const two = b.cols.length === 2;
-  return b.cols.map((col, c) => `<div class="af ecol"><b>${L(!two ? 'Elements' : c === 0 ? 'Left column' : 'Right column')}</b><div class="lst">${col.map((_, i) => elemRow(b, base, c, i)).join('') || `<p class="mute small" style="margin:0">${L('Empty column')}</p>`}</div>
+  return b.cols.map((col, c) => `<div class="af ecol"><b>${L(!two ? 'Elements' : c === 0 ? 'Left column' : 'Right column')}</b><div class="lst els" data-c="${c}">${col.map((_, i) => elemRow(b, base, c, i)).join('') || `<p class="mute small" style="margin:0">${L('Empty column')}</p>`}</div>
     <select class="adde" data-adde="${c}" aria-label="${L('Add an element')}"><option value="">+ ${L('Add an element')}</option>${Object.entries(KINDS).map(([k, x]) => `<option value="${k}">${esc(L(x.name))}</option>`).join('')}</select></div>`).join('')
-    + (two ? `<button class="addb" type="button" id="swapCols">⇄ ${L('Swap the columns')}</button>` : '');
+    + (two ? `<button class="addb" type="button" id="swapCols">⇄ ${L('Swap the columns')}</button>` : '')
+    + (b.cols.flat().some(e => e.mo != null) ? `<p class="note small" style="margin:12px 0 0">${L('This block has its own order on phones.')} <button class="mini" type="button" id="moReset">${L('Same order as on the computer')}</button></p>` : '');
 }
 const PAGES = [['home', 'Home', 'index.html'], ['diy', 'DIY', 'diy.html'], ['contractors', 'Contractors', 'contractors.html'], ['support', 'Support', 'support.html']];
 
@@ -408,6 +421,9 @@ const SECTIONS = {
         const K = KINDS[x.value], c = +x.dataset.adde, col = blocks()[PG.sel].cols[c]; if (!K) return;
         col.push({ kind: x.value, ...clone(K.item) }); OPEN.clear(); OPEN.add(JSON.stringify(['pages', PG.page, 'blocks', PG.sel, 'cols', c, col.length - 1])); touch('pages'); redraw();
       });
+      $$('.els').forEach(l => Sortable.create(l, { group: 'els', draggable: '.li', handle: 'header', filter: 'button', preventOnFilter: false, animation: 150, ghostClass: 'blk-ghost',
+        onEnd: ev => { const c = +ev.from.dataset.c, to = +ev.to.dataset.c, i = ev.oldDraggableIndex, n = ev.newDraggableIndex; moveEl({ b: PG.sel, c, i }, 1, { b: PG.sel, c: to, i: c === to && n > i ? n + 1 : n }); } }));
+      const mr = $('#moReset'); if (mr) mr.onclick = () => { blocks()[PG.sel].cols.flat().forEach(e => { delete e.mo; }); touch('pages'); redraw(); };
       const sw = $('#swapCols'); if (sw) sw.onclick = () => { swapCols(blocks()[PG.sel]); OPEN.clear(); touch('pages'); redraw(); };
       $$('.pal-i').forEach(b => b.onclick = () => addBlockAt(b.dataset.t, Math.min(PG.sel + 1, blocks().length)));
       Sortable.create($('.pal'), { group: { name: 'blk', pull: 'clone', put: false }, sort: false, animation: 150,
@@ -765,6 +781,40 @@ function addBlockAt(type, at) {
   a.splice(at, 0, clone(BLOCKS[type].item)); PG.sel = at; PV.focus = at; OPEN.clear(); touch('pages'); redraw();
   toast(L('Block added') + ': ' + L(BLOCKS[type].name));
 }
+/* ---------- element moves ---------- */
+// Move n neighbouring elements starting at from {b, c, i} in front of to {b, c, i} (block, column, index; the index is counted before the move).
+function moveEl(from, n, to) {
+  const bl = C.pages[PG.page].blocks, src = bl[from.b] && bl[from.b].cols && bl[from.b].cols[from.c], dst = bl[to.b] && bl[to.b].cols && bl[to.b].cols[to.c];
+  if (!src || !dst || !src[from.i] || !(n >= 1) || from.i + n > src.length || !(to.i >= 0)) return redraw(); // not a valid place: nothing changes
+  if (src === dst && to.i >= from.i && to.i <= from.i + n) return redraw();
+  const xs = src.splice(from.i, n), at = src === dst && to.i > from.i ? to.i - n : to.i;
+  if (from.b !== to.b) xs.forEach(e => { delete e.mo; }); // the phone order belongs to the old block
+  dst.splice(Math.min(at, dst.length), 0, ...xs);
+  PG.sel = to.b; PV.focus = null; OPEN.clear(); touch('pages'); redraw();
+}
+// Elements of a block in the order phones show them, as "column.index".
+function phoneList(b) {
+  const all = b.cols.flatMap((col, c) => col.map((e, i) => ({ k: `${c}.${i}`, c, e })));
+  if (all.some(x => x.e.mo != null)) { let last = 0; all.forEach(x => { x.o = last = x.e.mo ?? last; }); }
+  else { const pic = b.cols.map(col => { const l = col.filter(e => !e.hidden); return l.length > 0 && l.every(e => e.kind === 'image'); }); all.forEach(x => { x.o = b.type === 'hero' && pic[x.c] ? 0 : 1; }); } // Top banner: the picture column comes first
+  return all.sort((x, y) => x.o - y.o);
+}
+function movePhone(b, keys, before) {
+  if (!b || !b.cols) return;
+  const all = phoneList(b), mine = keys.map(k => all.find(x => x.k === k)), rest = all.filter(x => !mine.includes(x));
+  const at = before == null ? rest.length : rest.findIndex(x => x.k === before); if (mine.some(x => !x) || at < 0) return;
+  rest.splice(at, 0, ...mine); rest.forEach((x, n) => { x.e.mo = n; });
+  PV.focus = null; touch('pages'); redraw();
+}
+function elemAction(act, f) {
+  const b = C.pages[PG.page].blocks[f.b], col = b.cols[f.c], e = col[f.i];
+  if (act === 'dup') col.splice(f.i + 1, 0, clone(e));
+  if (act === 'hide') e.hidden = true;
+  if (act === 'del') col.splice(f.i, 1);
+  PG.sel = f.b; PV.focus = null; OPEN.clear(); touch('pages'); redraw();
+  if (act === 'hide') toast(L('Hidden. To show it again, open it in the list of elements.'));
+  if (act === 'del') toast(L('Deleted. ↶ brings it back.'));
+}
 // messages from the preview editor (editor-frame.js): 'before' = index of the block it was dropped above, null = at the end
 window.addEventListener('message', e => {
   if (e.origin !== location.origin || !e.data || !PV.frame || e.source !== PV.frame.contentWindow) return;
@@ -774,6 +824,11 @@ window.addEventListener('message', e => {
   const n = C.pages[PG.page].blocks.length, before = m.before == null ? n : +m.before;
   if (m.type === 'fs-move') moveBlock(+m.from, before > +m.from ? before - 1 : before);
   if (m.type === 'fs-add') addBlockAt(m.blockType, before);
+  if (m.type === 'fs-emove' || m.type === 'fs-eact') { // the preview must be talking about the element we have
+    const e = get(C, ['pages', PG.page, 'blocks', m.from.b, 'cols', m.from.c, m.from.i]); if (!e || e.kind !== m.from.kind) return pushPreview();
+    if (m.type === 'fs-emove') moveEl(m.from, m.n, m.to); else elemAction(m.act, m.from);
+  }
+  if (m.type === 'fs-pmove') { PG.sel = m.b; movePhone(C.pages[PG.page].blocks[m.b], m.keys, m.before); }
   if (m.type === 'fs-select' && C.pages[PG.page].blocks[+m.block]) { PG.sel = +m.block; OPEN.clear(); redraw(); }
 });
 

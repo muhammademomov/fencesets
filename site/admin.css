@@ -163,3 +163,7 @@ fieldset.obj legend{font-size:13px;font-weight:700;padding:0 4px}
 .mini:hover{border-color:var(--acc)}.mini[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .adde{min-height:38px;font-size:13.5px;font-weight:600;color:var(--acc);border-style:dashed;cursor:pointer}
 .li>.af,.li>.minis,.li>.note{margin-left:12px;margin-right:12px}.li>.minis{padding-bottom:12px}
+/* computer view: full width, shrunk to fit */
+.pv-box iframe{flex:none;transform-origin:0 0}.pv-box.shrunk{justify-content:flex-start}
+@media(min-width:1001px){.edp.big{grid-template-columns:minmax(290px,340px) minmax(0,1fr)}.edp.big #ed0{display:none}.edp.wide.big .pv{grid-column:auto;position:sticky}}
+.els{min-height:44px}.els .li>header{cursor:grab}

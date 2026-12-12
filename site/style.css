@@ -275,3 +275,14 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc);box
 @media(min-width:621px){.g2.cw-32{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}.g2.cw-23{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
 @media(min-width:821px){.band.cw-32{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}.band.cw-23{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
 @media(min-width:861px){.hero-g.cw-32{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}.hero-g.cw-23{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
+/* a block whose other column is empty uses the whole width */
+.hero-g.one,.g2.one,.band.one{grid-template-columns:minmax(0,1fr)!important}
+@media(min-width:861px){.hero-g.one .hero-img{aspect-ratio:16/7}}
+.hero-g .col>*+.hero-img{margin-top:24px}.hero-g .hero-img+*{margin-top:24px}
+/* own order of elements on phones (set by dragging in the admin's Phone preview) */
+@media(max-width:620px){
+ .mo.mo{display:flex!important;flex-direction:column;align-items:stretch!important;gap:0}
+ .mo>.col{display:contents}
+ .mo>.col>*,.mo [data-g]>*{order:var(--mo,0)}
+ .mo .hero-img,.mo>.col>img.card{margin:10px 0 20px}
+}
