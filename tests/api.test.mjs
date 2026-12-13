@@ -268,3 +268,17 @@ test('replaced pictures are seen at once: files are revalidated, unchanged ones 
   const part = await fetch(base + '/install-guide.mp4', { headers: { Range: 'bytes=0-99' } });
   assert.equal(part.status, 206); assert.equal((await part.arrayBuffer()).byteLength, 100);
 });
+
+test('scripts of every page work together: no name is declared twice', async () => {
+  const { Script } = await import('node:vm'); const { readdirSync, existsSync } = await import('node:fs');
+  const dir = new URL('../site/', import.meta.url);
+  for (const page of readdirSync(dir).filter(f => f.endsWith('.html'))) {
+    const html = readFileSync(new URL(page, dir), 'utf8'); let code = '';
+    for (const [, attrs, inline] of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
+      if (/type="(?!text\/javascript)/.test(attrs)) continue;
+      const file = (attrs.match(/src="([^"?]+)/) || [])[1];
+      if (!file) code += inline + '\n;'; else if (existsSync(new URL(file, dir))) code += readFileSync(new URL(file, dir), 'utf8') + '\n;';
+    }
+    assert.doesNotThrow(() => new Script(code), undefined, page);
+  }
+});

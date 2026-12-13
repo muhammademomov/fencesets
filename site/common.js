@@ -52,7 +52,7 @@ function goQuote(sku, qty, color, note) {
 /* ---------- content helpers ---------- */
 // Files that were replaced under the same name (new logo, December 2026): "?v=2" makes browsers drop the old copy.
 const fresh = u => /^(img\/logo\.svg|img\/video-poster\.jpg|install-guide\.mp4|fencesets-catalog-2026\.pdf)$/.test(u) ? u + '?v=2' : u;
-const plain = u => String(u || '').replace(/\?v=2$/, '');
+const unfresh = u => String(u || '').replace(/\?v=2$/, '');
 // Safe links: relative pages, #anchors, http(s), mailto, tel. Anything else becomes "#".
 const href = u => { u = String(u || '').trim(); return /^(https?:\/\/|mailto:|tel:|#|[\w./-]+(\?[\w=&%.-]*)?(#[\w-]*)?$)/i.test(u) && !/^javascript:/i.test(u) ? esc(fresh(u)) : '#'; };
 const src = u => { u = String(u || '').trim(); return /^(https:\/\/|\/?[\w./-]+$)/i.test(u) ? esc(fresh(u)) : ''; };
@@ -136,8 +136,8 @@ function previewListener(redraw) {
     const r = document.caretRangeFromPoint && document.caretRangeFromPoint(e.clientX, e.clientY), node = r && r.startContainer.nodeType === 3 ? r.startContainer.textContent.trim() : '';
     const b = el.closest('[data-b]'), media = el.closest('img,video') || (el.querySelector && el.querySelector(':scope > img'));
     window.parent.postMessage({ type: 'fs-pick', el: (el.closest('[data-e]') || { dataset: {} }).dataset.e || null, page: location.pathname.split('/').pop() || 'index.html', block: b ? +b.dataset.b : null, area: el.closest('#hdr,#ftr') ? 'site' : null,
-      text: String(el.innerText || el.textContent || '').trim().slice(0, 600), node: node.slice(0, 600), src: media ? plain(media.getAttribute('src') || (media.querySelector('source') || {}).getAttribute?.('src')) : '',
-      href: plain((el.closest('a') || { getAttribute: () => '' }).getAttribute('href')) }, location.origin);
+      text: String(el.innerText || el.textContent || '').trim().slice(0, 600), node: node.slice(0, 600), src: media ? unfresh(media.getAttribute('src') || (media.querySelector('source') || {}).getAttribute?.('src')) : '',
+      href: unfresh((el.closest('a') || { getAttribute: () => '' }).getAttribute('href')) }, location.origin);
   }, true);
   window.parent.postMessage({ type: 'fs-preview-ready' }, location.origin);
 }
