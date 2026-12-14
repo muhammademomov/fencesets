@@ -9,6 +9,7 @@
 //   COOKIE_SECURE=1                set when served over HTTPS
 //   HOST (default 127.0.0.1)       set HOST=0.0.0.0 on a hosting platform
 //   CATALOG_GZ_B64                 private price list for hosting (gzip+base64 of catalog/catalog.json)
+//   SITE_URL (default https://www.fencesets.com)  the address search engines should show
 //   UPLOADS_DIR (default next to the database)  photos/videos uploaded in the admin panel
 import http from 'node:http';
 import { readFileSync, existsSync, statSync, createReadStream, createWriteStream, mkdirSync, unlinkSync } from 'node:fs';
@@ -19,9 +20,11 @@ import { DatabaseSync } from 'node:sqlite';
 import { gunzipSync } from 'node:zlib';
 import { isDeepStrictEqual } from 'node:util';
 import { migratePages, pagesError, themeError } from './page-model.mjs';
+import { PUBLIC_PAGES, pageKey, renderPublicPage, sitemap, robots, llms } from './seo.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = join(ROOT, 'site');
+const BASE = (process.env.SITE_URL || 'https://www.fencesets.com').replace(/\/*$/, '/');
 const PORT = Number(process.env.PORT || 8787);
 const DB_PATH = process.env.DB_PATH || join(ROOT, 'server/data/fencesets.db');
 mkdirSync(dirname(DB_PATH), { recursive: true });
@@ -105,11 +108,15 @@ const logActivity = (by, action, detail = '') => db.prepare('INSERT INTO activit
 // ---------- editable content ----------
 // Every key is stored whole; a missing key means "use the default from site/content.js / site/catalog.js".
 export const CONTENT_KEYS = ['site', 'pages', 'faq', 'install', 'calculator', 'texts', 'catalog'];
+// Page titles for Google that were never changed by the owner follow the site's newer default titles.
+const OLD_TITLES = { home: 'FenceSets — Composite Fence Kits. One Kit = One Section.', diy: 'DIY — Do It Yourself Composite Fence Kits & Installation | FenceSets',
+  contractors: 'Contractor Program — Contractor Pricing on Fence Kits | FenceSets', support: 'Support — Installation, Shipping, Warranty, Returns & FAQ | FenceSets' };
+const newTitles = v => { for (const [k, old] of Object.entries(OLD_TITLES)) if (v?.[k]?.title === old) v[k].title = DEFAULT_CONTENT.pages[k].title; return v; };
 const defaultOf = key => key === 'catalog' ? DEFAULT_CATALOG : DEFAULT_CONTENT[key];
 function getKey(key) {
   const r = db.prepare('SELECT value FROM content WHERE key=?').get(key);
   const v = r ? JSON.parse(r.value) : structuredClone(defaultOf(key));
-  return key === 'pages' ? migratePages(v) : v; // pages saved in the older format are read as the current one
+  return key === 'pages' ? newTitles(migratePages(v)) : v; // pages saved in the older format are read as the current one
 }
 let jsCache = {};
 function publicCatalog() {
@@ -230,6 +237,7 @@ export function priceRow(sku) {
   return { sku, contractor: o.contractor ?? it.sourcePrice, retail, source: it.sourcePrice };
 }
 const allPrices = () => [...ITEMS.keys()].map(priceRow);
+const retailPrices = () => Object.fromEntries(allPrices().filter(r => r.retail != null).map(r => [r.sku, r.retail])); // what every visitor may see
 
 // ---------- helpers ----------
 const LIMIT = new Map();
@@ -301,8 +309,7 @@ async function api(req, res, url) {
   if (p === '/api/health') return send(res, 200, { ok: true });
 
   if (p === '/api/prices' && m === 'GET') {
-    const retail = {}; for (const r of allPrices()) if (r.retail != null) retail[r.sku] = r.retail;
-    const out = { retail, basis: 'retail' };
+    const out = { retail: retailPrices(), basis: 'retail' };
     if (approvedContractor(user)) { out.contractor = Object.fromEntries(allPrices().map(r => [r.sku, r.contractor])); out.basis = 'contractor'; }
     return send(res, 200, out);
   }
@@ -583,8 +590,33 @@ function sendFile(req, res, file, cache) {
   res.writeHead(200, { ...h, 'Content-Length': size });
   return req.method === 'HEAD' ? res.end() : createReadStream(file).pipe(res);
 }
+// Public pages are sent already drawn, for search engines and AI assistants (see seo.mjs). Kept in memory until content or prices change.
+const drawn = new Map(); let drawnFor = '';
+function publicData() {
+  const retail = retailPrices(), generated = generatedJs; generated('content'); generated('catalog');
+  return { base: BASE, site: SITE, retail, generated, catalog: publicCatalog(), content: Object.fromEntries(CONTENT_KEYS.filter(k => k !== 'catalog').map(k => [k, getKey(k)])) };
+}
+function sendText(req, res, type, text) {
+  const etag = `"${sha(text).slice(0, 24)}"`, h = { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache', ETag: etag };
+  if (String(req.headers['if-none-match'] || '').split(',').some(x => x.trim().replace(/^W\//, '') === etag)) { res.writeHead(304, h); return res.end(); }
+  res.writeHead(200, { ...h, 'Content-Length': Buffer.byteLength(text) }); res.end(req.method === 'HEAD' ? undefined : text);
+}
+function servePublicPage(req, res, page, q) {
+  const now = sha(generatedJs('content') + generatedJs('catalog') + JSON.stringify(retailPrices()));
+  if (now !== drawnFor) { drawn.clear(); drawnFor = now; }
+  const key = pageKey(page, q, publicCatalog()); if (!key) return false;
+  const id = key.page + key.search;
+  if (!drawn.has(id)) drawn.set(id, renderPublicPage(key, publicData()));
+  sendText(req, res, TYPES['.html'], drawn.get(id)); return true;
+}
 function serveStatic(req, res, url) {
   let rel = decodeURIComponent(url.pathname);
+  if (rel === '/robots.txt') return sendText(req, res, 'text/plain; charset=utf-8', robots({ base: BASE }));
+  if (rel === '/sitemap.xml') return sendText(req, res, 'application/xml; charset=utf-8', sitemap(publicData()));
+  if (rel === '/llms.txt') return sendText(req, res, 'text/plain; charset=utf-8', llms(publicData()));
+  if (rel === '/7c1e94b02f6d4ad8a35be1907d2c46f3.txt') return sendText(req, res, 'text/plain; charset=utf-8', '7c1e94b02f6d4ad8a35be1907d2c46f3'); // IndexNow: proves to Bing that we may send it our addresses (not a secret)
+  const page = rel === '/' ? 'index.html' : rel.slice(1);
+  if (PUBLIC_PAGES.includes(page) && servePublicPage(req, res, page, url.searchParams)) return;
   if (rel === '/content.js' || rel === '/catalog.js') {
     res.writeHead(200, { 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
     return res.end(generatedJs(rel === '/content.js' ? 'content' : 'catalog'));

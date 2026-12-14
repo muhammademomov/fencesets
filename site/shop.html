@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Shop Composite Fence Kits — 10 Styles | FenceSets</title>
+<title>Composite Fence Panels &amp; Kits — 10 Styles, 4', 5' &amp; 6' Tall | FenceSets</title>
 <meta name="description" content="10 composite fence styles, each in 4', 5' and 6' heights with 6' wide sections and 4 board colors. Plus fence gates and system parts.">
 <link rel="icon" href="img/icon.svg">
 <link rel="apple-touch-icon" href="img/icon-180.png">
@@ -14,8 +14,8 @@
 <body>
 <header id="hdr"></header>
 <main><section style="padding-top:36px"><div class="wrap">
- <h1 style="font-size:clamp(32px,4vw,46px)" data-t="shop.title">Shop Fence Kits</h1>
- <p class="mute" style="margin:8px 0 22px" data-t="shop.intro">10 styles · 4', 5' or 6' tall · 6' wide sections · 4 board colors. One kit = one complete section.</p>
+ <h1 style="font-size:clamp(32px,4vw,46px)" id="sTitle" data-t="shop.title">Shop Fence Kits</h1>
+ <p class="mute" style="margin:8px 0 22px" id="sIntro" data-t="shop.intro">10 styles · 4', 5' or 6' tall · 6' wide sections · 4 board colors. One kit = one complete section.</p>
  <div class="filters" id="filters" role="group" aria-label="Filter by category"></div>
  <div class="g3" id="grid"></div>
 
@@ -23,6 +23,8 @@
   <img src="img/cat/gate-double.jpg" alt="12 foot double gate in a composite fence" loading="lazy">
   <div><span class="eyebrow">Fence Gates</span><h2>Matching gates</h2><p class="mute">4' and 6' single gates and a 12' double gate. Matte black aluminum frame with composite, tongue-and-groove or Euro slat infill.</p><span class="link">Shop Fence Gates →</span></div>
  </a>
+
+ <p class="mute" style="margin-top:28px">Not sure what to choose? Read the <a class="link" href="guide.html">composite fence buying guide</a> or open the <a class="link" href="calculator.html">fence calculator</a>.</p>
 
  <div id="parts" style="margin-top:56px">
   <div class="sec-h"><div><h2>System Parts</h2><p>Individual components from the official parts list. Most customers only need the complete kits above.</p></div></div>
@@ -37,6 +39,18 @@
 <script>
 renderChrome('shop');
 const q=new URLSearchParams(location.search);let cat=CATEGORY(q.get('cat'))?q.get('cat'):'all';
+// A category has its own heading, title and description: people search for "privacy fence" rather than "fence kits".
+const CAT_TEXT={privacy:['Privacy Fence Kits','Composite privacy fence for backyards and property lines, with matte black aluminum posts and rails.'],
+ 'semi-privacy':['Semi-Privacy Fence Kits','Semi-privacy composite fence: mostly closed, with open gaps that let light and air through.'],
+ decorative:['Decorative Fence Kits','Decorative composite fence with aluminum trellis and lattice details.'],
+ modern:['Modern Horizontal Fence Kits','Modern composite fence with horizontal boards and matte black aluminum rails.']};
+const shopTitle=document.title,shopH=$('#sTitle').innerHTML,shopP=$('#sIntro').innerHTML;
+function heading(){
+ if(cat==='all'){document.title=shopTitle;$('#sTitle').innerHTML=shopH;$('#sIntro').innerHTML=shopP;return}
+ const c=CATEGORY(cat),[h,p]=CAT_TEXT[cat]||[c.name+' Fence Kits',c.name+' composite fence kits.'],n=CATALOG.styles.filter(s=>s.category===cat).length;
+ const all=`${p} ${n} style${n>1?'s':''}, 6' wide sections, ${CATALOG.colors.length} board colors.`;
+ $('#sTitle').textContent=h;$('#sIntro').textContent=all;document.title=`${h} — Composite Fence | FenceSets`;$('meta[name=description]').content=all;
+}
 function chips(){$('#filters').innerHTML=[['all','All styles'],...CATALOG.categories.filter(c=>CATALOG.styles.some(s=>s.category===c.id)).map(c=>[c.id,esc(c.name)])].map(([k,t])=>`<button class="chip" type="button" data-c="${k}" aria-pressed="${k===cat}">${t}</button>`).join('')}
 function grid(){
  const list=CATALOG.styles.filter(s=>cat==='all'||s.category===cat);
@@ -52,11 +66,11 @@ function parts(){
   <td class="ta-r"><div class="addp">${c.sku==='USGF109'?`<select aria-label="Board color" data-col="${c.sku}">${CATALOG.colors.map(x=>`<option>${x.name}</option>`).join('')}</select>`:''}
   <input type="number" inputmode="numeric" min="1" max="9999" value="1" aria-label="Quantity" data-q="${c.sku}"><button class="btn sm" type="button" data-add="${c.sku}">Quote</button></div></td></tr>`).join('')}</tbody></table></div>`;
 }
-$('#filters').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;cat=b.dataset.c;history.replaceState(null,'',cat==='all'?'shop.html':'shop.html?cat='+cat);chips();grid();track('filter',{cat})});
+$('#filters').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;cat=b.dataset.c;history.replaceState(null,'',cat==='all'?'shop.html':'shop.html?cat='+cat);heading();chips();grid();track('filter',{cat})});
 $('#partList').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;const sku=b.dataset.add,qty=Number($(`[data-q="${sku}"]`).value);
  if(!(Number.isInteger(qty)&&qty>=1&&qty<=9999)){toast('Enter a quantity from 1 to 9999.');return}
  const col=$(`[data-col="${sku}"]`);goQuote(sku,qty,col?col.value:null)});
-chips();grid();parts();
+heading();chips();grid();parts();
 Prices.load().then(()=>{grid();parts()});
 </script>
 </body>

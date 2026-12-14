@@ -69,6 +69,10 @@ const CONTENT = {
       "href": "calculator.html"
      },
      {
+      "label": "Buying Guide",
+      "href": "guide.html"
+     },
+     {
       "label": "Get a Quote",
       "href": "quote.html"
      }
@@ -124,7 +128,7 @@ const CONTENT = {
  },
  "pages": {
   "home": {
-   "title": "FenceSets — Composite Fence Kits. One Kit = One Section.",
+   "title": "Composite Fence Kits — Privacy & Modern Fence Panels | FenceSets",
    "description": "Complete composite fence kits: co-extruded WPC boards with a matte black aluminum post and rail system. 10 styles, 4', 5' or 6' tall, 6' wide sections, 4 board colors.",
    "blocks": [
     {
@@ -344,7 +348,7 @@ const CONTENT = {
    ]
   },
   "diy": {
-   "title": "DIY — Do It Yourself Composite Fence Kits & Installation | FenceSets",
+   "title": "DIY Fence Kits — Composite Fence You Install Yourself | FenceSets",
    "description": "DIY composite fence kits for homeowners: 10 styles, 4', 5' or 6' tall, 6' wide sections, 4 board colors, matching gates. Installation video and step-by-step instructions.",
    "blocks": [
     {
@@ -466,7 +470,7 @@ const CONTENT = {
    ]
   },
   "contractors": {
-   "title": "Contractor Program — Contractor Pricing on Fence Kits | FenceSets",
+   "title": "Composite Fence for Contractors — Contractor Pricing & Bulk Orders | FenceSets",
    "description": "Contractors, builders and dealers: apply to the FenceSets contractor program for contractor pricing on complete composite fence section kits and bulk orders.",
    "blocks": [
     {
@@ -570,7 +574,7 @@ const CONTENT = {
    ]
   },
   "support": {
-   "title": "Support — Installation, Shipping, Warranty, Returns & FAQ | FenceSets",
+   "title": "How to Install a Composite Fence — Guide, FAQ & Support | FenceSets",
    "description": "How to install a FenceSets composite fence: i-Post driven system or concrete-set posts. Shipping, warranty, returns, FAQ and contact.",
    "blocks": [
     {

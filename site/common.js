@@ -154,6 +154,9 @@ const NAV_ICONS = [
 ];
 const navIcon = u => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_ICONS.find(([r]) => r.test(u || '-'))[1]}</svg>`;
 
+// The copy of the site on GitHub Pages stays out of Google, so that only www.fencesets.com is found.
+if (/\.github\.io$/.test(location.hostname || '')) { const m = document.createElement('meta'); m.name = 'robots'; m.content = 'noindex'; document.head.appendChild(m); }
+
 /* ---------- header & footer (from CONTENT.site) ---------- */
 function renderChrome(active) {
   applyTheme();

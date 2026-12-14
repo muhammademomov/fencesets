@@ -161,9 +161,16 @@ BLOCK.faq = b => {
   return sec(b, `<div class="wrap" style="max-width:820px">${head(b)}<div class="faq">${list.map(x => `<details><summary>${esc(x.q)}</summary><p>${md(x.a, true)}</p></details>`).join('')}</div></div>`);
 };
 
+const styleChips = cat => [['all', 'All styles'], ...CATALOG.categories.filter(c => CATALOG.styles.some(s => s.category === c.id)).map(c => [c.id, c.name])].map(([k, t]) => `<button class="chip" type="button" data-c="${k}" aria-pressed="${k === cat}">${esc(t)}</button>`).join('');
+const styleCards = (b, cat) => CATALOG.styles.filter(s => cat === 'all' || s.category === cat).map(s => {
+  const prices = s.variants.map(v => Prices.of(v.sku)).filter(Boolean).map(p => p.value);
+  return `<a class="card pcard" href="product.html?style=${s.id}"><img src="${src(s.photo)}" alt="${esc(s.name)} composite fence" loading="lazy"><div class="b">
+       <div class="meta">${esc((CATEGORY(s.category) || {}).name || '')} · ${b.showSkus ? s.variants.map(v => v.sku).join(' · ') : s.variants.map(v => v.height + "'").join(' · ') + ' H'}</div><h3>${esc(s.name)}</h3><p>${esc(s.description)}</p>
+       ${b.showPrice ? `${dots()}<div class="price">${prices.length ? `From ${usd(Math.min(...prices))}<small>per 6' section kit</small>` : `<span class="price-q">${esc(T('price.quote'))}</span><small>${esc(T('price.quoteHint'))}</small>`}</div>` : ''}</div></a>`;
+}).join('');
 BLOCK.products = b => sec(b, `<div class="wrap">${head(b)}
- ${b.filters ? `<div class="filters" role="group" aria-label="Filter by category" data-filters></div>` : ''}
- <div class="${b.columns === 4 ? 'g4' : 'g3'}" data-grid></div>
+ ${b.filters ? `<div class="filters" role="group" aria-label="Filter by category" data-filters>${styleChips('all')}</div>` : ''}
+ <div class="${b.columns === 4 ? 'g4' : 'g3'}" data-grid>${styleCards(b, 'all')}</div>
  ${b.showGates ? `<a class="card gate-promo" href="gates.html">
   <img src="img/cat/gate-double.jpg" alt="12 foot double gate in a composite fence" loading="lazy">
   <div><span class="eyebrow">Fence Gates</span><h2>Matching gates</h2><p class="mute">4' and 6' single gates and a 12' double gate. Matte black aluminum frame with composite, tongue-and-groove or Euro slat infill.</p><span class="link">Shop Fence Gates →</span></div>
@@ -171,17 +178,9 @@ BLOCK.products = b => sec(b, `<div class="wrap">${head(b)}
 </div>`);
 BLOCK_INIT.products = (el, b) => {
   let cat = 'all';
-  const chips = () => { const f = el.querySelector('[data-filters]'); if (f) f.innerHTML = [['all', 'All styles'], ...CATALOG.categories.filter(c => CATALOG.styles.some(s => s.category === c.id)).map(c => [c.id, c.name])].map(([k, t]) => `<button class="chip" type="button" data-c="${k}" aria-pressed="${k === cat}">${esc(t)}</button>`).join(''); };
-  const grid = () => {
-    el.querySelector('[data-grid]').innerHTML = CATALOG.styles.filter(s => cat === 'all' || s.category === cat).map(s => {
-      const prices = s.variants.map(v => Prices.of(v.sku)).filter(Boolean).map(p => p.value);
-      return `<a class="card pcard" href="product.html?style=${s.id}"><img src="${src(s.photo)}" alt="${esc(s.name)} composite fence" loading="lazy"><div class="b">
-       <div class="meta">${esc((CATEGORY(s.category) || {}).name || '')} · ${b.showSkus ? s.variants.map(v => v.sku).join(' · ') : s.variants.map(v => v.height + "'").join(' · ') + ' H'}</div><h3>${esc(s.name)}</h3><p>${esc(s.description)}</p>
-       ${b.showPrice ? `${dots()}<div class="price">${prices.length ? `From ${usd(Math.min(...prices))}<small>per 6' section kit</small>` : `<span class="price-q">${esc(T('price.quote'))}</span><small>${esc(T('price.quoteHint'))}</small>`}</div>` : ''}</div></a>`;
-    }).join('');
-  };
+  const chips = () => { const f = el.querySelector('[data-filters]'); if (f) f.innerHTML = styleChips(cat); };
+  const grid = () => { el.querySelector('[data-grid]').innerHTML = styleCards(b, cat); };
   el.addEventListener('click', e => { const c = e.target.closest('[data-c]'); if (c) { cat = c.dataset.c; chips(); grid(); track('filter', { cat }); } });
-  chips(); grid();
   if (b.showPrice) Prices.load().then(grid);
 };
 
@@ -239,6 +238,7 @@ function renderPage(key) {
   const firstShown = page.blocks.findIndex(b => !b.hidden && BLOCK[b.type]);
   page.blocks.forEach((b, i) => Object.defineProperty(b, '_first', { value: i === firstShown, configurable: true, enumerable: false }));
   main.innerHTML = page.blocks.map((b, i) => b.hidden || !BLOCK[b.type] ? '' : `<div data-b="${i}">${BLOCK[b.type](b)}</div>`).join('');
+  if (!/<h1\b/.test(main.innerHTML)) main.innerHTML = main.innerHTML.replace(/<h2\b([^>]*)>([\s\S]*?)<\/h2>/, '<h1 class="as-h2"$1>$2</h1>'); // every page has one main heading
   $$('#page [data-b]').forEach(el => { const b = page.blocks[+el.dataset.b]; if (BLOCK_INIT[b.type]) BLOCK_INIT[b.type](el, b); });
   if (location.hash && !renderPage.scrolled) { renderPage.scrolled = true; const t = document.getElementById(location.hash.slice(1)); if (t) setTimeout(() => t.scrollIntoView(), 0); }
 }

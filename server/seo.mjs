@@ -1,0 +1,149 @@
+/* Search engines and AI assistants (GPTBot, ClaudeBot, PerplexityBot…) mostly do not run JavaScript, and the pages of this site
+   are drawn by JavaScript. So the server draws each public page once itself — it runs the page's own scripts in a small
+   stand-in for the browser (no network, no files) — and sends the finished HTML. The browser then draws the same page again.
+   Also here: title, description, canonical address, social preview, structured data (JSON-LD), sitemap.xml, robots.txt, llms.txt. */
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const plain = s => String(s ?? '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\[([^\]]+)\]\([^)\s]+\)/g, '$1').replace(/\s*\n\s*/g, ' ').trim();
+const jsonLd = o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
+// A phone such as (111) 111-1111 is a stand-in, not a number: it is not given to search engines.
+export const realPhone = p => { const d = String(p || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); return /^[2-9]\d{2}[2-9]\d{6}$/.test(d) && !/^(\d)\1+$/.test(d) ? `+1-${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : ''; };
+
+export const PUBLIC_PAGES = ['index.html', 'diy.html', 'shop.html', 'product.html', 'gates.html', 'guide.html', 'calculator.html', 'contractors.html', 'support.html', 'quote.html'];
+const PAGE_OF = { 'index.html': 'home', 'diy.html': 'diy', 'contractors.html': 'contractors', 'support.html': 'support' };
+
+/* Which page is asked for: only known styles, heights and categories count, everything else in the address is ignored. */
+export function pageKey(page, q, catalog) {
+  if (page === 'product.html') {
+    const s = catalog.styles.find(s => s.id === q.get('style')); if (!s) return null;
+    const h = s.variants.some(v => v.height === Number(q.get('h'))) ? Number(q.get('h')) : 0;
+    return { page, style: s, search: `?style=${s.id}${h ? `&h=${h}` : ''}`, canonical: `product.html?style=${s.id}` };
+  }
+  if (page === 'shop.html') {
+    const c = catalog.categories.find(c => c.id === q.get('cat') && catalog.styles.some(s => s.category === c.id));
+    const search = c ? `?cat=${c.id}` : ''; return { page, category: c, search, canonical: 'shop.html' + search };
+  }
+  return { page, search: '', canonical: page === 'index.html' ? '' : page };
+}
+
+/* A stand-in for the browser's document: elements found by #id remember what the page's scripts put into them. */
+function fakeBrowser(search, page) {
+  const els = new Map();
+  const make = () => {
+    const o = { innerHTML: '', textContent: '', content: '', value: '', style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false } };
+    return new Proxy(o, { get: (t, k) => k in t ? t[k] : typeof k === 'symbol' ? undefined : k === 'querySelector' || k === 'closest' ? () => null : k === 'querySelectorAll' ? () => [] : () => undefined });
+  };
+  const one = sel => { if (!els.has(sel)) els.set(sel, make()); return els.get(sel); };
+  const document = { title: '', querySelector: one, querySelectorAll: () => [], getElementById: id => id === 'toast' ? null : one('#' + id),
+    createElement: make, addEventListener() {}, head: make(), body: make() };
+  const location = { pathname: '/' + page, search, hash: '', href: '', origin: '', replace() {} };
+  const window = { addEventListener() {}, dataLayer: [] }; window.parent = window;
+  return { els, document, ctx: { document, location, window, history: { replaceState() {} }, URLSearchParams, scrollY: 0, scrollTo() {}, setTimeout() {}, clearTimeout() {}, addEventListener() {}, console: { log() {}, error() {} } } };
+}
+
+function draw(site, html, key, generated, retail) {
+  const b = fakeBrowser(key.search, key.page), ctx = vm.createContext(b.ctx), run = code => vm.runInContext(code, ctx, { timeout: 2000 });
+  for (const [, attrs, inline] of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
+    const file = (attrs.match(/src="([\w.-]+\.js)/) || [])[1];
+    run(file === 'catalog.js' || file === 'content.js' ? generated(file.slice(0, -3)) : file ? readFileSync(join(site, file), 'utf8') : inline);
+    if (file === 'common.js') run(`Prices.data=${JSON.stringify({ retail, basis: 'retail' })}`); // public prices only
+  }
+  // Put the drawn pieces into the elements (empty, or with a plain default text); a piece may itself hold an empty element, so go round until nothing changes.
+  const todo = new Map([...b.els].filter(([s, e]) => /^#[\w-]+$/.test(s) && s !== '#theme' && (e.innerHTML || e.textContent)));
+  for (let i = 0; i < 4 && todo.size; i++) for (const [s, e] of todo)
+    html = html.replace(new RegExp(`(<(\\w+)\\b[^>]*\\sid="${s.slice(1)}"[^>]*>)[^<]*(</\\2>)`), (m, a, t, z) => { todo.delete(s); return a + (e.innerHTML || esc(e.textContent)) + z; });
+  const theme = (b.els.get('#theme') || {}).textContent;
+  return { html: theme ? html.replace('</head>', () => `<style id="theme">${theme.replace(/</g, '')}</style>\n</head>`) : html, title: b.document.title, description: (b.els.get('meta[name=description]') || {}).content };
+}
+
+function structuredData(key, { base, content, catalog, retail }, title, description, url) {
+  const S = content.site, abs = u => new URL(u, base).href, phone = realPhone(S.phone), org = { '@id': base + '#organization' };
+  const out = [{ '@type': 'Organization', ...org, name: S.brandName, url: base, logo: abs('img/logo.png'), description: plain(S.footerAbout), email: S.email, ...(phone ? { telephone: phone } : {}),
+    ...(S.address ? { address: S.address } : {}), parentOrganization: { '@type': 'Organization', name: 'United Source Group LLC' } },
+  { '@type': 'WebSite', '@id': base + '#website', url: base, name: S.brandName, inLanguage: 'en-US', publisher: org },
+  { '@type': 'WebPage', '@id': url + '#webpage', url, name: title, description, inLanguage: 'en-US', isPartOf: { '@id': base + '#website' } }];
+  const crumbs = list => out.push({ '@type': 'BreadcrumbList', itemListElement: [['Home', ''], ...list].map(([name, u], i) => ({ '@type': 'ListItem', position: i + 1, name, item: abs(u || '/') })) });
+  const list = styles => out.push({ '@type': 'ItemList', itemListElement: styles.map((s, i) => ({ '@type': 'ListItem', position: i + 1, name: `${s.name} Fence Kit`, url: abs('product.html?style=' + s.id) })) });
+  if (key.style) {
+    const s = key.style, cat = catalog.categories.find(c => c.id === s.category) || { name: '' }, priced = s.variants.filter(v => retail[v.sku] != null), prices = priced.map(v => retail[v.sku]);
+    out.push({ '@type': 'Product', '@id': url + '#product', name: `${s.name} Composite Fence Kit`, description: plain(s.description), image: [...new Set([s.photo, ...s.variants.map(v => v.photo)].filter(Boolean))].map(abs),
+      url, brand: { '@type': 'Brand', name: S.brandName }, category: `${cat.name} fence`, material: 'Co-extruded WPC composite boards, aluminum posts and rails', color: catalog.colors.map(c => c.name).join(', '), sku: s.variants.at(-1).sku,
+      ...(prices.length ? { offers: { '@type': 'AggregateOffer', priceCurrency: 'USD', lowPrice: Math.min(...prices).toFixed(2), highPrice: Math.max(...prices).toFixed(2), offerCount: prices.length,
+        offers: priced.map(v => ({ '@type': 'Offer', sku: v.sku, name: `${v.height} ft tall x ${v.width || 6} ft wide section kit`, price: Number(retail[v.sku]).toFixed(2), priceCurrency: 'USD', url: `${url}&h=${v.height}` })) } } : {}) });
+    crumbs([['Fence Kits', 'shop.html'], [cat.name, 'shop.html?cat=' + s.category], [s.name, key.canonical]]);
+  } else if (key.page === 'shop.html') {
+    list(catalog.styles.filter(s => !key.category || s.category === key.category.id));
+    crumbs([['Fence Kits', 'shop.html'], ...(key.category ? [[key.category.name, key.canonical]] : [])]);
+  } else if (key.page !== 'index.html') crumbs([[title.split(/ [|—] /)[0], key.canonical]]);
+  if (key.page === 'support.html' && content.faq.length) out.push({ '@type': 'FAQPage', mainEntity: content.faq.map(x => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: plain(x.a) } })) });
+  return { '@context': 'https://schema.org', '@graph': out };
+}
+
+/* data: { base, site, content, catalog, retail, generated(name) } → finished HTML */
+export function renderPublicPage(key, data) {
+  let html = readFileSync(join(data.site, key.page), 'utf8'), title = '', description = '';
+  const tag = /<title>([\s\S]*?)<\/title>/, meta = /<meta name="description" content="([^"]*)">/, pg = data.content.pages[PAGE_OF[key.page]] || {};
+  const fallback = { title: (html.match(tag) || [])[1] || '', description: (html.match(meta) || [])[1] || '' };
+  try { const d = draw(data.site, html, key, data.generated, data.retail); html = d.html; title = d.title; description = d.description; }
+  catch (e) { console.error(`Page ${key.page}${key.search} could not be drawn on the server: ${e.message}`); } // the browser still draws it
+  // short texts edited in the admin panel (<h1 data-t="shop.title">…)
+  html = html.replace(/(<(h1|p)\b[^>]*\sdata-t="([\w.]+)"[^>]*>)([\s\S]*?)(<\/\2>)/g, (m, a, t, k, old, z) => { const v = (data.content.texts || {})[k]; return v && !key.category ? a + esc(plain(v)) + z : m; });
+  const unesc = s => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  title = title || pg.title || unesc(fallback.title); description = description || pg.description || unesc(fallback.description);
+  const url = data.base + key.canonical, hero = data.content.pages.home?.blocks?.flatMap(b => b.cols ? b.cols.flat() : []).find(e => e.kind === 'image' && e.src)?.src;
+  const image = new URL(key.style?.photo || hero || 'img/logo.png', data.base).href;
+  const og = { 'og:type': key.style ? 'product' : 'website', 'og:site_name': data.content.site.brandName, 'og:locale': 'en_US', 'og:title': title, 'og:description': description, 'og:url': url, 'og:image': image };
+  const head = `<link rel="canonical" href="${esc(url)}">\n<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">\n`
+    + Object.entries(og).map(([k, v]) => `<meta property="${k}" content="${esc(v)}">`).join('\n') + `\n<meta name="twitter:card" content="summary_large_image">\n`
+    + jsonLd(structuredData(key, data, title, description, url)) + '\n';
+  return html.replace(tag, () => `<title>${esc(title)}</title>`).replace(meta, () => `<meta name="description" content="${esc(description)}">`).replace('</head>', () => head + '</head>');
+}
+
+const listed = catalog => [...PUBLIC_PAGES.filter(p => p !== 'product.html').map(p => p === 'index.html' ? '' : p),
+  ...catalog.categories.filter(c => catalog.styles.some(s => s.category === c.id)).map(c => 'shop.html?cat=' + c.id), ...catalog.styles.map(s => 'product.html?style=' + s.id)];
+export const sitemap = ({ base, catalog }) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${listed(catalog).map(u => `<url><loc>${esc(base + u)}</loc></url>`).join('\n')}\n</urlset>\n`;
+export const robots = ({ base }) => `# Search engines and AI assistants are welcome.\nUser-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${base}sitemap.xml\n`;
+
+/* llms.txt: the site in plain text for AI assistants. */
+export function llms({ base, content, catalog, retail }) {
+  const S = content.site, phone = realPhone(S.phone), usd = n => '$' + Number(n).toFixed(2), link = (t, u) => `[${t}](${base}${u})`;
+  const styles = catalog.styles.map(s => {
+    const p = s.variants.filter(v => retail[v.sku] != null).map(v => `${v.height} ft tall ${usd(retail[v.sku])}`), c = catalog.categories.find(c => c.id === s.category);
+    return `- ${link(`${s.name} Fence Kit`, 'product.html?style=' + s.id)}: ${c ? c.name + '. ' : ''}${plain(s.description)}${p.length ? ` Price per 6 ft wide section: ${p.join(', ')}.` : ''}`;
+  });
+  return `# ${S.brandName}
+
+> ${plain(content.pages.home?.description)}
+
+${S.brandName} is a brand of United Source Group LLC (${S.address}). One kit is one complete fence section, 6 feet wide: composite boards, aluminum post, rails and cap. Orders start with a quote request; the team confirms availability, price and delivery before payment.
+
+## Fence kits
+
+${styles.join('\n')}
+
+Board colors: ${catalog.colors.map(c => c.name).join(', ')}. Posts, rails and caps are matte black aluminum.
+
+## Gates
+
+${catalog.gates.kits.map(g => `- ${link(g.name, 'gates.html#' + g.id)}: ${g.size}. ${plain(g.use)}`).join('\n')}
+
+## Guides and tools
+
+- ${link('Composite fence buying guide', 'guide.html')}: style, height, number of kits, price per section
+- ${link('Fence calculator', 'calculator.html')}: how many 6 ft sections a fence needs
+- ${link('DIY', 'diy.html')} and ${link('installation and support', 'support.html')}
+- ${link('Contractor program', 'contractors.html')}
+- ${link('Get a quote', 'quote.html')}
+
+## Questions and answers
+
+${content.faq.map(x => `### ${plain(x.q)}\n\n${plain(x.a)}`).join('\n\n')}
+
+## Contact
+
+${[phone && `Phone: ${phone}`, S.email && `Email: ${S.email}`, S.address && `Address: ${S.address}`].filter(Boolean).join('\n')}
+`;
+}

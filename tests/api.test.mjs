@@ -282,3 +282,35 @@ test('scripts of every page work together: no name is declared twice', async () 
     assert.doesNotThrow(() => new Script(code), undefined, page);
   }
 });
+
+test('search engines and AI assistants get finished pages: text, title, canonical address, data; no contractor prices', async () => {
+  const { PUBLIC_PAGES, realPhone } = await import('../server/seo.mjs');
+  const get = async p => { const r = await fetch(base + p); assert.equal(r.status, 200, p); return r.text(); };
+  const contractorOnly = cat.styles.flatMap(s => s.variants).filter(v => cat.retail?.[v.sku] !== v.price).map(v => v.price.toFixed(2)), titles = new Set();
+  const paths = [...PUBLIC_PAGES.filter(p => p !== 'product.html').map(p => '/' + p), ...['privacy', 'semi-privacy', 'decorative', 'modern'].map(c => '/shop.html?cat=' + c), ...cat.styles.map(s => '/product.html?style=' + s.id)];
+  for (const p of paths) {
+    const html = await get(p), body = html.slice(html.indexOf('<body')).replace(/<script[\s\S]*?<\/script>/g, '');
+    const text = body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    assert.ok(text.length > 700, `${p}: only ${text.length} characters of text`);
+    assert.equal((body.match(/<h1\b/g) || []).length, 1, `${p}: one h1`); assert.ok(!/undefined|NaN|\[object/.test(text), p);
+    const title = html.match(/<title>([^<]+)/)[1]; assert.ok(!titles.has(title), `${p}: title repeats`); titles.add(title);
+    const url = 'https://www.fencesets.com' + (p === '/index.html' ? '/' : p); assert.ok(html.includes(`<link rel="canonical" href="${url}">`), p);
+    const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]); assert.ok(ld['@graph'].length >= 3);
+    for (const x of contractorOnly) assert.ok(!html.includes(x), `${p} shows a contractor price`);
+  }
+  assert.match(await get('/product.html?style=liberty-privacy&h=4'), /USG-LBP-4/);
+  const map = await get('/sitemap.xml'); for (const s of cat.styles) assert.ok(map.includes('product.html?style=' + s.id));
+  assert.match(await get('/robots.txt'), /Sitemap: https:\/\/www\.fencesets\.com\/sitemap\.xml/); assert.match(await get('/llms.txt'), /Liberty Privacy/);
+  assert.ok(!(await get('/admin.html')).includes('rel="canonical"')); await get('/product.html?style=nothing');
+  assert.equal(realPhone('(111) 111-1111'), ''); assert.equal(realPhone('(502) 919-7005'), '+1-502-919-7005');
+});
+
+test('finished pages follow the admin panel: new text is served after Publish; unchanged pages answer 304', async () => {
+  const a = await login(), state = (await a('/api/admin/content')).data.state;
+  const first = await fetch(base + '/support.html'), etag = first.headers.get('etag'); await first.arrayBuffer();
+  assert.equal((await fetch(base + '/support.html', { headers: { 'If-None-Match': etag } })).status, 304);
+  const faq = [{ q: 'Is this a </script><b>test</b>?', a: 'Yes, a test.' }];
+  assert.equal((await a('/api/admin/content/faq', { method: 'PUT', body: { value: faq, rev: state.faq.rev } })).status, 200); assert.equal((await publish(a)).status, 200);
+  const html = await (await fetch(base + '/support.html')).text();
+  assert.ok(html.includes('Yes, a test.')); assert.ok(!html.includes('</script><b>test')); await reset(a, 'faq');
+});

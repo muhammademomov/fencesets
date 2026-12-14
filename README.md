@@ -33,3 +33,7 @@ Prices, discount, contacts and the form endpoint live in `CONFIG` in `site/data.
 ## Status
 
 Phase 1 done: catalog, product pages, calculator and browser cart. Online checkout, accounts, the contractor portal and the admin panel still need a backend (Phase 2+).
+
+## Search engines and AI assistants
+
+`server/seo.mjs` sends every public page already drawn, with title, description, canonical address, structured data, `sitemap.xml`, `robots.txt` and `llms.txt`. The address comes from `SITE_URL` (default `https://www.fencesets.com`). Titles and descriptions are edited in Admin → Pages.
