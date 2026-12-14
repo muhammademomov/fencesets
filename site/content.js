@@ -794,7 +794,6 @@ const CONTENT = {
   "gates.postsWarning": "Gate posts are not included. Gate posts are sold separately — see Gate posts below.",
   "quote.title": "Get a Quote",
   "quote.intro": "Leave your name, phone and email. Our team contacts you with the price and delivery details.",
-  "quote.note": "Sending this form is a quote request, not a payment. Nothing is charged online. Our team confirms the price and delivery with you first.",
   "quote.thanks": "Our team will contact you with the price and delivery details. Nothing has been charged.",
   "price.quote": "Request a Quote",
   "price.quoteHint": "Price confirmed with your request"

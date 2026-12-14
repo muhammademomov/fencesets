@@ -586,7 +586,7 @@ const SECTIONS = {
     },
     draw: () => {
       const LINK = [{ k: 'label', label: 'Text' }, { k: 'href', label: 'Link', type: 'link' }];
-      const TX = { 'shop.title': 'Shop page: title', 'shop.intro': 'Shop page: intro', 'gates.title': 'Gates page: title', 'gates.intro': 'Gates page: intro', 'gates.postsWarning': 'Gates page: posts warning', 'quote.title': 'Quote form: title', 'quote.intro': 'Quote form: intro', 'quote.note': 'Quote form: note', 'quote.thanks': 'Quote form: after sending', 'price.quote': 'Price label when no price', 'price.quoteHint': 'Hint under that label' };
+      const TX = { 'shop.title': 'Shop page: title', 'shop.intro': 'Shop page: intro', 'gates.title': 'Gates page: title', 'gates.intro': 'Gates page: intro', 'gates.postsWarning': 'Gates page: posts warning', 'quote.title': 'Quote form: title', 'quote.intro': 'Quote form: intro', 'quote.thanks': 'Quote form: after sending', 'price.quote': 'Price label when no price', 'price.quoteHint': 'Hint under that label' };
       const HU = (k, label) => ({ k, label, type: 'hue', hexOnly: true, def: THEME_DEF[k] || (k === 'btnBg' ? themeHex('primary', C.site.theme || {}) : '#ffffff') });
       const FN = [['', 'Automatic'], ...Object.keys(FONTS).map(f => [f, f])];
       return `<div class="panel"><h3>${L('Colors and fonts')}</h3><p class="mute small" style="margin:-4px 0 12px">${L('These apply to the whole website. Empty = the original look.')}</p>
