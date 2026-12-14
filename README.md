@@ -1,6 +1,6 @@
 # FenceSets
 
-Website for **FenceSets**, a brand of United Source Group LLC (Kentucky): complete WPC composite fence kits (1 box = 1 section, 6 × 6 ft).
+Website for **FenceSets**, Kentucky: complete WPC composite fence kits (1 box = 1 section, 6 × 6 ft).
 
 ## Structure
 

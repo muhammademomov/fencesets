@@ -111,12 +111,19 @@ export const CONTENT_KEYS = ['site', 'pages', 'faq', 'install', 'calculator', 't
 // Page titles for Google that were never changed by the owner follow the site's newer default titles.
 const OLD_TITLES = { home: 'FenceSets — Composite Fence Kits. One Kit = One Section.', diy: 'DIY — Do It Yourself Composite Fence Kits & Installation | FenceSets',
   contractors: 'Contractor Program — Contractor Pricing on Fence Kits | FenceSets', support: 'Support — Installation, Shipping, Warranty, Returns & FAQ | FenceSets' };
+// FenceSets is its own company: texts saved earlier that name another one are dropped when they are read.
+const OTHER = /^FenceSets (·|is) a brand of United Source Group LLC\.?$/;
+const ownName = (key, v) => {
+  if (key === 'site' && OTHER.test(v.footerLegal || '')) v.footerLegal = DEFAULT_CONTENT.site.footerLegal;
+  if (key === 'pages') for (const p of Object.values(v)) for (const b of p.blocks || []) if (b.cols) b.cols = b.cols.map(c => c.filter(e => !(e.kind === 'text' && OTHER.test(e.text || ''))));
+  return v;
+};
 const newTitles = v => { for (const [k, old] of Object.entries(OLD_TITLES)) if (v?.[k]?.title === old) v[k].title = DEFAULT_CONTENT.pages[k].title; return v; };
 const defaultOf = key => key === 'catalog' ? DEFAULT_CATALOG : DEFAULT_CONTENT[key];
 function getKey(key) {
   const r = db.prepare('SELECT value FROM content WHERE key=?').get(key);
   const v = r ? JSON.parse(r.value) : structuredClone(defaultOf(key));
-  return key === 'pages' ? newTitles(migratePages(v)) : v; // pages saved in the older format are read as the current one
+  return key === 'pages' ? ownName(key, newTitles(migratePages(v))) : ownName(key, v); // pages saved in the older format are read as the current one
 }
 let jsCache = {};
 function publicCatalog() {
@@ -172,7 +179,7 @@ function validateContent(key, v) {
 // rev = which version an editor started from, so nobody silently overwrites someone else's newer changes.
 const draftRow = key => db.prepare('SELECT * FROM content_drafts WHERE key=?').get(key);
 const draftRev = key => { const d = draftRow(key); return d ? d.rev : 'p' + (db.prepare('SELECT updated_at FROM content WHERE key=?').get(key)?.updated_at || ''); };
-const draftValue = key => { const d = draftRow(key); if (!d) return getKey(key); const v = JSON.parse(d.value); return key === 'pages' ? migratePages(v) : v; };
+const draftValue = key => { const d = draftRow(key); if (!d) return getKey(key); const v = JSON.parse(d.value); return ownName(key, key === 'pages' ? migratePages(v) : v); };
 const draftInfo = key => { const d = draftRow(key); return { rev: draftRev(key), draft: d ? { at: d.updated_at, by: d.updated_by } : null }; };
 const checkRev = (key, rev) => { if (rev !== undefined && rev !== draftRev(key)) throw Object.assign(new Error('This section was changed in another window.'), { code: 409, data: { key, by: draftRow(key)?.updated_by || '' } }); };
 function saveDraft(key, value, by, note = null) {
@@ -643,7 +650,7 @@ export const server = http.createServer(async (req, res) => {
     serveStatic(req, res, url);
   } catch (e) {
     if (e.code && Number.isInteger(e.code)) return send(res, e.code, { error: e.message, ...e.data });
-    console.error(e); fail(res, 500, 'Server error. Please call (502) 919-7005.');
+    console.error(e); fail(res, 500, 'Server error. Please try again.');
   }
 });
 

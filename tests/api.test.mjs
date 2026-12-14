@@ -314,3 +314,15 @@ test('finished pages follow the admin panel: new text is served after Publish; u
   const html = await (await fetch(base + '/support.html')).text();
   assert.ok(html.includes('Yes, a test.')); assert.ok(!html.includes('</script><b>test')); await reset(a, 'faq');
 });
+
+test('FenceSets stands on its own: no other company on the site, also in texts saved earlier', async () => {
+  const { db } = await import('../server/server.mjs'), { DEFAULT_CONTENT } = await import('../server/server.mjs'), a = await login();
+  const site = { ...structuredClone(DEFAULT_CONTENT.site), footerLegal: 'FenceSets · a brand of United Source Group LLC' }, pages = structuredClone(DEFAULT_CONTENT.pages);
+  pages.support.blocks.at(-1).cols[0].push({ kind: 'text', text: 'FenceSets is a brand of United Source Group LLC.' });
+  for (const [k, v] of [['site', site], ['pages', pages]]) db.prepare('INSERT OR REPLACE INTO content(key,value,updated_at) VALUES(?,?,?)').run(k, JSON.stringify(v), 'x');
+  // publishing anything else makes the server read the saved texts again
+  const { state } = (await a('/api/admin/content')).data; assert.ok(!JSON.stringify((await a('/api/admin/content')).data).match(/United ?Source/i));
+  assert.equal((await a('/api/admin/content/faq', { method: 'PUT', body: { value: [{ q: 'Q', a: 'A' }], rev: state.faq.rev } })).status, 200); await publish(a);
+  for (const p of ['/', '/support.html', '/content.js', '/llms.txt', '/product.html?style=metro-privacy']) assert.ok(!/United ?Source/i.test(await (await fetch(base + p)).text()), p);
+  db.prepare("DELETE FROM content WHERE key IN ('site','pages','faq')").run();
+});

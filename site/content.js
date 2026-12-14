@@ -3,8 +3,8 @@ const CONTENT = {
  "site": {
   "brandName": "FenceSets",
   "logo": "img/logo.svg",
-  "phone": "(502) 919-7005",
-  "email": "info@UnitedSourceGroupllc.com",
+  "phone": "(111) 111-1111",
+  "email": "fencesets@gmail.com",
   "address": "1746 Watterson Trail, Jeffersontown, KY 40299",
   "catalogPdf": "fencesets-catalog-2026.pdf",
   "colorNote": "Printed colors are a guide. Ask for a sample board.",
@@ -31,7 +31,7 @@ const CONTENT = {
    "href": "quote.html"
   },
   "footerAbout": "Complete composite fence kits.\nOne kit = one 6-foot section.",
-  "footerLegal": "FenceSets · a brand of United Source Group LLC",
+  "footerLegal": "FenceSets",
   "footerColumns": [
    {
     "title": "Shop",
@@ -676,10 +676,6 @@ const CONTENT = {
        },
        {
         "kind": "address"
-       },
-       {
-        "kind": "text",
-        "text": "FenceSets is a brand of United Source Group LLC."
        }
       ],
       [

@@ -174,7 +174,7 @@ const Outro: React.FC = () => {
 			<PhotoBg src="hero-patio.jpg" dur={OUTRO} />
 			<div style={{position: 'absolute', left: 140, top: 270, width: 1000, fontFamily: FONT, color: '#fff'}}>
 				<div style={{fontSize: 112, fontWeight: 800, letterSpacing: -2, lineHeight: 1.02, transform: `translateY(${rise(f, 4)}px)`}}>Your fence<br /><span style={{color: MINT}}>is ready.</span></div>
-				<div style={{fontSize: 40, marginTop: 36, opacity: fade(f, 20)}}>Questions? Call <b>(502) 919-7005</b></div>
+				<div style={{fontSize: 40, marginTop: 36, opacity: fade(f, 20)}}>Questions? Visit <b>www.fencesets.com</b></div>
 				<div style={{marginTop: 64, opacity: fade(f, 32)}}><Logo dark size={60} /></div>
 			</div>
 		</AbsoluteFill>
