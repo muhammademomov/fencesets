@@ -1,6 +1,8 @@
 # FenceSets
 
-Website for **FenceSets**, Kentucky: complete WPC composite fence kits (1 box = 1 section, 6 × 6 ft).
+**[www.fencesets.com](https://www.fencesets.com/)**
+
+Website of **[FenceSets](https://www.fencesets.com/)**, [composite fence kits](https://www.fencesets.com/shop.html) supplied from Kentucky: complete WPC composite fence kits (1 box = 1 section, 6 × 6 ft).
 
 ## Structure
 

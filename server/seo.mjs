@@ -63,7 +63,7 @@ function structuredData(key, { base, content, catalog, retail }, title, descript
   const S = content.site, abs = u => new URL(u, base).href, phone = realPhone(S.phone), org = { '@id': base + '#organization' };
   const out = [{ '@type': 'Organization', ...org, name: S.brandName, url: base, logo: abs('img/logo.png'), description: plain(S.footerAbout), email: S.email, ...(phone ? { telephone: phone } : {}),
     ...(S.address ? { address: S.address } : {}) },
-  { '@type': 'WebSite', '@id': base + '#website', url: base, name: S.brandName, inLanguage: 'en-US', publisher: org },
+  { '@type': 'WebSite', '@id': base + '#website', url: base, name: S.brandName, ...(S.brandName === 'FenceSets' ? { alternateName: ['Fence Sets', 'fencesets.com'] } : {}), inLanguage: 'en-US', publisher: org },
   { '@type': 'WebPage', '@id': url + '#webpage', url, name: title, description, inLanguage: 'en-US', isPartOf: { '@id': base + '#website' } }];
   const crumbs = list => out.push({ '@type': 'BreadcrumbList', itemListElement: [['Home', ''], ...list].map(([name, u], i) => ({ '@type': 'ListItem', position: i + 1, name, item: abs(u || '/') })) });
   const list = styles => out.push({ '@type': 'ItemList', itemListElement: styles.map((s, i) => ({ '@type': 'ListItem', position: i + 1, name: `${s.name} Fence Kit`, url: abs('product.html?style=' + s.id) })) });
