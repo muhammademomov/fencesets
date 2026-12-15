@@ -118,12 +118,38 @@ const ownName = (key, v) => {
   if (key === 'pages') for (const p of Object.values(v)) for (const b of p.blocks || []) if (b.cols) b.cols = b.cols.map(c => c.filter(e => !(e.kind === 'text' && OTHER.test(e.text || ''))));
   return v;
 };
+// Home page update of 2026-12-15 (family-owned, prices upfront, comparison; returns are 100% refundable).
+// Applied once, when the server starts, to pages saved earlier (published and draft): the owner's own edits stay,
+// and the new blocks can be removed in the admin panel afterwards without coming back.
+const OLD_HERO = { subtitle: 'Everything You Need. One Complete Kit.', text: 'FenceSets sells complete composite fence kits: co-extruded WPC boards with a matte black aluminum post and rail system. One kit = one 6-foot section, in 10 styles and 3 heights.' };
+const OLD_RETURNS = 'Please contact us about returns before you order. Our team explains the terms for your order when we confirm it.';
+const homeUpdate = v => {
+  const h = v?.home, D = DEFAULT_CONTENT.pages, find = (bl, t) => bl.find(b => b.type === t);
+  if (!h?.blocks || (h.rev || 1) >= D.home.rev) return v;
+  const col = find(h.blocks, 'hero')?.cols?.[0], dcol = find(D.home.blocks, 'hero').cols[0];
+  if (col) {
+    if (!col.some(e => e.kind === 'label')) col.unshift(structuredClone(dcol.find(e => e.kind === 'label')));
+    for (const kind of ['subtitle', 'text']) { const e = col.find(e => e.kind === kind); if (e && e.text === OLD_HERO[kind]) e.text = dcol.find(x => x.kind === kind).text; }
+  }
+  const add = ['prices', 'compare'].filter(t => !find(h.blocks, t)).map(t => structuredClone(find(D.home.blocks, t)));
+  h.blocks.splice(h.blocks.findIndex(b => b.type === 'hero') + 1, 0, ...add);
+  const card = bl => (bl || []).flatMap(b => (b.cols || []).flat()).find(e => e.anchor === 'returns');
+  const r = card(v.support?.blocks); if (r && r.text === OLD_RETURNS) r.text = card(D.support.blocks).text;
+  h.rev = D.home.rev;
+  return v;
+};
 const newTitles = v => { for (const [k, old] of Object.entries(OLD_TITLES)) if (v?.[k]?.title === old) v[k].title = DEFAULT_CONTENT.pages[k].title; return v; };
 const defaultOf = key => key === 'catalog' ? DEFAULT_CATALOG : DEFAULT_CONTENT[key];
 function getKey(key) {
   const r = db.prepare('SELECT value FROM content WHERE key=?').get(key);
   const v = r ? JSON.parse(r.value) : structuredClone(defaultOf(key));
   return key === 'pages' ? ownName(key, newTitles(migratePages(v))) : ownName(key, v); // pages saved in the older format are read as the current one
+}
+for (const table of ['content', 'content_drafts']) {
+  const r = db.prepare(`SELECT value FROM ${table} WHERE key='pages'`).get(); if (!r) continue;
+  const v = JSON.parse(r.value); if (!v?.home?.blocks || (v.home.rev || 1) >= DEFAULT_CONTENT.pages.home.rev) continue;
+  db.prepare(`UPDATE ${table} SET value=? WHERE key='pages'`).run(JSON.stringify(homeUpdate(migratePages(v))));
+  if (table === 'content') logActivity('system', 'update', 'Home page: family-owned, prices upfront, comparison; returns text');
 }
 let jsCache = {};
 function publicCatalog() {

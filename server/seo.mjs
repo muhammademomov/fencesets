@@ -78,7 +78,7 @@ function structuredData(key, { base, content, catalog, retail }, title, descript
     list(catalog.styles.filter(s => !key.category || s.category === key.category.id));
     crumbs([['Fence Kits', 'shop.html'], ...(key.category ? [[key.category.name, key.canonical]] : [])]);
   } else if (key.page !== 'index.html') crumbs([[title.split(/ [|—] /)[0], key.canonical]]);
-  if (key.page === 'support.html' && content.faq.length) out.push({ '@type': 'FAQPage', mainEntity: content.faq.map(x => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: plain(x.a) } })) });
+  if (key.page === 'support.html' && content.faq.length) out.push({ '@type': 'FAQPage', mainEntity: content.faq.map(x => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: plain(x.note ? `${x.a} ${x.note}` : x.a) } })) });
   return { '@context': 'https://schema.org', '@graph': out };
 }
 
@@ -140,7 +140,7 @@ ${catalog.gates.kits.map(g => `- ${link(g.name, 'gates.html#' + g.id)}: ${g.size
 
 ## Questions and answers
 
-${content.faq.map(x => `### ${plain(x.q)}\n\n${plain(x.a)}`).join('\n\n')}
+${content.faq.map(x => `### ${plain(x.q)}\n\n${plain(x.note ? `${x.a} ${x.note}` : x.a)}`).join('\n\n')}
 
 ## Contact
 

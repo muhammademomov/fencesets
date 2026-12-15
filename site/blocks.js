@@ -158,15 +158,20 @@ BLOCK.categories = b => {
 
 BLOCK.faq = b => {
   const list = b.limit ? CONTENT.faq.slice(0, b.limit) : CONTENT.faq;
-  return sec(b, `<div class="wrap" style="max-width:820px">${head(b)}<div class="faq">${list.map(x => `<details><summary>${esc(x.q)}</summary><p>${md(x.a, true)}</p></details>`).join('')}</div></div>`);
+  return sec(b, `<div class="wrap" style="max-width:820px">${head(b)}<div class="faq">${list.map(x => `<details><summary>${esc(x.q)}</summary><p>${md(x.a, true)}</p>${x.note ? `<p class="fine">${md(x.note, true)}</p>` : ''}</details>`).join('')}</div></div>`);
 };
 
+// The cheapest priced size of a style: shown as the price, the other heights are chosen on the product page.
+const lowest = s => {
+  const priced = s.variants.map(v => ({ v, p: Prices.of(v.sku) })).filter(x => x.p).sort((a, b) => a.p.value - b.p.value);
+  return priced.length ? { value: priced[0].p.value, height: priced[0].v.height, more: priced.length > 1 } : null;
+};
 const styleChips = cat => [['all', 'All styles'], ...CATALOG.categories.filter(c => CATALOG.styles.some(s => s.category === c.id)).map(c => [c.id, c.name])].map(([k, t]) => `<button class="chip" type="button" data-c="${k}" aria-pressed="${k === cat}">${esc(t)}</button>`).join('');
 const styleCards = (b, cat) => CATALOG.styles.filter(s => cat === 'all' || s.category === cat).map(s => {
-  const prices = s.variants.map(v => Prices.of(v.sku)).filter(Boolean).map(p => p.value);
+  const low = lowest(s);
   return `<a class="card pcard" href="product.html?style=${s.id}"><img src="${src(s.photo)}" alt="${esc(s.name)} composite fence" loading="lazy"><div class="b">
        <div class="meta">${esc((CATEGORY(s.category) || {}).name || '')} · ${b.showSkus ? s.variants.map(v => v.sku).join(' · ') : s.variants.map(v => v.height + "'").join(' · ') + ' H'}</div><h3>${esc(s.name)}</h3><p>${esc(s.description)}</p>
-       ${b.showPrice ? `${dots()}<div class="price">${prices.length ? `From ${usd(Math.min(...prices))}<small>per 6' section kit</small>` : `<span class="price-q">${esc(T('price.quote'))}</span><small>${esc(T('price.quoteHint'))}</small>`}</div>` : ''}</div></a>`;
+       ${b.showPrice ? `${dots()}<div class="price">${low ? `${usd(low.value)}<small>${low.height}' tall × 6' section kit${low.more ? ' · more heights inside' : ''}</small>` : `<span class="price-q">${esc(T('price.quote'))}</span><small>${esc(T('price.quoteHint'))}</small>`}</div>` : ''}</div></a>`;
 }).join('');
 BLOCK.products = b => sec(b, `<div class="wrap">${head(b)}
  ${b.filters ? `<div class="filters" role="group" aria-label="Filter by category" data-filters>${styleChips('all')}</div>` : ''}
@@ -183,6 +188,36 @@ BLOCK_INIT.products = (el, b) => {
   el.addEventListener('click', e => { const c = e.target.closest('[data-c]'); if (c) { cat = c.dataset.c; chips(); grid(); track('filter', { cat }); } });
   if (b.showPrice) Prices.load().then(grid);
 };
+
+// Price list: every style with its price, the gates below. A click opens the product page with all sizes.
+const priceCards = () => CATALOG.styles.map(s => {
+  const low = lowest(s);
+  return `<a class="card prow" href="product.html?style=${s.id}"><img src="${src(s.photo)}" alt="${esc(s.name)} composite fence" loading="lazy"><div><h3>${esc(s.name)}</h3>${low ? `<div class="price">${usd(low.value)}<small>${low.height}' tall × 6' kit</small></div>` : `<span class="price-q">${esc(T('price.quote'))}</span>`}</div></a>`;
+}).join('');
+const gateLow = () => {
+  const p = CATALOG.gates.kits.flatMap(k => k.options.map(o => ({ k, p: Prices.of(o.sku) }))).filter(x => x.p).sort((a, b) => a.p.value - b.p.value)[0];
+  return p ? `${usd(p.p.value)} <small>${esc(p.k.name)} kit</small>` : esc(T('price.quote'));
+};
+BLOCK.prices = b => sec(b, `<div class="wrap">${head(b)}
+ <div class="plist" data-plist>${priceCards()}</div>
+ <a class="card gline" href="gates.html"><span><b>Matching gates</b> <span class="mute">frame, hardware and infill</span></span><span class="price" data-gate>${gateLow()}</span><span class="link">Shop Gates →</span></a>
+ ${b.note ? `<p class="small mute" style="margin-top:14px">${md(b.note, true)}</p>` : ''}
+</div>`);
+BLOCK_INIT.prices = el => Prices.load().then(() => { el.querySelector('[data-plist]').innerHTML = priceCards(); el.querySelector('[data-gate]').innerHTML = gateLow(); });
+
+// Side-by-side: a typical plain plastic fence and a FenceSets kit.
+const VINYL = `<svg viewBox="0 0 400 300" role="img" aria-label="Drawing of a plain white plastic fence"><rect width="400" height="300" fill="#dfe7ee"/><rect y="230" width="400" height="70" fill="#b9c7a5"/>
+${[0, 1].map(i => `<g transform="translate(${30 + i * 180} 0)"><rect x="6" y="62" width="168" height="180" fill="#f7f7f2" stroke="#d2d2c8"/>${[0, 1, 2, 3, 4, 5].map(k => `<line x1="${34 + k * 28}" y1="62" x2="${34 + k * 28}" y2="242" stroke="#e1e1d8"/>`).join('')}<rect x="6" y="62" width="168" height="10" fill="#ecece4"/><rect x="6" y="232" width="168" height="10" fill="#ecece4"/></g>`).join('')}
+${[0, 1, 2].map(i => `<g transform="translate(${20 + i * 180} 0)"><rect width="20" height="196" y="48" fill="#fbfbf7" stroke="#cfcfc4"/><path d="M-2 48h24l-12-12z" fill="#f1f1ea" stroke="#cfcfc4"/></g>`).join('')}
+<path d="M70 120l14 40M120 90l6 30M260 150l18 30" stroke="#c9c39e" stroke-width="3" opacity=".55"/></svg>`;
+BLOCK.compare = b => sec(b, `<div class="wrap">${head(b)}
+ <div class="cmp">
+  <div class="card cmp-side bad"><div class="cmp-img">${b.leftImage ? `<img src="${src(b.leftImage)}" alt="${esc(b.leftTitle || '')}" loading="lazy">` : VINYL}</div><div class="pad"><h3>${esc(b.leftTitle || '')}</h3><ul class="cmp-l">${(b.leftItems || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
+  <div class="cmp-arrow" aria-hidden="true"><span>→</span></div>
+  <div class="card cmp-side good"><div class="cmp-img">${b.rightImage ? `<img src="${src(b.rightImage)}" alt="${esc(b.rightTitle || '')}" loading="lazy">` : ''}<span class="cmp-tag">↑ Higher quality</span><span class="cmp-tag t2">↓ Direct price</span></div><div class="pad"><h3>${esc(b.rightTitle || '')}</h3><ul class="cmp-l">${(b.rightItems || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
+ </div>
+ ${btns(b.buttons)}
+</div>`);
 
 BLOCK.install = b => {
   const I = CONTENT.install, step = (s, n) => `<div class="card step"><img src="${src(s.image)}" alt="" loading="lazy"><p><b>${n}</b>${md(s.text, true)}</p></div>`;

@@ -415,6 +415,11 @@ const BLOCKS = {
     item: { type: 'contact', cols: [[{ kind: 'title', text: 'Questions? Talk to our team.' }, { kind: 'address' }], [{ kind: 'call', label: 'Call' }, { kind: 'email', label: 'Email us' }]] } },
   products: { name: 'Product grid', note: 'Products come from the Products section.', fields: [...HEAD, { k: 'filters', label: 'Category filter buttons', type: 'check' }, { k: 'showPrice', label: 'Show price or "Request a Quote"', type: 'check' }, { k: 'showSkus', label: 'Show SKUs instead of heights', type: 'check' }, { k: 'showGates', label: 'Show the gates card below', type: 'check' }, { k: 'columns', label: 'Columns', type: 'select', num: true, opts: [[3, '3'], [4, '4']] }],
     item: { type: 'products', title: 'Fence Kits', filters: true, showPrice: true, columns: 3 } },
+  prices: { name: 'Price list', note: 'Prices come from the Prices section. A click opens the product with all sizes.', fields: [...HEAD, { k: 'note', label: 'Small text under the list', type: 'area', rows: 2 }],
+    item: { type: 'prices', title: 'Our Prices, Upfront' } },
+  compare: { name: 'Comparison', fields: [...HEAD, { k: 'leftTitle', label: 'Left side: title' }, { k: 'leftImage', label: 'Left side: photo (empty = drawing)', type: 'image' }, { k: 'leftItems', label: 'Left side: points', type: 'strings' },
+    { k: 'rightTitle', label: 'Right side: title' }, { k: 'rightImage', label: 'Right side: photo', type: 'image' }, { k: 'rightItems', label: 'Right side: points', type: 'strings' }, BTN],
+    item: { type: 'compare', title: 'Comparison', leftTitle: 'Others', leftItems: ['Point'], rightTitle: 'FenceSets', rightItems: ['Point'] } },
   install: { name: 'Installation', note: 'The video and steps are edited in the Installation section.', fields: [...HEAD, { k: 'showVideo', label: 'Show video', type: 'check' }, { k: 'showSteps', label: 'Show steps', type: 'check' }, { k: 'showConcrete', label: 'Show concrete-mount steps', type: 'check' }, BTN],
     item: { type: 'install', title: 'Installation', showVideo: true, showSteps: true } },
   imageText: { name: 'Image + text', fields: [SPLIT], item: { type: 'imageText', cols: [[{ kind: 'image', src: '', alt: '' }], [{ kind: 'title', text: 'Title' }, { kind: 'text', text: 'Text' }]] } },
@@ -549,7 +554,7 @@ const SECTIONS = {
   /* ----- FAQ ----- */
   faq: {
     title: 'FAQ', sub: 'Questions and answers. They show on Support and (first few) on Home.', preview: () => 'support.html#faq',
-    draw: () => `<div class="panel">${field({ k: 'faq', label: 'Questions', type: 'list', addLabel: 'Add question', item: { q: 'New question?', a: 'Answer.' }, title: x => x.q, fields: [{ k: 'q', label: 'Question' }, { k: 'a', label: 'Answer', type: 'area', rows: 4 }] }, [])}</div>`,
+    draw: () => `<div class="panel">${field({ k: 'faq', label: 'Questions', type: 'list', addLabel: 'Add question', item: { q: 'New question?', a: 'Answer.' }, title: x => x.q, fields: [{ k: 'q', label: 'Question' }, { k: 'a', label: 'Answer', type: 'area', rows: 4 }, { k: 'note', label: 'Small print under the answer', type: 'area', rows: 2 }] }, [])}</div>`,
   },
 
   /* ----- installation ----- */

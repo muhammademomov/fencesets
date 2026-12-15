@@ -136,17 +136,21 @@ const CONTENT = {
      "cols": [
       [
        {
+        "kind": "label",
+        "text": "Family-owned business"
+       },
+       {
         "kind": "title",
         "text": "Your Fence.",
         "accent": "Made Simple."
        },
        {
         "kind": "subtitle",
-        "text": "Everything You Need. One Complete Kit."
+        "text": "Cut out the middleman (and their high prices)."
        },
        {
         "kind": "text",
-        "text": "FenceSets sells complete composite fence kits: co-extruded WPC boards with a matte black aluminum post and rail system. One kit = one 6-foot section, in 10 styles and 3 heights."
+        "text": "Direct fencing straight to your yard, with wholesale pricing for individual needs. Every kit is one complete 6-foot section: composite boards, aluminum post, rails, caps and hardware."
        },
        {
         "kind": "choice",
@@ -181,6 +185,42 @@ const CONTENT = {
         "alt": "Composite fence with fleur-de-lis lattice bands along a garden"
        }
       ]
+     ]
+    },
+    {
+     "type": "prices",
+     "anchor": "prices",
+     "eyebrow": "Transparent pricing",
+     "title": "Our Prices, Upfront",
+     "text": "The price of one complete 6-foot section kit: boards, aluminum post, rails, caps and hardware. Click a style to see every height and color.",
+     "note": "Delivery is quoted for your address before you pay."
+    },
+    {
+     "type": "compare",
+     "background": true,
+     "eyebrow": "See the difference",
+     "title": "Plain Plastic Fence vs. a FenceSets Kit",
+     "text": "Big-box stores mostly sell plain plastic panels. Here is what you get from us instead.",
+     "leftTitle": "Typical big-box vinyl fence",
+     "leftItems": [
+      "Flat, shiny plastic look",
+      "Panel price only: posts, caps and brackets cost extra",
+      "Store and distributor markups in the price"
+     ],
+     "rightTitle": "FenceSets composite kit",
+     "rightImage": "img/cat/style-liberty-privacy.jpg",
+     "rightItems": [
+      "Real wood-grain look: co-extruded composite boards",
+      "Matte black aluminum post and rails",
+      "Complete kit price: post, rails, caps and hardware included",
+      "Straight from us to your yard at wholesale pricing",
+      "4 board colors: Coffee, Teak, Black and White"
+     ],
+     "buttons": [
+      {
+       "label": "See Our Prices",
+       "href": "#prices"
+      }
      ]
     },
     {
@@ -345,7 +385,8 @@ const CONTENT = {
       ]
      ]
     }
-   ]
+   ],
+   "rev": 2
   },
   "diy": {
    "title": "DIY Fence Kits — Composite Fence You Install Yourself | FenceSets",
@@ -636,7 +677,7 @@ const CONTENT = {
        {
         "kind": "card",
         "title": "Returns",
-        "text": "Please contact us about returns before you order. Our team explains the terms for your order when we confirm it.",
+        "text": "Every order is 100% refundable. Contact our team to start a return. Details are in the FAQ below.",
         "anchor": "returns"
        }
       ]
@@ -721,6 +762,11 @@ const CONTENT = {
   {
    "q": "Is my order confirmed when I submit it?",
    "a": "No. Sending a quote request is not a confirmed order. Our team manually checks availability, final price and delivery, then contacts you. We ask for payment only after the order is confirmed."
+  },
+  {
+   "q": "Can I return my order?",
+   "a": "Yes. Every FenceSets order is 100% refundable.",
+   "note": "Return shipping fees are paid by the buyer."
   },
   {
    "q": "How do contractors get contractor pricing?",
