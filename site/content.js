@@ -196,6 +196,38 @@ const CONTENT = {
      "note": "Delivery is quoted for your address before you pay."
     },
     {
+     "type": "band",
+     "anchor": "try",
+     "cols": [
+      [
+       {
+        "kind": "label",
+        "text": "New: camera preview"
+       },
+       {
+        "kind": "title",
+        "text": "See It in Your Yard First"
+       },
+       {
+        "kind": "text",
+        "text": "Point your phone at your yard and place any of our fences in it. Change the style, height and color, and see the price right away. No app to install."
+       },
+       {
+        "kind": "button",
+        "label": "Try It in Your Yard",
+        "href": "try.html"
+       }
+      ],
+      [
+       {
+        "kind": "image",
+        "src": "img/cat/try-yard.jpg",
+        "alt": "Composite fence placed over a photo of a back yard"
+       }
+      ]
+     ]
+    },
+    {
      "type": "compare",
      "background": true,
      "eyebrow": "See the difference",
@@ -386,7 +418,7 @@ const CONTENT = {
      ]
     }
    ],
-   "rev": 2
+   "rev": 3
   },
   "diy": {
    "title": "DIY Fence Kits — Composite Fence You Install Yourself | FenceSets",

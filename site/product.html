@@ -42,7 +42,8 @@ function render(){
  $('#main').innerHTML=`<div class="crumb"><a href="shop.html">Shop</a> › <a href="shop.html?cat=${s.category}">${CATEGORY(s.category).name}</a> › ${esc(s.name)}</div>
  <div class="pdp">
   <div class="gal"><img class="main" id="gMain" src="${gallery[0]}" alt="${esc(s.name)} fence, ${v.height}' tall"><div class="thumbs">${gallery.map((g,i)=>`<button type="button" aria-pressed="${!i}" data-g="${g}" aria-label="Image ${i+1}"><img src="${g}" alt=""></button>`).join('')}</div>
-   <p class="small mute" style="margin-top:8px">Photo shows ${esc(s.photoColor)} boards.</p></div>
+   <p class="small mute" style="margin-top:8px">Photo shows ${esc(s.photoColor)} boards.</p>
+   <button class="btn ghost block" type="button" id="tryit" style="margin-top:6px">See It in Your Yard (Camera)</button></div>
   <div class="buybox">
    <div class="eyebrow">${CATEGORY(s.category).name}</div>
    <h1>${esc(s.name)} Fence Kit</h1>
@@ -66,7 +67,7 @@ function render(){
     ${det('Installation',`<p>Two ways to set the posts: the i-Post™ Driven System (drive the aluminum H-post about 39" into the ground, no concrete) or a concrete-set post below your local frost line. Then set the bottom rail, slide in the boards, set the top rail and press on the cap.</p><p><a href="support.html#install">See the installation steps →</a></p>`)}
     ${det('Shipping',`<p>Kits are supplied from Kentucky. Delivery cost and timing depend on your address and order size; our team confirms them with your order before you pay.</p>`)}
     ${det('Warranty',CONFIG.warranty?`<p>${esc(CONFIG.warranty)}</p>`:`<p>Please <a href="support.html#contact">contact us</a> for warranty information.</p>`)}
-    ${det('Returns',`<p>Please <a href="support.html#contact">contact us</a> about returns before you order.</p>`)}
+    ${det('Returns',`<p>Every order is 100% refundable. <a href="support.html#contact">Contact us</a> to start a return; details are in the <a href="support.html#faq">FAQ</a>.</p>`)}
    </div>
   </div>
  </div>
@@ -83,6 +84,7 @@ function bind(){
  gm.ontouchstart=e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY};
  gm.ontouchend=e=>{const t=e.changedTouches[0],dx=t.clientX-sx,l=$$('.thumbs button');if(Math.abs(dx)<40||Math.abs(dx)<2*Math.abs(t.clientY-sy))return;const n=l[l.findIndex(x=>x.getAttribute('aria-pressed')==='true')+(dx<0?1:-1)];if(n)n.click()};
  $$('[data-d]').forEach(b=>b.onclick=()=>{const i=$('#qty');i.value=Math.max(1,Math.min(9999,(+i.value||1)+(+b.dataset.d)))});
+ $('#tryit').onclick=()=>{location.href='try.html?'+new URLSearchParams({style:s.id,h,...(color?{color}:{})})};
  $('#add').onclick=add;$('#add2').onclick=add;
 }
 document.addEventListener('change',e=>{if(e.target.name==='color'){color=e.target.value;$('#cName').textContent=color;track('select_color',{style:s.id,color})}});
