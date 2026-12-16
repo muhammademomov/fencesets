@@ -126,21 +126,15 @@ const OLD_RETURNS = 'Please contact us about returns before you order. Our team 
 const homeUpdate = v => {
   const h = v?.home, D = DEFAULT_CONTENT.pages, find = (bl, t) => bl.find(b => b.type === t);
   if (!h?.blocks || (h.rev || 1) >= D.home.rev) return v;
-  if ((h.rev || 1) < 2) {
-    const col = find(h.blocks, 'hero')?.cols?.[0], dcol = find(D.home.blocks, 'hero').cols[0];
-    if (col) {
-      if (!col.some(e => e.kind === 'label')) col.unshift(structuredClone(dcol.find(e => e.kind === 'label')));
-      for (const kind of ['subtitle', 'text']) { const e = col.find(e => e.kind === kind); if (e && e.text === OLD_HERO[kind]) e.text = dcol.find(x => x.kind === kind).text; }
-    }
-    const add = ['prices', 'compare'].filter(t => !find(h.blocks, t)).map(t => structuredClone(find(D.home.blocks, t)));
-    h.blocks.splice(h.blocks.findIndex(b => b.type === 'hero') + 1, 0, ...add);
-    const card = bl => (bl || []).flatMap(b => (b.cols || []).flat()).find(e => e.anchor === 'returns');
-    const r = card(v.support?.blocks); if (r && r.text === OLD_RETURNS) r.text = card(D.support.blocks).text;
+  const col = find(h.blocks, 'hero')?.cols?.[0], dcol = find(D.home.blocks, 'hero').cols[0];
+  if (col) {
+    if (!col.some(e => e.kind === 'label')) col.unshift(structuredClone(dcol.find(e => e.kind === 'label')));
+    for (const kind of ['subtitle', 'text']) { const e = col.find(e => e.kind === kind); if (e && e.text === OLD_HERO[kind]) e.text = dcol.find(x => x.kind === kind).text; }
   }
-  if (!h.blocks.some(b => b.anchor === 'try')) { // rev 3, 2026-12-16: see the fence in your yard
-    const p = h.blocks.findIndex(b => b.type === 'prices'), at = p < 0 ? h.blocks.findIndex(b => b.type === 'hero') : p;
-    h.blocks.splice(at + 1, 0, structuredClone(D.home.blocks.find(b => b.anchor === 'try')));
-  }
+  const add = ['prices', 'compare'].filter(t => !find(h.blocks, t)).map(t => structuredClone(find(D.home.blocks, t)));
+  h.blocks.splice(h.blocks.findIndex(b => b.type === 'hero') + 1, 0, ...add);
+  const card = bl => (bl || []).flatMap(b => (b.cols || []).flat()).find(e => e.anchor === 'returns');
+  const r = card(v.support?.blocks); if (r && r.text === OLD_RETURNS) r.text = card(D.support.blocks).text;
   h.rev = D.home.rev;
   return v;
 };
@@ -153,9 +147,14 @@ function getKey(key) {
 }
 for (const table of ['content', 'content_drafts']) {
   const r = db.prepare(`SELECT value FROM ${table} WHERE key='pages'`).get(); if (!r) continue;
-  const v = JSON.parse(r.value); if (!v?.home?.blocks || (v.home.rev || 1) >= DEFAULT_CONTENT.pages.home.rev) continue;
+  const v = JSON.parse(r.value);
+  if (v?.home?.rev === 3 && v.home.blocks) { // the camera preview was taken off the site: drop its block from saved home pages
+    v.home.blocks = v.home.blocks.filter(b => b.anchor !== 'try'); v.home.rev = 2;
+    db.prepare(`UPDATE ${table} SET value=? WHERE key='pages'`).run(JSON.stringify(v));
+  }
+  if (!v?.home?.blocks || (v.home.rev || 1) >= DEFAULT_CONTENT.pages.home.rev) continue;
   db.prepare(`UPDATE ${table} SET value=? WHERE key='pages'`).run(JSON.stringify(homeUpdate(migratePages(v))));
-  if (table === 'content') logActivity('system', 'update', 'Home page: new blocks from the site update');
+  if (table === 'content') logActivity('system', 'update', 'Home page: family-owned, prices upfront, comparison; returns text');
 }
 let jsCache = {};
 function publicCatalog() {

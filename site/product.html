@@ -42,8 +42,7 @@ function render(){
  $('#main').innerHTML=`<div class="crumb"><a href="shop.html">Shop</a> › <a href="shop.html?cat=${s.category}">${CATEGORY(s.category).name}</a> › ${esc(s.name)}</div>
  <div class="pdp">
   <div class="gal"><img class="main" id="gMain" src="${gallery[0]}" alt="${esc(s.name)} fence, ${v.height}' tall"><div class="thumbs">${gallery.map((g,i)=>`<button type="button" aria-pressed="${!i}" data-g="${g}" aria-label="Image ${i+1}"><img src="${g}" alt=""></button>`).join('')}</div>
-   <p class="small mute" style="margin-top:8px">Photo shows ${esc(s.photoColor)} boards.</p>
-   <button class="btn ghost block" type="button" id="tryit" style="margin-top:6px">See It in Your Yard (Camera)</button></div>
+   <p class="small mute" style="margin-top:8px">Photo shows ${esc(s.photoColor)} boards.</p></div>
   <div class="buybox">
    <div class="eyebrow">${CATEGORY(s.category).name}</div>
    <h1>${esc(s.name)} Fence Kit</h1>
@@ -84,7 +83,6 @@ function bind(){
  gm.ontouchstart=e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY};
  gm.ontouchend=e=>{const t=e.changedTouches[0],dx=t.clientX-sx,l=$$('.thumbs button');if(Math.abs(dx)<40||Math.abs(dx)<2*Math.abs(t.clientY-sy))return;const n=l[l.findIndex(x=>x.getAttribute('aria-pressed')==='true')+(dx<0?1:-1)];if(n)n.click()};
  $$('[data-d]').forEach(b=>b.onclick=()=>{const i=$('#qty');i.value=Math.max(1,Math.min(9999,(+i.value||1)+(+b.dataset.d)))});
- $('#tryit').onclick=()=>{location.href='try.html?'+new URLSearchParams({style:s.id,h,...(color?{color}:{})})};
  $('#add').onclick=add;$('#add2').onclick=add;
 }
 document.addEventListener('change',e=>{if(e.target.name==='color'){color=e.target.value;$('#cName').textContent=color;track('select_color',{style:s.id,color})}});
