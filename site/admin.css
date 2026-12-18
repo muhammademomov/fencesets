@@ -189,3 +189,4 @@ input.bad{border-color:#b42318!important}
 .sc .sc-vis{display:block;width:calc(100% - 16px);margin:0 8px 8px;border-radius:9px;text-align:center;text-decoration:none}
 .sc .sc-vis:not(.off){background:#fff;color:var(--ink);border-color:var(--line)}
 .sc .sc-vis.off{background:var(--acc);color:#fff;border-color:var(--acc)}
+.gv{padding:10px 0;border-bottom:1px solid var(--line)}.gv:last-of-type{border-bottom:0}.gv>b{display:block;margin-bottom:2px}.gv .vis-row+.vis-row{margin-top:8px}

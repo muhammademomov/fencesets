@@ -169,7 +169,7 @@ let jsCache = {};
 function publicCatalog() {
   const c = getKey('catalog');
   return { ...c, styles: c.styles.filter(s => !s.hidden).map(s => ({ ...s, variants: s.variants.filter(v => !v.hidden) })).filter(s => s.variants.length),
-    gates: { ...c.gates, kits: c.gates.kits.filter(k => !k.hidden) } };
+    gates: { ...c.gates, kits: c.gates.kits.filter(k => !k.hidden).map(k => ({ ...k, options: (k.options || []).filter(o => !o.hidden) })).filter(k => k.options.length) } };
 }
 function generatedJs(name) {
   if (jsCache[name]) return jsCache[name];

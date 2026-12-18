@@ -240,7 +240,7 @@ function setPreview(url) {
   if (PV.url !== url) { PV.url = url; PV.ready = false; PV.frame.src = url; } else pushPreview();
 }
 function publicCatalog(c) {
-  return { ...c, styles: c.styles.filter(s => !s.hidden).map(s => ({ ...s, variants: s.variants.filter(v => !v.hidden) })).filter(s => s.variants.length), gates: { ...c.gates, kits: c.gates.kits.filter(k => !k.hidden) } };
+  return { ...c, styles: c.styles.filter(s => !s.hidden).map(s => ({ ...s, variants: s.variants.filter(v => !v.hidden) })).filter(s => s.variants.length), gates: { ...c.gates, kits: c.gates.kits.filter(k => !k.hidden).map(k => ({ ...k, options: (k.options || []).filter(o => !o.hidden) })).filter(k => k.options.length) } };
 }
 function pushPreview() {
   if (!PV.ready || !PV.frame || !PV.frame.contentWindow) return;
@@ -365,7 +365,7 @@ function siteImages() { // images already used on the site (catalog photos etc.)
   walk(C); return [...out];
 }
 /* quick "on the website / hidden" switches for a list (products, sizes, gates, videos) */
-const visRow = (path, list, name) => `<div class="vis-row">${list.map((x, i) => `<button class="vis${x.hidden ? ' off' : ''}" type="button" data-vis='${esc(JSON.stringify(path))}' data-vi="${i}" aria-pressed="${!x.hidden}" title="${L(x.hidden ? 'Hidden. Click to show on the website' : 'On the website. Click to hide')}"><i aria-hidden="true">${x.hidden ? '○' : '●'}</i>${esc(name(x))}</button>`).join('')}</div>`;
+const visRow = (path, list, name, at = 0) => `<div class="vis-row">${list.map((x, i) => `<button class="vis${x.hidden ? ' off' : ''}" type="button" data-vis='${esc(JSON.stringify(path))}' data-vi="${i + at}" aria-pressed="${!x.hidden}" title="${L(x.hidden ? 'Hidden. Click to show on the website' : 'On the website. Click to hide')}"><i aria-hidden="true">${x.hidden ? '○' : '●'}</i>${esc(name(x))}</button>`).join('')}</div>`;
 function bindVis() {
   $$('[data-vis]').forEach(b => b.onclick = e => {
     e.stopPropagation(); const p = JSON.parse(b.dataset.vis), x = get(C, p)[+b.dataset.vi];
@@ -637,9 +637,9 @@ const SECTIONS = {
           <button class="sc" type="button" id="addStyle" style="display:grid;place-items:center;font:inherit;font-weight:800;color:var(--acc);min-height:160px">+ ${L('Add style')}</button></div>
 `;
       }
-      if (t === 'gates') return tabs + `<div class="panel"><h3>${L('On the website')}</h3>${visRow(['catalog', 'gates', 'kits'], c.gates.kits, x => x.name)}</div><div class="panel">${field({ k: 'kits', label: 'Gate kits', type: 'list', addLabel: 'Add gate kit', item: { id: 'gate-new', name: 'New gate', size: '', use: '', photo: '', options: [] }, title: x => x.name + (x.hidden ? ' (' + L('Hidden') + ')' : ''),
+      if (t === 'gates') return tabs + `<div class="panel"><h3>${L('On the website')}</h3>${c.gates.kits.map((k, i) => `<div class="gv"><b>${esc(k.name)}</b>${visRow(['catalog', 'gates', 'kits'], [k], () => L(k.hidden ? 'Whole gate hidden' : 'Whole gate'), i)}${visRow(['catalog', 'gates', 'kits', i, 'options'], k.options || [], o => o.label || o.infill)}</div>`).join('')}<p class="note small" style="margin:10px 0 0">${L('Click an infill to hide it for this gate. Click again to show it.')}</p></div><div class="panel">${field({ k: 'kits', label: 'Gate kits', type: 'list', addLabel: 'Add gate kit', item: { id: 'gate-new', name: 'New gate', size: '', use: '', photo: '', options: [] }, title: x => x.name + (x.hidden ? ' (' + L('Hidden') + ')' : ''),
           fields: [{ k: 'name', label: 'Name' }, { k: 'size', label: 'Size' }, { k: 'use', label: 'Use', type: 'area', rows: 2, noMd: true }, { k: 'photo', label: 'Photo', type: 'image' }, { k: 'hidden', label: 'Hide from the website', type: 'check' },
-            { k: 'options', label: 'Infill options', type: 'list', addLabel: 'Add option', item: { infill: 'composite', sku: '', label: '' }, title: x => `${x.label || x.infill} — ${x.sku}`, fields: [{ k: 'label', label: 'Name' }, { k: 'sku', label: 'SKU' }, { k: 'infill', label: 'Infill type', type: 'select', opts: () => (c.gates.infills || []).map(x => [x.id, x.name || x.id]) }] }] }, ['catalog', 'gates'])}</div>
+            { k: 'options', label: 'Infill options', type: 'list', addLabel: 'Add option', item: { infill: 'composite', sku: '', label: '' }, title: x => `${x.label || x.infill} — ${x.sku}${x.hidden ? ' (' + L('Hidden') + ')' : ''}`, fields: [{ k: 'label', label: 'Name' }, { k: 'sku', label: 'SKU' }, { k: 'infill', label: 'Infill type', type: 'select', opts: () => (c.gates.infills || []).map(x => [x.id, x.name || x.id]) }, { k: 'hidden', label: 'Hide from the website', type: 'check' }] }] }, ['catalog', 'gates'])}</div>
         <div class="panel">${field({ k: 'frames', label: 'Frame-only kits', type: 'list', addLabel: 'Add frame kit', item: { sku: '', name: '', size: '' }, fields: [{ k: 'name', label: 'Name' }, { k: 'size', label: 'Size' }, { k: 'sku', label: 'SKU' }] }, ['catalog', 'gates'])}</div>`;
       if (t === 'colors') return tabs + `<div class="warn small" style="margin-bottom:12px">${L('Customers choose one of these colors in a request. Only change them if the official color list changes.')}</div><div class="panel">${field({ k: 'colors', label: 'Board colors', type: 'list', addLabel: 'Add color', item: { id: 'new', name: 'New color', hex: '#777777', swatch: '' }, fields: [{ k: 'name', label: 'Name' }, { k: 'hex', label: 'Color', type: 'color' }, { k: 'swatch', label: 'Sample photo', type: 'image' }] }, ['catalog'])}</div>`;
       if (t === 'categories') return tabs + `<div class="panel">${field({ k: 'categories', label: 'Categories', type: 'list', addLabel: 'Add category', item: { id: 'new', name: 'New category' }, fields: [{ k: 'name', label: 'Name' }, { k: 'id', label: 'Web address name', hint: '(shop.html?cat=…)' }, { k: 'image', label: 'Tile photo', hint: '(empty = first style photo)', type: 'image' }] }, ['catalog'])}</div>`;

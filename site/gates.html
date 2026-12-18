@@ -37,7 +37,7 @@
 <script src="common.js"></script>
 <script>
 renderChrome('shop');track('view_gates');
-const sel={};CATALOG.gates.kits.forEach(g=>sel[g.id]={infill:'composite',color:null});
+const sel={};CATALOG.gates.kits.forEach(g=>sel[g.id]={infill:(g.options.find(o=>o.infill==='composite')||g.options[0]).infill,color:null});
 function draw(){
  $('#gates').innerHTML=CATALOG.gates.kits.map(g=>{const st=sel[g.id],o=g.options.find(o=>o.infill===st.infill);
   return `<article class="card gcard" id="${g.id}"><img src="${g.photo}" alt="${esc(g.name)}" loading="lazy"><div class="b">
