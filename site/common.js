@@ -147,6 +147,7 @@ const NAV_ICONS = [
   [/^index\.html/, '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>'],
   [/^diy\.html/, '<path d="M14.5 6.5a4 4 0 0 1 5-1.2l-2.6 2.6 1.2 1.2 2.6-2.6a4 4 0 0 1-5.4 5L8.500 18.300a1.900 1.900 0 0 1-2.800-2.800l6.800-6.800a4 4 0 0 1 2-2.200z"/>'],
   [/^contractors\.html/, '<path d="M3 17h18v2H3zM5 17v-2a7 7 0 0 1 14 0v2M10 8.300V5h4v3.300M10 8.300V12M14 8.300V12"/>'],
+  [/^work\.html/, '<path d="M4 6h16v12H4zM10 9.500v5l4-2.500z"/>'],
   [/^support\.html/, '<path d="M4 5h16v11h-8l-4 4v-4H4zM8 9h8M8 12h5"/>'],
   [/^(shop|gates|product)\.html/, '<path d="M5 20V7l2-2 2 2v13M10.500 20V7l1.500-2 1.500 2v13M15 20V7l2-2 2 2v13M3 10h18M3 16h18"/>'],
   [/^calculator\.html/, '<path d="M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/>'],

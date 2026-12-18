@@ -8,6 +8,7 @@ const CONTENT = {
   "address": "1746 Watterson Trail, Jeffersontown, KY 40299",
   "catalogPdf": "fencesets-catalog-2026.pdf",
   "colorNote": "Printed colors are a guide. Ask for a sample board.",
+  "navRev": 2,
   "nav": [
    {
     "label": "Home",
@@ -20,6 +21,10 @@ const CONTENT = {
    {
     "label": "Contractors",
     "href": "contractors.html"
+   },
+   {
+    "label": "Our Work",
+    "href": "work.html"
    },
    {
     "label": "Support",

@@ -12,7 +12,7 @@ const jsonLd = o => `<script type="application/ld+json">${JSON.stringify(o).repl
 // A phone such as (111) 111-1111 is a stand-in, not a number: it is not given to search engines.
 export const realPhone = p => { const d = String(p || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); return /^[2-9]\d{2}[2-9]\d{6}$/.test(d) && !/^(\d)\1+$/.test(d) ? `+1-${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : ''; };
 
-export const PUBLIC_PAGES = ['index.html', 'diy.html', 'shop.html', 'product.html', 'gates.html', 'guide.html', 'calculator.html', 'contractors.html', 'support.html', 'quote.html'];
+export const PUBLIC_PAGES = ['index.html', 'diy.html', 'shop.html', 'product.html', 'gates.html', 'guide.html', 'calculator.html', 'contractors.html', 'work.html', 'support.html', 'quote.html'];
 const PAGE_OF = { 'index.html': 'home', 'diy.html': 'diy', 'contractors.html': 'contractors', 'support.html': 'support' };
 
 /* Which page is asked for: only known styles, heights and categories count, everything else in the address is ignored. */
@@ -136,6 +136,7 @@ ${catalog.gates.kits.map(g => `- ${link(g.name, 'gates.html#' + g.id)}: ${g.size
 - ${link('Fence calculator', 'calculator.html')}: how many 6 ft sections a fence needs
 - ${link('DIY', 'diy.html')} and ${link('installation and support', 'support.html')}
 - ${link('Contractor program', 'contractors.html')}
+- ${link('Our work', 'work.html')}: videos of installed composite fences
 - ${link('Get a quote', 'quote.html')}
 
 ## Questions and answers

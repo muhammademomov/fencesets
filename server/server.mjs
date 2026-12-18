@@ -145,6 +145,13 @@ function getKey(key) {
   const v = r ? JSON.parse(r.value) : structuredClone(defaultOf(key));
   return key === 'pages' ? ownName(key, newTitles(migratePages(v))) : ownName(key, v); // pages saved in the older format are read as the current one
 }
+for (const table of ['content', 'content_drafts']) { // 2026-12-18: "Our Work" in the menu, once
+  const r = db.prepare(`SELECT value FROM ${table} WHERE key='site'`).get(); if (!r) continue;
+  const v = JSON.parse(r.value); if (!Array.isArray(v?.nav) || (v.navRev || 1) >= 2) continue;
+  if (!v.nav.some(n => n.href === 'work.html')) { const c = v.nav.findIndex(n => n.href === 'contractors.html'); v.nav.splice(c < 0 ? v.nav.length : c + 1, 0, { label: 'Our Work', href: 'work.html' }); }
+  v.navRev = 2; db.prepare(`UPDATE ${table} SET value=? WHERE key='site'`).run(JSON.stringify(v));
+  if (table === 'content') logActivity('system', 'update', 'Menu: Our Work page');
+}
 for (const table of ['content', 'content_drafts']) {
   const r = db.prepare(`SELECT value FROM ${table} WHERE key='pages'`).get(); if (!r) continue;
   const v = JSON.parse(r.value);
