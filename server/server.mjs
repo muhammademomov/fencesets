@@ -363,7 +363,7 @@ async function api(req, res, url) {
   const p = url.pathname, m = req.method, ip = req.socket.remoteAddress || '';
   const user = currentUser(req);
 
-  if (p === '/api/health') return send(res, 200, { ok: true });
+  if (p === '/api/health') return send(res, 200, { ok: true, version: (process.env.RAILWAY_GIT_COMMIT_SHA || '').slice(0, 7) || null }); // shows which commit is live
 
   if (p === '/api/prices' && m === 'GET') {
     const out = { retail: retailPrices(), basis: 'retail' };
