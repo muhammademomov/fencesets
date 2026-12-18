@@ -24,17 +24,7 @@
 <main><section style="padding-top:36px"><div class="wrap">
  <h1 style="font-size:clamp(32px,4vw,46px)">Our Work</h1>
  <p class="mute" style="margin:12px 0 0;max-width:720px">Real backyards with our composite fence kits: posts set in the ground, boards slid in, and the finished fence. Press play on any video.</p>
- <div class="w-grid">
- <figure class="w-card"><video controls playsinline muted preload="none" poster="work/work-1.jpg"><source src="work/work-1.mp4" type="video/mp4"></video><figcaption>Horizontal slat fence, posts and boards going up</figcaption></figure>
- <figure class="w-card"><video controls playsinline muted preload="none" poster="work/work-2.jpg"><source src="work/work-2.mp4" type="video/mp4"></video><figcaption>Privacy fence around a pool yard</figcaption></figure>
- <figure class="w-card"><video controls playsinline muted preload="none" poster="work/work-3.jpg"><source src="work/work-3.mp4" type="video/mp4"></video><figcaption>Finished privacy fence along a backyard</figcaption></figure>
- <figure class="w-card"><video controls playsinline muted preload="none" poster="work/work-4.jpg"><source src="work/work-4.mp4" type="video/mp4"></video><figcaption>Slat fence along a garden</figcaption></figure>
- <figure class="w-card"><video controls playsinline muted preload="none" poster="work/work-5.jpg"><source src="work/work-5.mp4" type="video/mp4"></video><figcaption>Aluminum posts and rails up close</figcaption></figure>
- <figure class="w-card"><video controls playsinline muted preload="none" poster="work/work-6.jpg"><source src="work/work-6.mp4" type="video/mp4"></video><figcaption>A fence installation from start to finish</figcaption></figure>
- <figure class="w-card"><video controls playsinline muted preload="none" poster="work/work-7.jpg"><source src="work/work-7.mp4" type="video/mp4"></video><figcaption>Wood-look board texture and the finished fence</figcaption></figure>
- <figure class="w-card"><video controls playsinline muted preload="none" poster="work/work-8.jpg"><source src="work/work-8.mp4" type="video/mp4"></video><figcaption>Setting the posts in the ground</figcaption></figure>
- <figure class="w-card wide"><video controls playsinline muted preload="none" poster="work/work-9.jpg"><source src="work/work-9.mp4" type="video/mp4"></video><figcaption>A long privacy fence, finished</figcaption></figure>
- </div>
+ <div class="w-grid" id="wGrid"></div>
  <div class="card pad" style="margin-top:32px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between">
   <div><h2 style="font-size:24px">Want a fence like this?</h2><p class="mute" style="margin-top:6px">Tell us your fence length and style, and we send you a price.</p></div>
   <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="quote.html">Get a Quote</a><a class="btn ghost" href="shop.html">See All Styles</a></div>
@@ -47,6 +37,7 @@
 <script src="common.js"></script>
 <script>
 renderChrome('work');track('view_work');
+$('#wGrid').innerHTML=(CONTENT.site.work||[]).filter(x=>!x.hidden&&x.video).map(x=>`<figure class="w-card${x.wide?' wide':''}"><video controls playsinline muted preload="none"${x.poster?` poster="${src(x.poster)}"`:''}><source src="${src(x.video)}" type="video/mp4"></video>${x.title?`<figcaption>${esc(x.title)}</figcaption>`:''}</figure>`).join('');
 document.addEventListener('play',e=>{document.querySelectorAll('.w-card video').forEach(v=>{if(v!==e.target)v.pause()});track('work_play',{video:e.target.currentSrc.split('/').pop()})},true);
 </script>
 </body>

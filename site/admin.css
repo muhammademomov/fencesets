@@ -180,3 +180,12 @@ input.bad{border-color:#b42318!important}
 .hgrid .fs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
 /* drafts */
 .savebar [hidden]{display:none}.savebar .sverr{color:#b42318;font-weight:700;font-size:14px}
+
+/* show / hide switches */
+.vis-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.vis{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;border-radius:99px;border:1px solid var(--acc);background:var(--soft);color:var(--acc);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.vis i{font-style:normal}.vis.off{border-color:var(--line);background:#fff;color:#8a8f8c;text-decoration:line-through}
+.sc.off img,.sc.off .ph{opacity:.45;filter:grayscale(1)}
+.sc .sc-vis{display:block;width:calc(100% - 16px);margin:0 8px 8px;border-radius:9px;text-align:center;text-decoration:none}
+.sc .sc-vis:not(.off){background:#fff;color:var(--ink);border-color:var(--line)}
+.sc .sc-vis.off{background:var(--acc);color:#fff;border-color:var(--acc)}

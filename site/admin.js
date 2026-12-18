@@ -50,7 +50,7 @@ function bindLang() { $$('[data-lang]').forEach(b => b.onclick = () => { LANG = 
 /* ---------- shell ---------- */
 const NAV = [
   ['Sales', [['orders', 'Order requests'], ['contractors', 'Contractors']]],
-  ['Website', [['pages', 'Pages'], ['products', 'Products'], ['prices', 'Prices'], ['faq', 'FAQ'], ['install', 'Installation'], ['calculator', 'Calculator'], ['settings', 'Site settings'], ['media', 'Media library']]],
+  ['Website', [['pages', 'Pages'], ['products', 'Products'], ['prices', 'Prices'], ['work', 'Our Work'], ['faq', 'FAQ'], ['install', 'Installation'], ['calculator', 'Calculator'], ['settings', 'Site settings'], ['media', 'Media library']]],
   ['Account', [['team', 'Team'], ['history', 'History'], ['help', 'Help'], ['checks', 'Data checks']]],
 ];
 function shell() {
@@ -364,12 +364,22 @@ function siteImages() { // images already used on the site (catalog photos etc.)
   const out = new Set(), walk = v => { if (typeof v === 'string') { if (/\.(jpe?g|png|webp|gif|svg)$/i.test(v) && !/^uploads\//.test(v)) out.add(v); } else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
   walk(C); return [...out];
 }
+/* quick "on the website / hidden" switches for a list (products, sizes, gates, videos) */
+const visRow = (path, list, name) => `<div class="vis-row">${list.map((x, i) => `<button class="vis${x.hidden ? ' off' : ''}" type="button" data-vis='${esc(JSON.stringify(path))}' data-vi="${i}" aria-pressed="${!x.hidden}" title="${L(x.hidden ? 'Hidden. Click to show on the website' : 'On the website. Click to hide')}"><i aria-hidden="true">${x.hidden ? '○' : '●'}</i>${esc(name(x))}</button>`).join('')}</div>`;
+function bindVis() {
+  $$('[data-vis]').forEach(b => b.onclick = e => {
+    e.stopPropagation(); const p = JSON.parse(b.dataset.vis), x = get(C, p)[+b.dataset.vi];
+    if (x.hidden) delete x.hidden; else x.hidden = true;
+    touch(p[0]); redraw();
+    toast(L(x.hidden ? 'Hidden from the website. Press "Publish" at the top.' : 'Shown on the website again. Press "Publish" at the top.'));
+  });
+}
 const kindOf = m => /^image/.test(m) ? 'image' : /^video/.test(m) ? 'video' : 'file';
 async function openPicker(kind, done) {
   const dlg = $('#picker');
   try { await loadMedia(); } catch (x) { return toast(x.message); }
   const draw = () => {
-    const mine = MEDIA.filter(m => kindOf(m.mime) === kind), site = kind === 'image' ? siteImages() : kind === 'video' ? ['install-guide.mp4'] : ['fencesets-catalog-2026.pdf'];
+    const mine = MEDIA.filter(m => kindOf(m.mime) === kind), site = kind === 'image' ? siteImages() : kind === 'video' ? ['install-guide.mp4', ...((C.site.work || []).map(w => w.video).filter(Boolean))] : ['fencesets-catalog-2026.pdf'];
     const tile = (url, name, isImg) => `<div class="mi"><button class="pick" type="button" data-url="${esc(url)}">${isImg ? `<img class="pv-t" src="${src(url)}" alt="" loading="lazy">` : `<span class="pv-t">${kind === 'video' ? 'MP4' : 'PDF'}</span>`}<div class="b"><span title="${esc(name)}">${esc(name)}</span></div></button></div>`;
     dlg.innerHTML = `<div class="ph-h"><h2>${L(kind === 'image' ? 'Choose an image' : kind === 'video' ? 'Choose a video' : 'Choose a file')}</h2>
      <label class="btn sm">${L('Upload new')}<input type="file" id="pkUp" accept="${kind === 'image' ? 'image/jpeg,image/png,image/webp,image/gif' : kind === 'video' ? 'video/mp4' : 'application/pdf'}" hidden multiple></label>
@@ -552,6 +562,13 @@ const SECTIONS = {
   },
 
   /* ----- FAQ ----- */
+  work: {
+    title: 'Our Work', sub: 'Videos on the Our Work page. Hide a video you do not like, change the order or add a new one from the Media library.', preview: () => 'work.html',
+    draw: () => { const w = C.site.work || (C.site.work = []); return `<div class="panel"><h3>${L('On the website')}</h3>${w.length ? visRow(['site', 'work'], w, x => x.title || x.video) : `<p class="mute small">${L('No videos yet.')}</p>`}</div>
+      <div class="panel">${field({ k: 'work', label: 'Videos', type: 'list', addLabel: 'Add video', item: { title: 'New video', video: '', poster: '', wide: false }, title: x => (x.title || x.video || '') + (x.hidden ? ' (' + L('Hidden') + ')' : ''),
+        fields: [{ k: 'title', label: 'Caption' }, { k: 'video', label: 'Video (MP4)', type: 'video' }, { k: 'poster', label: 'Cover picture', type: 'image' }, { k: 'wide', label: 'Wide (landscape) video', type: 'check' }, { k: 'hidden', label: 'Hide from the website', type: 'check' }] }, ['site'])}</div>`; },
+    bind: () => bindVis(),
+  },
   faq: {
     title: 'FAQ', sub: 'Questions and answers. They show on Support and (first few) on Home.', preview: () => 'support.html#faq',
     draw: () => `<div class="panel">${field({ k: 'faq', label: 'Questions', type: 'list', addLabel: 'Add question', item: { q: 'New question?', a: 'Answer.' }, title: x => x.q, fields: [{ k: 'q', label: 'Question' }, { k: 'a', label: 'Answer', type: 'area', rows: 4 }, { k: 'note', label: 'Small print under the answer', type: 'area', rows: 2 }] }, [])}</div>`,
@@ -616,11 +633,11 @@ const SECTIONS = {
       const tabs = `<div class="subtabs">${[['styles', 'Fence styles'], ['gates', 'Gates'], ['colors', 'Colors'], ['categories', 'Categories'], ['parts', 'Parts']].map(([k, x]) => `<button class="chip" type="button" data-pt="${k}" aria-pressed="${k === t}">${L(x)}</button>`).join('')}</div>`;
       if (t === 'styles') {
         const i = PR.sel, s = c.styles[i];
-        return tabs + `<div class="grid-s">${c.styles.map((s, j) => `<div class="sc" data-ps="${j}" aria-current="${j === i}" tabindex="0" role="button" draggable="true" data-dl='["catalog","styles"]' data-di="${j}">${s.hidden ? `<span class="badge">${L('Hidden')}</span>` : ''}${s.photo ? `<img src="${src(s.photo)}" alt="" loading="lazy">` : '<div class="ph"></div>'}<div class="b"><b>${esc(s.name)}</b>${esc((c.categories.find(x => x.id === s.category) || {}).name || '')} · ${s.variants.length} ${L('sizes')}</div></div>`).join('')}
+        return tabs + `<p class="note small" style="margin:0 0 12px">${L('Out of stock or do not like it? Press "Hide from the website" under the product. It stays here, and you can show it again at any time.')}</p><div class="grid-s">${c.styles.map((s, j) => `<div class="sc${s.hidden ? ' off' : ''}" data-ps="${j}" aria-current="${j === i}" tabindex="0" role="button" draggable="true" data-dl='["catalog","styles"]' data-di="${j}">${s.hidden ? `<span class="badge">${L('Hidden')}</span>` : s.variants.every(v => v.hidden) ? `<span class="badge">${L('All sizes hidden')}</span>` : ''}${s.photo ? `<img src="${src(s.photo)}" alt="" loading="lazy">` : '<div class="ph"></div>'}<div class="b"><b>${esc(s.name)}</b>${esc((c.categories.find(x => x.id === s.category) || {}).name || '')} · ${s.variants.length} ${L('sizes')}</div><button class="vis sc-vis${s.hidden ? ' off' : ''}" type="button" data-vis='["catalog","styles"]' data-vi="${j}">${L(s.hidden ? 'Show on the website' : 'Hide from the website')}</button></div>`).join('')}
           <button class="sc" type="button" id="addStyle" style="display:grid;place-items:center;font:inherit;font-weight:800;color:var(--acc);min-height:160px">+ ${L('Add style')}</button></div>
 `;
       }
-      if (t === 'gates') return tabs + `<div class="panel">${field({ k: 'kits', label: 'Gate kits', type: 'list', addLabel: 'Add gate kit', item: { id: 'gate-new', name: 'New gate', size: '', use: '', photo: '', options: [] }, title: x => x.name + (x.hidden ? ' (' + L('Hidden') + ')' : ''),
+      if (t === 'gates') return tabs + `<div class="panel"><h3>${L('On the website')}</h3>${visRow(['catalog', 'gates', 'kits'], c.gates.kits, x => x.name)}</div><div class="panel">${field({ k: 'kits', label: 'Gate kits', type: 'list', addLabel: 'Add gate kit', item: { id: 'gate-new', name: 'New gate', size: '', use: '', photo: '', options: [] }, title: x => x.name + (x.hidden ? ' (' + L('Hidden') + ')' : ''),
           fields: [{ k: 'name', label: 'Name' }, { k: 'size', label: 'Size' }, { k: 'use', label: 'Use', type: 'area', rows: 2, noMd: true }, { k: 'photo', label: 'Photo', type: 'image' }, { k: 'hidden', label: 'Hide from the website', type: 'check' },
             { k: 'options', label: 'Infill options', type: 'list', addLabel: 'Add option', item: { infill: 'composite', sku: '', label: '' }, title: x => `${x.label || x.infill} — ${x.sku}`, fields: [{ k: 'label', label: 'Name' }, { k: 'sku', label: 'SKU' }, { k: 'infill', label: 'Infill type', type: 'select', opts: () => (c.gates.infills || []).map(x => [x.id, x.name || x.id]) }] }] }, ['catalog', 'gates'])}</div>
         <div class="panel">${field({ k: 'frames', label: 'Frame-only kits', type: 'list', addLabel: 'Add frame kit', item: { sku: '', name: '', size: '' }, fields: [{ k: 'name', label: 'Name' }, { k: 'size', label: 'Size' }, { k: 'sku', label: 'SKU' }] }, ['catalog', 'gates'])}</div>`;
@@ -637,6 +654,7 @@ const SECTIONS = {
             <div class="row2">${fields([{ k: 'name', label: 'Name' }, { k: 'category', label: 'Category', type: 'select', opts: () => c.categories.map(x => [x.id, x.name]) }, { k: 'hidden', label: 'Hide from the website', type: 'check' }], ['catalog', 'styles', i])}
              ${fields([{ k: 'id', label: 'Web address name', hint: '(product.html?style=…)' }, { k: 'code', label: 'Code' }, { k: 'photoColor', label: 'Color in the main photo', type: 'select', opts: () => [['', '—'], ...c.colors.map(x => [x.name, x.name])] }], ['catalog', 'styles', i])}</div>
             <div style="margin-top:12px">${fields([{ k: 'photo', label: 'Main photo', type: 'image' }, { k: 'description', label: 'Description', type: 'area', noMd: true }], ['catalog', 'styles', i])}</div>
+            <div class="af" style="margin-top:12px"><span>${L('Sizes on the website')}</span>${visRow(['catalog', 'styles', i, 'variants'], s.variants, v => `${v.height || '?'}' ${L('tall')}`)}</div>
             <div style="margin-top:12px">${field({ k: 'variants', label: 'Sizes (one kit = one 6\' section)', type: 'list', addLabel: 'Add size', item: { sku: '', height: 6, width: 6, boards: 0, photo: '', components: [] },
               title: v => `${v.height || '?'}' × ${v.width || 6}' — ${v.sku || L('no SKU')}${v.hidden ? ' (' + L('Hidden') + ')' : ''}`,
               fields: [{ k: 'sku', label: 'SKU' }, { k: 'height', label: 'Height, ft', type: 'num', min: 1, step: 1 }, { k: 'width', label: 'Width, ft', type: 'num', min: 1, step: 0.5 }, { k: 'boards', label: 'Boards in kit', type: 'num', min: 0, step: 1 }, { k: 'photo', label: 'Photo', type: 'image' }, { k: 'hidden', label: 'Hide this size', type: 'check' },
@@ -646,7 +664,8 @@ const SECTIONS = {
       const c = C.catalog;
       const dm = $('#edm');
       if (PR.modal && PR.tab === 'styles' && c.styles[PR.sel]) { if (!dm.open) { dm.innerHTML = SECTIONS.products.modal(); dm.showModal(); } }
-      dm.onclose = () => { PR.modal = false; };
+      dm.onclose = () => { PR.modal = false; dm.innerHTML = ''; };
+      bindVis();
       const md0 = $('#mDone'); if (md0) md0.onclick = () => dm.close();
       $$('[data-pt]').forEach(b => b.onclick = () => { PR.tab = b.dataset.pt; OPEN.clear(); redraw(); });
       $$('[data-ps]').forEach(b => { const pick = () => { PR.sel = +b.dataset.ps; PR.modal = true; OPEN.clear(); redraw(); }; b.onclick = pick; b.onkeydown = e => e.key === 'Enter' && pick(); });

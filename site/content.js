@@ -129,6 +129,54 @@ const CONTENT = {
      }
     ]
    }
+  ],
+  "work": [
+   {
+    "title": "Horizontal slat fence, posts and boards going up",
+    "video": "work/work-1.mp4",
+    "poster": "work/work-1.jpg"
+   },
+   {
+    "title": "Privacy fence around a pool yard",
+    "video": "work/work-2.mp4",
+    "poster": "work/work-2.jpg"
+   },
+   {
+    "title": "Finished privacy fence along a backyard",
+    "video": "work/work-3.mp4",
+    "poster": "work/work-3.jpg"
+   },
+   {
+    "title": "Slat fence along a garden",
+    "video": "work/work-4.mp4",
+    "poster": "work/work-4.jpg"
+   },
+   {
+    "title": "Aluminum posts and rails up close",
+    "video": "work/work-5.mp4",
+    "poster": "work/work-5.jpg"
+   },
+   {
+    "title": "A fence installation from start to finish",
+    "video": "work/work-6.mp4",
+    "poster": "work/work-6.jpg"
+   },
+   {
+    "title": "Wood-look board texture and the finished fence",
+    "video": "work/work-7.mp4",
+    "poster": "work/work-7.jpg"
+   },
+   {
+    "title": "Setting the posts in the ground",
+    "video": "work/work-8.mp4",
+    "poster": "work/work-8.jpg"
+   },
+   {
+    "title": "A long privacy fence, finished",
+    "video": "work/work-9.mp4",
+    "poster": "work/work-9.jpg",
+    "wide": true
+   }
   ]
  },
  "pages": {
