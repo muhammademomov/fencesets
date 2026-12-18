@@ -4,29 +4,74 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Get a Quote — FenceSets</title>
-<meta name="description" content="Get a quote for FenceSets composite fence kits, gates and parts. Leave your name, phone and email and our team contacts you.">
+<meta name="description" content="Get a quote for FenceSets composite fence kits, gates and parts. Choose a style, height, color and length, see an estimate right away, and get the exact price with delivery to your ZIP.">
 <link rel="icon" href="img/icon.svg?v=3">
 <link rel="apple-touch-icon" href="img/icon-180.png?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<style>
+.qw{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px;align-items:start}
+.qsteps{display:flex;gap:8px;margin:0 0 18px;padding:0;list-style:none;counter-reset:s}
+.qsteps li{flex:1}.qsteps button{width:100%;display:flex;align-items:center;gap:10px;border:0;background:none;font:inherit;font-weight:700;font-size:14px;color:var(--mute);padding:0 0 10px;border-bottom:3px solid var(--line);cursor:default;text-align:left}
+.qsteps i{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:13px;background:var(--line);color:var(--mute)}
+.qsteps .on button{color:var(--ink);border-color:var(--acc)}.qsteps .on i{background:var(--acc);color:#fff}
+.qsteps .ok button{color:var(--ink);border-color:var(--mint);cursor:pointer}.qsteps .ok i{background:var(--soft);color:var(--acc)}
+.qcard{padding:26px}.qcard h2{font-size:22px;margin:0 0 4px}.qcard .lbl:first-of-type{margin-top:14px}
+.qst{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+.qst button{border:1px solid var(--line);background:#fff;border-radius:12px;padding:0;overflow:hidden;cursor:pointer;font:inherit;text-align:left;color:var(--ink)}
+.qst img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#eef1ef}
+.qst b{display:block;font-size:13.5px;padding:8px 10px 0;line-height:1.25}.qst span{display:block;font-size:12px;color:var(--mute);padding:0 10px 9px}
+.qst button[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.qst .unsure{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;min-height:100%;background:var(--bg);padding:14px}.qst .unsure b{padding:0;font-size:24px}
+.qlen{display:flex;align-items:center;gap:10px;max-width:260px}.qlen input{font-size:18px;font-weight:700}.qlen span{font-weight:700;color:var(--mute)}
+.qg{display:grid;gap:10px}
+.qg .g{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px}
+.qg img{width:64px;height:64px;object-fit:cover;border-radius:9px;background:#eef1ef}.qg b{display:block;font-size:14.5px}.qg small{color:var(--mute)}
+.qg select{margin-top:6px;width:auto;max-width:100%;padding:6px 8px;font-size:13px;min-height:0}
+.qg .g.on{border-color:var(--acc);background:var(--soft)}
+.qnav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:24px;flex-wrap:wrap}.qnav .err{flex-basis:100%}
+.qph{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.qph figure{position:relative;margin:0}.qph img{width:84px;height:84px;object-fit:cover;border-radius:10px;display:block}
+.qph figure button{position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;border:0;background:var(--ink);color:#fff;cursor:pointer;font-size:15px;line-height:1}
+.qph label{display:grid;place-items:center;width:84px;height:84px;border:1.5px dashed #cfd8d3;border-radius:10px;cursor:pointer;color:var(--mute);font-size:12px;text-align:center;line-height:1.2}
+.qph input{position:absolute;opacity:0;width:1px;height:1px}
+.qaside{position:sticky;top:90px;display:grid;gap:14px}
+.qest{padding:22px}.qest h3{margin:0 0 10px;font-size:18px}.qest .ph{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;margin-bottom:12px;display:block}
+.qest .row span:last-child{text-align:right}.qest .big{font-size:26px;font-weight:800;color:var(--acc)}
+.qtrust{list-style:none;margin:0;padding:18px 20px;display:grid;gap:10px;font-size:14.5px}
+.qtrust li{display:flex;gap:10px;align-items:flex-start}.qtrust li::before{content:"✓";flex:none;width:22px;height:22px;border-radius:50%;background:var(--soft);color:var(--acc);display:grid;place-items:center;font-weight:800;font-size:13px}
+.qhow{padding:18px 20px}.qhow ol{margin:8px 0 0;padding-left:20px;display:grid;gap:6px;font-size:14.5px}
+.qmini{display:none}
+@media(max-width:900px){.qw{grid-template-columns:1fr}.qaside{position:static}
+ .qmini{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--soft);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:14px}.qmini b{font-size:17px;color:var(--acc)}}
+@media(max-width:560px){.qcard{padding:20px}.qsteps button{font-size:12px;gap:6px}.qsteps i{width:24px;height:24px}.qst{grid-template-columns:repeat(2,minmax(0,1fr))}.qg .g{grid-template-columns:52px minmax(0,1fr)}.qg img{width:52px;height:52px}.qg .qty{grid-column:1/-1;justify-self:end}}
+</style>
 </head>
 <body>
 <header id="hdr"></header>
-<main><section style="padding-top:36px"><div class="wrap" style="max-width:760px">
+<main><section style="padding-top:36px"><div class="wrap">
  <h1 style="font-size:clamp(32px,4vw,46px)" data-t="quote.title">Get a Quote</h1>
- <p class="mute" style="margin:8px 0 22px" data-t="quote.intro">Leave your name, phone and email. Our team contacts you with the price and delivery details.</p>
+ <p class="mute" style="margin:8px 0 24px;max-width:640px" data-t="quote.intro">Tell us about your fence in 3 short steps. You see an estimate right away, and our team sends the exact price with delivery to your ZIP.</p>
  <div id="done" hidden></div>
- <form class="card pad form" id="req" novalidate>
-  <div class="full" id="item"></div>
-  <label class="f">First name *<input name="first_name" autocomplete="given-name" required maxlength="80"></label>
-  <label class="f">Last name *<input name="last_name" autocomplete="family-name" required maxlength="80"></label>
-  <label class="f">Phone *<input name="phone" type="tel" autocomplete="tel" required maxlength="40"></label>
-  <label class="f">Email *<input name="email" type="email" autocomplete="email" required maxlength="160"></label>
-  <label class="f full">Message <span class="mute small" style="font-weight:500">(optional: fence length, corners, gates)</span><textarea name="notes" maxlength="2000"></textarea></label>
-  <div class="full"><button class="btn" type="submit" id="send">Get a Quote</button> <span class="err" id="rErr" role="alert"></span></div>
- </form>
- <p class="small mute" style="margin-top:16px">Prefer to talk? Call <a id="ph"></a> or email <a id="em"></a>.</p>
+ <div class="qw" id="wiz">
+  <div>
+   <ol class="qsteps" id="steps"></ol>
+   <div class="qmini" id="mini"></div>
+   <form class="card qcard" id="req" novalidate></form>
+  </div>
+  <aside class="qaside">
+   <div class="card qest" id="est"></div>
+   <ul class="card qtrust">
+    <li>We reply within 1 business day</li>
+    <li>No payment now. You pay only after you approve the final price</li>
+    <li>100% refundable</li>
+    <li>Delivered to your door anywhere in the US</li>
+   </ul>
+   <div class="card qhow"><b>What happens next</b><ol><li>You send this request</li><li>We call you with the exact price and delivery</li><li>We ship your fence kit</li></ol>
+    <p class="small mute" style="margin:12px 0 0">Prefer to talk? Call <a id="ph"></a> or email <a id="em"></a>.</p></div>
+  </aside>
+ </div>
 </div></section></main>
 <footer id="ftr"></footer>
 <script src="catalog.js"></script>
@@ -36,41 +81,152 @@
 <script>
 renderChrome('quote');
 $('#ph').textContent=CONFIG.phone;$('#ph').href='tel:'+CONFIG.tel;$('#em').textContent=CONFIG.email;$('#em').href='mailto:'+CONFIG.email;
-const q=new URLSearchParams(location.search),it=q.get('sku')?ITEM(q.get('sku')):null;
-let qty=Math.max(1,Math.min(9999,parseInt(q.get('qty'))||1)),color=CATALOG.colors.some(c=>c.name===q.get('color'))?q.get('color'):'';
-if(q.get('note'))$('#req').notes.value=q.get('note');
-function drawItem(){
- if(!it){$('#item').innerHTML=`<p class="mute small">No product selected — tell us what you need in the message, or <a href="shop.html">choose a fence kit</a>.</p>`;return}
- $('#item').innerHTML=`<div class="citem"><a href="${it.url}"><img src="${it.img}" alt=""></a>
-  <div><b>${esc(it.name)}</b><div class="small mute">${esc(it.detail||'')} · ${it.sku}</div>
-  ${it.colorRequired?`<label class="small" style="display:block;margin-top:8px">Board color * <select id="col" style="width:auto;margin-left:6px"><option value="">Choose…</option>${CATALOG.colors.map(c=>`<option${c.name===color?' selected':''}>${c.name}</option>`).join('')}</select></label>`:''}
-  <div class="small" style="margin-top:8px">Price: ${Prices.label(it.sku)}</div></div>
-  <div class="qty"><button type="button" data-d="-1" aria-label="Decrease quantity">−</button><input id="qty" type="number" inputmode="numeric" min="1" max="9999" value="${qty}" aria-label="Quantity"><button type="button" data-d="1" aria-label="Increase quantity">+</button></div></div>
-  ${it.kind==='gate'?'<p class="warn small" style="margin-top:10px">Gate posts are not included in gate kits. Ask us about posts in the message.</p>':''}`;
+const CC=CONTENT.calculator||{},W=+CC.sectionWidth||6,EXTRA=+CC.extraPercent||0;
+const INSTALL=[['diy','I\'ll install it myself','DIY: our kits are made for it'],['installer','I need an installer','We can suggest a local pro'],['contractor','I\'m a contractor','Ask about contractor prices']];
+const WHEN=[['asap','As soon as possible'],['month','Within a month'],['quarter','In 1–3 months'],['research','Just researching']];
+const S={step:1,style:'',unsure:false,h:6,color:'',len:'',gates:{},inf:{},extra:null,zip:'',install:'',when:'',photos:[],c:{first_name:'',last_name:'',phone:'',email:'',notes:''}};
+const q=new URLSearchParams(location.search),it=q.get('sku')?ITEM(q.get('sku')):null,QTY=Math.max(1,Math.min(9999,parseInt(q.get('qty'))||1));
+if(COLOR(q.get('color')))S.color=q.get('color');
+if(q.get('note'))S.c.notes=q.get('note');
+const lm=(q.get('note')||'').match(/Fence length:\s*(\d+)\s*ft(?:\s*(\d+)\s*in)?/);
+if(STYLE(q.get('style')))S.style=q.get('style');
+if(it&&it.kind==='kit'){const s=CATALOG.styles.find(s=>s.variants.some(v=>v.sku===it.sku)),v=s.variants.find(v=>v.sku===it.sku);S.style=s.id;S.h=v.height;S.len=lm?String(Math.round(+lm[1]+(+lm[2]||0)/12)):String(QTY*W)}
+else if(it&&it.kind==='gate'){const g=CATALOG.gates.kits.find(g=>g.options.some(o=>o.sku===it.sku));S.gates[g.id]=QTY;S.inf[g.id]=g.options.find(o=>o.sku===it.sku).infill}
+else if(it)S.extra={sku:it.sku,qty:QTY};
+const ST=()=>STYLE(S.style),VAR=()=>{const s=ST();return s&&(s.variants.find(v=>v.height===S.h)||s.variants.find(v=>v.height===6)||s.variants[s.variants.length-1])};
+const OPT=g=>g.options.find(o=>o.infill===S.inf[g.id])||g.options.find(o=>o.infill==='composite')||g.options[0];
+const sections=()=>{const L=+S.len;return S.style&&L>0?Math.ceil(L*(1+EXTRA/100)/W):0};
+const needColor=()=>!!S.style||CATALOG.gates.kits.some(g=>S.gates[g.id]&&OPT(g).infill==='composite')||(S.extra&&ITEM(S.extra.sku).colorRequired);
+function lines(){
+ const out=[],v=VAR(),n=sections();
+ if(v&&n)out.push({sku:v.sku,qty:n,name:`${ST().name} kit, ${v.height}' tall`,sub:`${n} sections × 6 ft`,color:S.color});
+ for(const g of CATALOG.gates.kits)if(S.gates[g.id]){const o=OPT(g);out.push({sku:o.sku,qty:S.gates[g.id],name:g.name,sub:INFILL(o.infill).name,color:ITEM(o.sku).colorRequired?S.color:null})}
+ if(S.extra){const x=ITEM(S.extra.sku);out.push({sku:x.sku,qty:S.extra.qty,name:x.name,sub:x.detail,color:x.colorRequired?S.color:null})}
+ return out;
 }
-$('#item').addEventListener('click',e=>{const d=e.target.closest('[data-d]');if(d){qty=Math.max(1,Math.min(9999,qty+(+d.dataset.d)));$('#qty').value=qty}});
-$('#item').addEventListener('change',e=>{if(e.target.id==='qty')qty=Math.max(1,Math.min(9999,Math.floor(+e.target.value)||1)),e.target.value=qty;if(e.target.id==='col')color=e.target.value});
-$('#req').onsubmit=async e=>{e.preventDefault();const f=e.target,er=$('#rErr');er.textContent='';
- const v=n=>f[n].value.trim();
- if(!v('first_name')||!v('last_name')){er.textContent='Please enter your first and last name.';return}
- if(v('phone').replace(/\D/g,'').length<10){er.textContent='Please enter a phone number with at least 10 digits.';return}
- if(!/^\S+@\S+\.\S+$/.test(v('email'))){er.textContent='Please enter a valid email.';return}
- if(it&&it.colorRequired&&!color){er.textContent='Please choose a board color.';return}
- if(!it&&!v('notes')){er.textContent='Please tell us what you need in the message.';return}
+function total(){const ls=lines();if(!ls.length)return null;let t=0;for(const l of ls){const p=Prices.of(l.sku);if(!p)return null;t+=p.value*l.qty}return t}
+
+/* ---------- the estimate card ---------- */
+function drawEst(){
+ const s=ST(),v=VAR(),ls=lines(),t=total(),img=(v&&v.photo)||(s&&s.photo)||'';
+ let h=`<h3>Your estimate</h3>${img?`<img class="ph" src="${src(img)}" alt="">`:''}`;
+ if(!ls.length)h+=`<p class="small mute">Choose a style and enter your fence length — the estimate appears here.</p>`;
+ else{
+  h+=ls.map(l=>{const p=Prices.of(l.sku);return `<div class="row"><span>${l.qty} × ${esc(l.name)}<br><small>${esc(l.sub||'')}${l.color?' · '+esc(l.color):''}</small></span><span>${p?usd(p.value*l.qty):'on request'}</span></div>`}).join('');
+  h+=`<div class="row"><span>Delivery${S.zip?` to ${esc(S.zip)}`:''}</span><span>we quote it</span></div>`;
+  h+=t!=null?`<div style="margin-top:12px"><div class="small mute">Estimated kits total</div><div class="big">≈ ${usd(t)}</div></div>`:`<p class="small mute" style="margin-top:10px">Our team confirms the price.</p>`;
+  h+=`<p class="small mute" style="margin:10px 0 0">Estimate only. Delivery and tax are confirmed before you pay. Posts for ends, corners and gates are checked with you.</p>`;
+ }
+ if(S.unsure&&!s)h+=`<p class="small" style="margin-top:10px">Not sure about the style? No problem — we'll help you choose on the call.</p>`;
+ $('#est').innerHTML=h;
+ $('#mini').innerHTML=ls.length?`<span>Your estimate</span><b>${t!=null?'≈ '+usd(t):'price on request'}</b>`:'';$('#mini').hidden=!ls.length;
+}
+
+/* ---------- the steps ---------- */
+const STEPS=['Your fence','Delivery','Contact'];
+function drawSteps(){$('#steps').innerHTML=STEPS.map((x,i)=>`<li class="${i+1===S.step?'on':i+1<S.step?'ok':''}"><button type="button" data-step="${i+1}"${i+1<S.step?'':' disabled'}><i>${i+1<S.step?'✓':i+1}</i>${x}</button></li>`).join('')}
+const seg=(name,list,cur)=>`<div class="seg">${list.map(([k,b,s])=>`<button type="button" class="opt" data-${name}="${k}" aria-pressed="${k===cur}"><b>${b}</b>${s?`<span>${s}</span>`:''}</button>`).join('')}</div>`;
+const nav=(back,next)=>`<div class="qnav">${back?`<button type="button" class="btn ghost" data-go="${S.step-1}">← Back</button>`:'<span></span>'}${next}<span class="err" id="rErr" role="alert"></span></div>`;
+function step1(){
+ const s=ST();
+ return `<h2>Your fence</h2><p class="small mute">Pick what you like. A best guess is fine — we check everything with you.</p>
+ <div class="lbl">1. Style</div><div class="qst">${CATALOG.styles.map(x=>`<button type="button" data-style="${x.id}" aria-pressed="${x.id===S.style}"><img src="${src(x.photo)}" alt="" loading="lazy"><b>${esc(x.name)}</b><span>${esc((CATEGORY(x.category)||{}).name||'')}</span></button>`).join('')}
+  <button type="button" class="unsure" data-style="" aria-pressed="${S.unsure&&!S.style}"><b>?</b><span>Not sure yet — help me choose</span></button></div>
+ ${s?`<div class="lbl">2. Height</div><div class="seg">${s.variants.map(v=>`<button type="button" class="opt" data-h="${v.height}" aria-pressed="${v.height===VAR().height}"><b>${v.height}' tall</b><span>${Prices.of(v.sku)?usd(Prices.of(v.sku).value)+' / section':'6 ft wide section'}</span></button>`).join('')}</div>`:''}
+ <div class="lbl">${s?3:2}. Board color <span class="small mute" style="font-weight:500">${S.color||''}</span></div>${swatches(S.color,'qcolor')}
+ <div class="lbl">${s?4:3}. Total fence length</div><label class="qlen"><input id="len" type="number" inputmode="numeric" min="1" max="100000" placeholder="e.g. 120" value="${esc(S.len)}" aria-label="Fence length in feet"><span>feet</span></label>
+ <p class="small mute" style="margin-top:6px">Not measured yet? Give your best guess. <a href="calculator.html">Fence calculator</a></p>
+ <div class="lbl">${s?5:4}. Gates <span class="small mute" style="font-weight:500">(optional)</span></div><div class="qg">${CATALOG.gates.kits.map(g=>{const n=S.gates[g.id]||0,o=OPT(g);return `<div class="g${n?' on':''}"><img src="${src(g.photo)}" alt="" loading="lazy"><div><b>${esc(g.name)}</b><small>${esc(g.size||'')}${Prices.of(o.sku)?' · '+usd(Prices.of(o.sku).value):''}</small>
+  ${g.options.length>1?`<div><select data-inf="${g.id}" aria-label="${esc(g.name)} infill">${g.options.map(x=>`<option value="${x.infill}"${x.infill===o.infill?' selected':''}>${esc(INFILL(x.infill).name)}</option>`).join('')}</select></div>`:''}</div>
+  <div class="qty"><button type="button" data-g="${g.id}" data-d="-1" aria-label="Fewer">−</button><input type="number" value="${n}" readonly aria-label="${esc(g.name)} quantity"><button type="button" data-g="${g.id}" data-d="1" aria-label="More">+</button></div></div>`}).join('')}</div>
+ ${S.extra?(()=>{const x=ITEM(S.extra.sku);return `<div class="lbl">Also in your request</div><div class="qg"><div class="g on"><img src="${src(x.img)}" alt=""><div><b>${esc(x.name)}</b><small>${esc(x.detail||'')}</small></div><div class="qty"><button type="button" data-x="-1" aria-label="Fewer">−</button><input type="number" value="${S.extra.qty}" readonly aria-label="Quantity"><button type="button" data-x="1" aria-label="More">+</button></div></div></div>`})():''}
+ ${nav(false,`<button type="button" class="btn" data-next>Next: delivery →</button>`)}`;
+}
+function step2(){
+ return `<h2>Delivery</h2><p class="small mute">So we can quote shipping and plan your order.</p>
+ <div class="lbl">ZIP code of the property</div><label class="qlen"><input id="zip" inputmode="numeric" autocomplete="postal-code" maxlength="10" placeholder="e.g. 22030" value="${esc(S.zip)}" aria-label="ZIP code"></label>
+ <div class="lbl">Who will install the fence?</div>${seg('ins',INSTALL,S.install)}
+ ${S.install==='contractor'?`<p class="note small" style="margin-top:10px">Installing for clients? Our <a href="contractors.html">Contractor Program</a> has contractor prices.</p>`:''}
+ <div class="lbl">When do you need it?</div>${seg('when',WHEN,S.when)}
+ <div class="lbl">Photos of your yard <span class="small mute" style="font-weight:500">(optional, up to 3)</span></div>
+ <div class="qph">${S.photos.map((p,i)=>`<figure><img src="${p}" alt="Yard photo ${i+1}"><button type="button" data-rm="${i}" aria-label="Remove photo">×</button></figure>`).join('')}${S.photos.length<3?`<label>+ Add<br>photo<input type="file" id="ph" accept="image/*" multiple></label>`:''}</div>
+ <p class="small mute" style="margin-top:6px">Helps us see corners, slopes and where the gates go.</p>
+ ${nav(true,`<button type="button" class="btn" data-next>Next: contact →</button>`)}`;
+}
+function step3(){
+ const c=S.c,f=(n,l,t,ac)=>`<label class="f">${l} *<input name="${n}" type="${t}" autocomplete="${ac}" required maxlength="${n==='email'?160:80}" value="${esc(c[n])}"></label>`;
+ return `<h2>Your contact</h2><p class="small mute">We use it only to send your quote.</p>
+ <div class="form" style="margin-top:16px">${f('first_name','First name','text','given-name')}${f('last_name','Last name','text','family-name')}${f('phone','Phone','tel','tel')}${f('email','Email','email','email')}
+ <label class="f full">Anything else? <span class="mute small" style="font-weight:500">(optional: corners, slope, old fence removal)</span><textarea name="notes" maxlength="2000">${esc(c.notes)}</textarea></label></div>
+ ${nav(true,`<button class="btn" type="submit" id="send">Get my quote</button>`)}`;
+}
+function draw(focus){
+ drawSteps();$('#req').innerHTML=[step1,step2,step3][S.step-1]();drawEst();
+ if(focus){$('#steps').scrollIntoView({behavior:'smooth',block:'start'});const h=$('#req h2');h.tabIndex=-1;h.focus({preventScroll:true})}
+}
+function check(){
+ const e=m=>{$('#rErr').textContent=m;return false};
+ if(S.step===1){
+  if(!S.style&&!S.unsure&&!lines().length)return e('Choose a fence style, or "Not sure yet".');
+  if(needColor()&&!S.color)return e('Choose a board color.');
+  if(S.style&&!(+S.len>0))return e('Enter your fence length in feet (a best guess is fine).');
+  if(S.len!==''&&!(+S.len>0&&+S.len<=100000))return e('Enter the fence length in feet.');
+ }
+ if(S.step===2){
+  if(!/^\d{5}(-\d{4})?$/.test(S.zip))return e('Enter the 5-digit ZIP code of the property.');
+  if(!S.install)return e('Tell us who will install the fence.');
+  if(!S.when)return e('Tell us when you need it.');
+ }
+ return true;
+}
+const go=n=>{S.step=n;draw(true);track('quote_step',{step:n})};
+$('#req').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.style!==undefined){S.style=b.dataset.style;S.unsure=!S.style;if(S.style&&!(ST().variants.some(v=>v.height===S.h)))S.h=VAR().height;return draw()}
+ if(b.dataset.h){S.h=+b.dataset.h;return draw()}
+ if(b.dataset.g){const id=b.dataset.g;S.gates[id]=Math.max(0,Math.min(99,(S.gates[id]||0)+(+b.dataset.d)));return draw()}
+ if(b.dataset.x){S.extra.qty=Math.max(1,Math.min(9999,S.extra.qty+(+b.dataset.x)));return draw()}
+ if(b.dataset.ins){S.install=b.dataset.ins;return draw()}
+ if(b.dataset.when){S.when=b.dataset.when;return draw()}
+ if(b.dataset.rm){S.photos.splice(+b.dataset.rm,1);return draw()}
+ if(b.dataset.go)return go(+b.dataset.go);
+ if(b.hasAttribute('data-next')&&check())go(S.step+1);
+});
+$('#steps').addEventListener('click',e=>{const b=e.target.closest('[data-step]');if(b&&!b.disabled)go(+b.dataset.step)});
+$('#req').addEventListener('input',e=>{
+ const t=e.target;
+ if(t.id==='len'){S.len=t.value.trim();drawEst()}
+ if(t.id==='zip'){S.zip=t.value.trim();drawEst()}
+ if(t.name in S.c)S.c[t.name]=t.value;
+});
+$('#req').addEventListener('change',async e=>{
+ const t=e.target;
+ if(t.name==='qcolor'){S.color=t.value;return draw()}
+ if(t.dataset.inf){S.inf[t.dataset.inf]=t.value;return draw()}
+ if(t.id==='ph'){for(const f of [...t.files].slice(0,3-S.photos.length)){try{S.photos.push(await shrink(f))}catch{$('#rErr').textContent='This photo could not be read. Try a JPG or PNG.'}}draw()}
+});
+// photos are made smaller in the browser (longest side 1600 px) so the request stays fast
+function shrink(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82))};im.onerror=()=>{URL.revokeObjectURL(u);no()};im.src=u})}
+$('#req').onsubmit=async e=>{e.preventDefault();const er=$('#rErr');er.textContent='';
+ const c=Object.fromEntries(Object.entries(S.c).map(([k,v])=>[k,v.trim()]));
+ if(!c.first_name||!c.last_name){er.textContent='Please enter your first and last name.';return}
+ if(c.phone.replace(/\D/g,'').length<10){er.textContent='Please enter a phone number with at least 10 digits.';return}
+ if(!/^\S+@\S+\.\S+$/.test(c.email)){er.textContent='Please enter a valid email.';return}
  const btn=$('#send');btn.disabled=true;btn.textContent='Sending…';
  try{
-  const r=await api('/api/orders',{method:'POST',body:{customer:{first_name:v('first_name'),last_name:v('last_name'),phone:v('phone'),email:v('email'),notes:v('notes')},
-   items:it?[{sku:it.sku,qty,color:it.colorRequired?color:null}]:[]}});
-  track('quote_request',{ref:r.ref,sku:it&&it.sku});
-  f.hidden=true;$('#done').hidden=false;
-  $('#done').innerHTML=`<div class="card pad"><div class="eyebrow">Request received</div><h2>Thank you, ${esc(v('first_name'))}!</h2>
-   <p class="mute" style="margin-top:12px">Your reference is <b>${esc(r.ref)}</b>. Our team will contact you at <b>${esc(v('phone'))}</b> or <b>${esc(v('email'))}</b>. ${md(T('quote.thanks'),true)}</p>
-   <div class="cta"><a class="btn ghost" href="index.html">Back to Home</a></div></div>`;
+  const ls=lines(),r=await api('/api/orders',{method:'POST',body:{customer:{...c,zip:S.zip,install:S.install,timeline:S.when,length_ft:S.len===''?null:+S.len,style:S.style?'':S.unsure?'Not sure yet — help me choose':''},
+   items:ls.map(l=>({sku:l.sku,qty:l.qty,color:l.color})),photos:S.photos}});
+  track('quote_request',{ref:r.ref,sku:ls[0]&&ls[0].sku});
+  $('#wiz').hidden=true;$('#done').hidden=false;
+  $('#done').innerHTML=`<div class="card pad" style="max-width:720px"><div class="eyebrow">Request received</div><h2>Thank you, ${esc(c.first_name)}!</h2>
+   <p class="mute" style="margin-top:12px">Your reference is <b>${esc(r.ref)}</b>. We will call you at <b>${esc(c.phone)}</b> or write to <b>${esc(c.email)}</b> within 1 business day. ${md(T('quote.thanks'),true)}</p>
+   ${ls.length?`<div style="margin-top:16px">${ls.map(l=>`<div class="row"><span>${l.qty} × ${esc(l.name)}${l.color?' · '+esc(l.color):''}</span><span>${Prices.of(l.sku)?usd(Prices.of(l.sku).value*l.qty):''}</span></div>`).join('')}${total()!=null?`<div class="row total"><span>Estimate</span><span>≈ ${usd(total())}</span></div>`:''}</div>`:''}
+   <div class="cta"><a class="btn ghost" href="index.html">Back to Home</a> <a class="btn ghost" href="work.html">See our work</a></div></div>`;
   scrollTo(0,0);
  }catch(x){er.innerHTML=x.status===400?esc(x.message):`We could not send your request online. Please call <a href="tel:${CONFIG.tel}">${CONFIG.phone}</a> or email <a href="mailto:${CONFIG.email}">${CONFIG.email}</a>.`}
- finally{btn.disabled=false;btn.textContent='Get a Quote'}
+ finally{if(btn.isConnected){btn.disabled=false;btn.textContent='Get my quote'}}
 };
-drawItem();Prices.load().then(drawItem);
+draw();Prices.load().then(()=>draw());
 </script>
 </body>
 </html>

@@ -813,10 +813,19 @@ const SECTIONS = {
 };
 const PR = { tab: 'all', sel: 0, modal: false }, OR = { filter: 'open', open: null }, PRQ = { q: '' }, HI = { key: '' };
 
+const INSTALL_L = { diy: 'I install it myself (DIY)', installer: 'Needs an installer', contractor: 'Contractor' };
+const TIMELINE_L = { asap: 'As soon as possible', month: 'Within a month', quarter: 'In 1–3 months', research: 'Just researching' };
+function projectInfo(c) {
+  const rows = [[L('ZIP code'), c.zip], [L('Installation'), c.install && L(INSTALL_L[c.install])], [L('When'), c.timeline && L(TIMELINE_L[c.timeline])],
+    [L('Fence length'), c.length_ft && `${c.length_ft} ft`], [L('Style'), c.style]].filter(r => r[1]);
+  if (!rows.length && !c.photos) return '';
+  return `<div><h4>${L('Project')}</h4><table class="tbl">${rows.map(([k, v]) => `<tr><td class="mute">${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}</table>
+    ${c.photos ? `<div class="o-ph">${c.photos.map(f => `<a href="/api/admin/order-photo/${esc(f)}" target="_blank" rel="noopener"><img src="/api/admin/order-photo/${esc(f)}" alt="${L('Yard photo')}" loading="lazy"></a>`).join('')}</div>` : ''}</div>`;
+}
 function orderDetail(o) {
   const c = o.customer;
   return `<div class="odet"><div><h4>${L('Customer')}</h4><p>${esc(c.name)}${c.company ? ` · ${esc(c.company)}` : ''}<br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a> · <a href="mailto:${esc(c.email)}">${esc(c.email)}</a>${c.street ? `<br>${esc(c.street)}, ${esc(c.city)}, ${esc(c.state)} ${esc(c.zip)}` : ''}</p>${c.notes ? `<h4>${L('Message')}</h4><p style="white-space:pre-wrap">${esc(c.notes)}</p>` : ''}</div>
- <div><h4>${L('Items')}</h4>${o.items.length ? '' : `<p class="mute small">${L('No product selected — see the message.')}</p>`}<table class="tbl">${o.items.map(i => `<tr><td>${i.qty} ×</td><td>${esc(i.name)}<div class="small mute">${esc(i.sku)}${i.color ? ' · ' + esc(i.color) : ''}</div></td><td class="ta-r">${money(i.lineTotal)}</td></tr>`).join('')}<tr><td></td><td><b>${L('Subtotal')}</b></td><td class="ta-r"><b>${o.subtotal == null ? L('To quote') : usd(o.subtotal)}</b></td></tr></table>
+ ${projectInfo(c)}<div><h4>${L('Items')}</h4>${o.items.length ? '' : `<p class="mute small">${L('No product selected — see the message.')}</p>`}<table class="tbl">${o.items.map(i => `<tr><td>${i.qty} ×</td><td>${esc(i.name)}<div class="small mute">${esc(i.sku)}${i.color ? ' · ' + esc(i.color) : ''}</div></td><td class="ta-r">${money(i.lineTotal)}</td></tr>`).join('')}<tr><td></td><td><b>${L('Subtotal')}</b></td><td class="ta-r"><b>${o.subtotal == null ? L('To quote') : usd(o.subtotal)}</b></td></tr></table>
  <p class="small mute">${L('Check availability, final price, delivery and tax before confirming.')}</p></div>
  <div><h4>${L('Update status')}</h4><select id="oStatus">${D.statuses.map(s => `<option value="${esc(s)}"${s === o.status ? ' selected' : ''}>${esc(L(s))}</option>`).join('')}</select>
  <textarea id="oNote" placeholder="${L('Internal note (e.g. called customer, stock checked)')}" style="margin-top:8px"></textarea><button class="btn sm" type="button" id="saveOrder" style="margin-top:8px">${L('Save')}</button>

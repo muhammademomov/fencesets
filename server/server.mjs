@@ -35,6 +35,8 @@ mkdirSync(UPLOADS, { recursive: true });
 // 1) the file the owner uploaded in the admin panel (next to the database), 2) CATALOG_GZ_B64 (gzip+base64),
 // 3) catalog/catalog.json (local development). Without it the site still runs and shows "Request a Quote".
 const PRIVATE_CATALOG = join(dirname(DB_PATH), 'private-catalog.json');
+const ORDER_PHOTOS = join(dirname(DB_PATH), 'order-photos'); // yard photos from quote requests: only the team can open them
+mkdirSync(ORDER_PHOTOS, { recursive: true });
 const EMPTY_CATALOG = { styles: [], gates: { kits: [], frames: [] }, components: [], retail: {}, flags: [] };
 export function validPriceList(c) {
   return c && Array.isArray(c.styles) && c.styles.every(s => Array.isArray(s.variants)) && c.gates && Array.isArray(c.gates.kits) && Array.isArray(c.components);
@@ -153,6 +155,11 @@ for (const table of ['content', 'content_drafts']) { // 2026-12-18: "Our Work" i
   if (!v.nav.some(n => n.href === 'work.html')) { const c = v.nav.findIndex(n => n.href === 'contractors.html'); v.nav.splice(c < 0 ? v.nav.length : c + 1, 0, { label: 'Our Work', href: 'work.html' }); }
   v.navRev = 2; db.prepare(`UPDATE ${table} SET value=? WHERE key='site'`).run(JSON.stringify(v));
   if (table === 'content') logActivity('system', 'update', 'Menu: Our Work page');
+}
+for (const table of ['content', 'content_drafts']) { // 2026-12-19: the quote page is now 3 steps; its old intro text is replaced only if nobody changed it
+  const r = db.prepare(`SELECT value FROM ${table} WHERE key='texts'`).get(); if (!r) continue;
+  const v = JSON.parse(r.value);
+  if (v && v['quote.intro'] === 'Leave your name, phone and email. Our team contacts you with the price and delivery details.') { v['quote.intro'] = DEFAULT_CONTENT.texts['quote.intro']; db.prepare(`UPDATE ${table} SET value=? WHERE key='texts'`).run(JSON.stringify(v)); }
 }
 for (const table of ['content', 'content_drafts']) {
   const r = db.prepare(`SELECT value FROM ${table} WHERE key='pages'`).get(); if (!r) continue;
@@ -302,6 +309,9 @@ async function body(req, max = 100_000) {
 }
 const str = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const isEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+const INSTALL = { diy: 'I install it myself (DIY)', installer: 'Needs an installer', contractor: 'Contractor' };
+const TIMELINE = { asap: 'As soon as possible', month: 'Within a month', quarter: 'In 1–3 months', research: 'Just researching' };
+const isImage = b => (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) || b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) || (b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP');
 function cookies(req) { return Object.fromEntries((req.headers.cookie || '').split(';').map(c => c.trim().split('=')).filter(p => p[0]).map(([k, ...v]) => [k, decodeURIComponent(v.join('='))])); }
 function currentUser(req) {
   const t = cookies(req).fs_session; if (!t) return null;
@@ -399,11 +409,18 @@ async function api(req, res, url) {
   // order request (DIY or contractor). Never charges, never confirms stock.
   if (p === '/api/orders' && m === 'POST') {
     if (rateLimited(ip, 'order', 10)) return fail(res, 429, 'Too many requests. Please call us.');
-    const b = await body(req), c = b.customer || {};
-    // Quote request: first name, last name, phone and email only (no address, no ZIP).
+    const b = await body(req, 6_000_000), c = b.customer || {};
+    // Quote request: name, phone, email; from the quote page also ZIP, who installs, when, fence length and yard photos.
     const first = str(c.first_name, 80), last = str(c.last_name, 80);
     const customer = { first_name: first, last_name: last, name: str(c.name, 120) || [first, last].filter(Boolean).join(' '),
       email: str(c.email, 160), phone: str(c.phone, 40), notes: str(c.notes, 2000) };
+    const zip = str(c.zip, 10), len = Number(c.length_ft);
+    if (zip && !/^\d{5}(-\d{4})?$/.test(zip)) return fail(res, 400, 'Please enter a 5-digit ZIP code.');
+    if (zip) customer.zip = zip;
+    if (INSTALL[c.install]) customer.install = c.install;
+    if (TIMELINE[c.timeline]) customer.timeline = c.timeline;
+    if (c.length_ft != null && c.length_ft !== '') { if (!(len > 0 && len <= 100000)) return fail(res, 400, 'Please enter a fence length in feet.'); customer.length_ft = Math.round(len * 10) / 10; }
+    if (str(c.style, 80)) customer.style = str(c.style, 80);
     if (!first || !last) return fail(res, 400, 'Please enter your first and last name.');
     if (customer.phone.replace(/\D/g, '').length < 10) return fail(res, 400, 'Please enter a phone number with at least 10 digits.');
     if (!isEmail(customer.email)) return fail(res, 400, 'Please enter a valid email.');
@@ -411,7 +428,15 @@ async function api(req, res, url) {
     if (b.type === 'contractor' && !contractor) return fail(res, 403, 'Contractor ordering needs an approved contractor account.');
     const basis = contractor ? 'contractor' : 'retail';
     const items = validateItems(b.items, basis);
-    if (!items.length && !customer.notes) return fail(res, 400, 'Please tell us what you need in the message.');
+    if (!items.length && !customer.notes && !customer.length_ft && !customer.style) return fail(res, 400, 'Please tell us what you need in the message.');
+    const photos = Array.isArray(b.photos) ? b.photos.slice(0, 3) : [];
+    for (const d of photos) {
+      const m2 = typeof d === 'string' && d.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/), buf = m2 && Buffer.from(m2[2], 'base64');
+      if (!buf || buf.length > 2_000_000 || !isImage(buf)) return fail(res, 400, 'Photos must be JPG, PNG or WebP pictures under 2 MB.');
+      const file = randomBytes(10).toString('hex') + '.' + (m2[1] === 'jpeg' ? 'jpg' : m2[1]);
+      await new Promise((ok, no) => { const w = createWriteStream(join(ORDER_PHOTOS, file)); w.on('error', no); w.on('finish', ok); w.end(buf); });
+      (customer.photos ||= []).push(file);
+    }
     const priced = items.every(i => i.lineTotal != null);
     const subtotal = priced ? Math.round(items.reduce((a, i) => a + i.lineTotal, 0) * 100) / 100 : null;
     if (contractor) Object.assign(customer, { company: user.company });
@@ -420,7 +445,10 @@ async function api(req, res, url) {
       .run(ref, contractor ? 'contractor' : 'diy', user?.id ?? null, JSON.stringify(customer), JSON.stringify(items), subtotal, basis, 'New Request', t, t);
     db.prepare('INSERT INTO order_events(order_id,status,note,by,at) VALUES(?,?,?,?,?)').run(r.lastInsertRowid, 'New Request', 'Submitted on website', customer.email, t);
     notify(`New ${contractor ? 'contractor' : 'DIY'} order request ${ref}`,
-      `${customer.name} · ${customer.phone} · ${customer.email}\n${customer.notes ? customer.notes + '\n' : ''}\n` +
+      `${customer.name} · ${customer.phone} · ${customer.email}\n` +
+      [customer.zip && `ZIP: ${customer.zip}`, customer.install && `Installation: ${INSTALL[customer.install]}`, customer.timeline && `When: ${TIMELINE[customer.timeline]}`,
+       customer.length_ft && `Fence length: ${customer.length_ft} ft`, customer.style && `Style: ${customer.style}`, customer.photos && `Yard photos: ${customer.photos.length}`].filter(Boolean).map(x => x + '\n').join('') +
+      `${customer.notes ? customer.notes + '\n' : ''}\n` +
       items.map(i => `${i.qty} × ${i.sku} ${i.name}${i.color ? ' — ' + i.color : ''}`).join('\n') + `\n\nSubtotal: ${subtotal == null ? 'to be quoted' : '$' + subtotal.toFixed(2)}`, { type: 'order', ref });
     return send(res, 201, { ref, status: 'New Request', subtotal, items });
   }
@@ -449,6 +477,8 @@ async function api(req, res, url) {
     // Non-JSON writes (uploads) must carry this header, so other sites cannot post them with the cookie.
     if (m !== 'GET' && req.headers['x-fs-admin'] !== '1' && !/application\/json/.test(req.headers['content-type'] || '')) return fail(res, 403, 'Missing admin header.');
     if (p === '/api/admin/me' && m === 'GET') return send(res, 200, { user: { ...teamUser(user), owner: isOwner(user) } });
+    const op = p.match(/^\/api\/admin\/order-photo\/([a-f0-9]{20}\.(jpg|png|webp))$/);
+    if (op && m === 'GET') { const f = join(ORDER_PHOTOS, op[1]); if (!existsSync(f)) return fail(res, 404, 'Not found'); return sendFile(req, res, f, 'private, max-age=86400'); }
 
     // ----- content (pages, blocks, FAQ, installation, calculator, site settings, catalog) -----
     if (p === '/api/admin/content' && m === 'GET') {

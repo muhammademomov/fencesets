@@ -888,7 +888,7 @@ const CONTENT = {
   "gates.intro": "Matte black aluminum gate frames that match every fence style. Each gate kit includes the frame and all hardware. Choose the infill to match your fence.",
   "gates.postsWarning": "Gate posts are not included. Gate posts are sold separately — see Gate posts below.",
   "quote.title": "Get a Quote",
-  "quote.intro": "Leave your name, phone and email. Our team contacts you with the price and delivery details.",
+  "quote.intro": "Tell us about your fence in 3 short steps. You see an estimate right away, and our team sends the exact price with delivery to your ZIP.",
   "quote.thanks": "Our team will contact you with the price and delivery details. Nothing has been charged.",
   "price.quote": "Request a Quote",
   "price.quoteHint": "Price confirmed with your request"
