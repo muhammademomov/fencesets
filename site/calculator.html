@@ -52,12 +52,13 @@ const C=CONTENT.calculator||{};
 $('#cTitle').textContent=C.title||'Fence Calculator';$('#cIntro').innerHTML=md(C.intro,true);
 $('#lS').textContent=C.straightLabel;$('#lSh').textContent=C.straightHint;$('#lC').textContent=C.customLabel;$('#lCh').textContent=C.customHint;
 const q=new URLSearchParams(location.search);
-const st={style:STYLE(q.get('style'))?q.get('style'):CATALOG.styles[0].id,h:[4,5,6].includes(+q.get('h'))?+q.get('h'):6,color:null,layout:'straight'};
+const st={style:STYLE(q.get('style'))?q.get('style'):CATALOG.styles[0].id,h:+q.get('h')||6,color:null,layout:'straight'};
 $('#style').innerHTML=CATALOG.categories.map(c=>`<optgroup label="${c.name}">${CATALOG.styles.filter(s=>s.category===c.id).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</optgroup>`).join('');
 $('#style').value=st.style;$('#cNote').textContent=COLOR_NOTE;
 const V=()=>STYLE(st.style).variants.find(v=>v.height===st.h);
 function drawOpts(){
- $('#hSel').innerHTML=[4,5,6].map(h=>`<button type="button" class="opt" data-h="${h}" aria-pressed="${h===st.h}"><b>${h}' tall</b><span>${STYLE(st.style).code&&`USG-${STYLE(st.style).code}-${h}`}</span></button>`).join('');
+ const vs=STYLE(st.style).variants;if(!vs.some(v=>v.height===st.h))st.h=(vs.find(v=>v.height===6)||vs[vs.length-1]).height;
+ $('#hSel').innerHTML=vs.map(v=>`<button type="button" class="opt" data-h="${v.height}" aria-pressed="${v.height===st.h}"><b>${v.height}' tall</b><span>${v.sku}</span></button>`).join('');
  $('#cSel').innerHTML=swatches(st.color);$('#cName').textContent=st.color||'choose one';
 }
 let result=null,started=false;

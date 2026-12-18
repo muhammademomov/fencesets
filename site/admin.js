@@ -123,6 +123,7 @@ function savebar() {
   $('#svTheirs').hidden = $('#svMine').hidden = !x;
   $('#discard').hidden = $('#publish').hidden = !keys.length || !!x;
   $('#discard').disabled = $('#publish').disabled = SV.pub; $('#publish').textContent = L(SV.pub ? 'Publishing…' : 'Publish');
+  shopBar();
 }
 function scheduleSave(ms = 1200) { clearTimeout(SV.t); SV.t = setTimeout(saveDrafts, ms); }
 // Sends every changed section to its draft. Returns true when nothing is left unsaved.
@@ -154,7 +155,7 @@ async function publish() {
   try {
     if (await saveAllDrafts() && draftKeys().length) {
       const r = await api('/api/admin/publish', { method: 'POST', body: { revs: Object.fromEntries(Object.entries(STATE).map(([k, v]) => [k, v.rev])) } });
-      STATE = r.state; toast(L('Published. The website is updated.'));
+      STATE = r.state; toast(L('Published. The website is updated.')); setTimeout(flushPrices);
       if (PV.frame) { PV.ready = false; PV.frame.src = PV.url; } // reload the preview from the published version
       if (cur === 'history') { await SECTIONS.history.load(); redraw(); }
     }
@@ -240,7 +241,7 @@ function setPreview(url) {
   if (PV.url !== url) { PV.url = url; PV.ready = false; PV.frame.src = url; } else pushPreview();
 }
 function publicCatalog(c) {
-  return { ...c, styles: c.styles.filter(s => !s.hidden).map(s => ({ ...s, variants: s.variants.filter(v => !v.hidden) })).filter(s => s.variants.length), gates: { ...c.gates, kits: c.gates.kits.filter(k => !k.hidden).map(k => ({ ...k, options: (k.options || []).filter(o => !o.hidden) })).filter(k => k.options.length) } };
+  return { ...c, colors: c.colors.filter(x => !x.hidden), styles: c.styles.filter(s => !s.hidden).map(s => ({ ...s, variants: s.variants.filter(v => !v.hidden) })).filter(s => s.variants.length), gates: { ...c.gates, kits: c.gates.kits.filter(k => !k.hidden).map(k => ({ ...k, options: (k.options || []).filter(o => !o.hidden) })).filter(k => k.options.length) } };
 }
 function pushPreview() {
   if (!PV.ready || !PV.frame || !PV.frame.contentWindow) return;
@@ -627,10 +628,12 @@ const SECTIONS = {
 
   /* ----- products (catalog) ----- */
   products: {
-    title: 'Products', sub: 'Fence styles, sizes, photos, gates, colors and parts. New SKUs show "Request a Quote" until you set a price in Prices.',
+    title: 'Products', sub: 'What you sell now: colors, fences, gates and videos. Show, hide or add in one place.',
+    load: async () => { try { const p = await api('/api/admin/prices'); D.prices = p.prices; } catch (x) { D.prices = D.prices || []; } },
     draw() {
       const c = C.catalog, t = PR.tab;
-      const tabs = `<div class="subtabs">${[['styles', 'Fence styles'], ['gates', 'Gates'], ['colors', 'Colors'], ['categories', 'Categories'], ['parts', 'Parts']].map(([k, x]) => `<button class="chip" type="button" data-pt="${k}" aria-pressed="${k === t}">${L(x)}</button>`).join('')}</div>`;
+      const tabs = `<div class="subtabs"><button class="chip" type="button" data-pt="all" aria-pressed="${t === 'all'}">${L('Everything on one page')}</button><span class="q-more">${L('Details')}:</span>${[['styles', 'Fence styles'], ['gates', 'Gates'], ['colors', 'Colors'], ['categories', 'Categories'], ['parts', 'Parts']].map(([k, x]) => `<button class="chip" type="button" data-pt="${k}" aria-pressed="${k === t}">${L(x)}</button>`).join('')}</div>`;
+      if (t === 'all') return tabs + shopView();
       if (t === 'styles') {
         const i = PR.sel, s = c.styles[i];
         return tabs + `<p class="note small" style="margin:0 0 12px">${L('Out of stock or do not like it? Press "Hide from the website" under the product. It stays here, and you can show it again at any time.')}</p><div class="grid-s">${c.styles.map((s, j) => `<div class="sc${s.hidden ? ' off' : ''}" data-ps="${j}" aria-current="${j === i}" tabindex="0" role="button" draggable="true" data-dl='["catalog","styles"]' data-di="${j}">${s.hidden ? `<span class="badge">${L('Hidden')}</span>` : s.variants.every(v => v.hidden) ? `<span class="badge">${L('All sizes hidden')}</span>` : ''}${s.photo ? `<img src="${src(s.photo)}" alt="" loading="lazy">` : '<div class="ph"></div>'}<div class="b"><b>${esc(s.name)}</b>${esc((c.categories.find(x => x.id === s.category) || {}).name || '')} · ${s.variants.length} ${L('sizes')}</div><button class="vis sc-vis${s.hidden ? ' off' : ''}" type="button" data-vis='["catalog","styles"]' data-vi="${j}">${L(s.hidden ? 'Show on the website' : 'Hide from the website')}</button></div>`).join('')}
@@ -668,6 +671,7 @@ const SECTIONS = {
       bindVis();
       const md0 = $('#mDone'); if (md0) md0.onclick = () => dm.close();
       $$('[data-pt]').forEach(b => b.onclick = () => { PR.tab = b.dataset.pt; OPEN.clear(); redraw(); });
+      if (PR.tab === 'all') bindShop();
       $$('[data-ps]').forEach(b => { const pick = () => { PR.sel = +b.dataset.ps; PR.modal = true; OPEN.clear(); redraw(); }; b.onclick = pick; b.onkeydown = e => e.key === 'Enter' && pick(); });
       const add = $('#addStyle'); if (add) add.onclick = () => {
         let n = 1; while (c.styles.some(s => s.id === 'new-style-' + n)) n++;
@@ -807,7 +811,7 @@ const SECTIONS = {
     draw: () => `<div class="panel">${(D.flags || []).length ? `<p class="mute small" style="margin:0 0 12px">${L('All 30 kit totals match their component lists. These items need the owner\'s review:')}</p><ul class="flags">${D.flags.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : `<p class="mute small" style="margin:0">${L('Nothing needs the owner\'s review right now.')}</p>`}</div>`,
   },
 };
-const PR = { tab: 'styles', sel: 0, modal: false }, OR = { filter: 'open', open: null }, PRQ = { q: '' }, HI = { key: '' };
+const PR = { tab: 'all', sel: 0, modal: false }, OR = { filter: 'open', open: null }, PRQ = { q: '' }, HI = { key: '' };
 
 function orderDetail(o) {
   const c = o.customer;
@@ -986,5 +990,174 @@ function dropLayer(type) {
   lay.addEventListener('drop', e => {
     e.preventDefault(); const before = fw.FSED.showLine(yIn(e)); fw.FSED.hideLine();
     const n = C.pages[PG.page].blocks.length; addBlockAt(type, before == null ? n : before);
+  });
+}
+
+/* ---------- Products → "Everything on one page": what is sold now, in one place ----------
+   Colors, fence styles × heights, gates × infills and the Our Work videos. One click shows or hides,
+   "+" adds a size, an infill, a color, a style or a gate, ✏️ opens a short card. Prices are saved at once;
+   a price for something new waits until "Save to the website" (the server learns new items only then). */
+const QD = { open: null, extraH: [], pend: {} };
+const PRICE = () => Object.fromEntries((D.prices || []).map(p => [p.sku, p]));
+const slug = (t, taken) => { let b = String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'item', s = b, n = 2; while (taken.includes(s)) s = `${b}-${n++}`; return s; };
+const allSkus = () => { const c = C.catalog; return [...c.styles.flatMap(s => s.variants.map(v => v.sku)), ...c.gates.kits.flatMap(k => (k.options || []).map(o => o.sku)), ...c.gates.frames.map(f => f.sku), ...c.components.map(x => x.sku)]; };
+const newSku = base => { const t = allSkus(); let s = ('FS-' + base).toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 36), r = s, n = 2; while (t.includes(r)) r = `${s}-${n++}`; return r; };
+const ft = h => `${String(h).replace(/\.0+$/, '')}'`;
+const heightsAll = () => [...new Set([...C.catalog.styles.flatMap(s => s.variants.map(v => +v.height)), ...QD.extraH])].filter(h => h > 0).sort((a, b) => a - b);
+const priceOf = sku => { const p = PRICE()[sku]; return QD.pend[sku] != null ? QD.pend[sku] : p ? p.retail : null; };
+const priceTag = sku => { const v = priceOf(sku); return v == null || v === '' ? `<small class="q-np">${L('no price')}</small>` : `<small>${usd(+v)}</small>`; };
+const sw = (on, attrs, label) => `<button class="q-sw${on ? ' on' : ''}" type="button" ${attrs} role="switch" aria-checked="${on}" aria-label="${esc(label)}"><i></i><span>${L(on ? 'On the website' : 'Hidden')}</span></button>`;
+
+function shopView() {
+  const c = C.catalog, H = heightsAll(), inf = c.gates.infills || [], work = C.site.work || [];
+  const colorChips = c.colors.map((x, i) => `<div class="q-color${x.hidden ? ' off' : ''}"><button type="button" class="q-dot" data-qcol="${i}" title="${L(x.hidden ? 'Hidden. Click to show' : 'Click to hide')}" style="background:${esc(x.hex || '#ccc')}${x.swatch ? `;background-image:url('${src(x.swatch)}')` : ''}"></button>
+      <span>${esc(x.name)}</span><button type="button" class="q-ed" data-qedit="color:${i}" aria-label="${L('Edit')} ${esc(x.name)}">✏️</button></div>`).join('');
+  const styleRows = c.styles.map((s, i) => `<tr class="${s.hidden ? 'off' : ''}">
+      <th><button type="button" class="q-name" data-qedit="style:${i}">${s.photo ? `<img src="${src(s.photo)}" alt="" loading="lazy">` : '<span class="q-noimg"></span>'}<span><b>${esc(s.name)}</b><small>${esc((c.categories.find(x => x.id === s.category) || {}).name || '')}</small></span></button></th>
+      <td>${sw(!s.hidden, `data-qstyle="${i}"`, s.name)}</td>
+      ${H.map(h => { const j = s.variants.findIndex(v => +v.height === h), v = s.variants[j];
+        return v ? `<td><button type="button" class="q-cell${v.hidden ? ' off' : ''}" data-qvar="${i}:${j}" title="${L(v.hidden ? 'Hidden. Click to show' : 'Click to hide')}"><b>${v.hidden ? '✕' : '✓'}</b>${priceTag(v.sku)}</button></td>`
+          : `<td><button type="button" class="q-cell add" data-qaddvar="${i}:${h}" title="${L('Add this size')}">+</button></td>`; }).join('')}
+      <td><button type="button" class="q-ed" data-qedit="style:${i}" aria-label="${L('Edit')} ${esc(s.name)}">✏️</button></td></tr>`).join('');
+  const gateRows = c.gates.kits.map((k, i) => `<tr class="${k.hidden ? 'off' : ''}">
+      <th><button type="button" class="q-name" data-qedit="gate:${i}">${k.photo ? `<img src="${src(k.photo)}" alt="" loading="lazy">` : '<span class="q-noimg"></span>'}<span><b>${esc(k.name)}</b><small>${esc(k.size || '')}</small></span></button></th>
+      <td>${sw(!k.hidden, `data-qgate="${i}"`, k.name)}</td>
+      ${inf.map(f => { const j = (k.options || []).findIndex(o => o.infill === f.id), o = k.options[j];
+        return o ? `<td><button type="button" class="q-cell${o.hidden ? ' off' : ''}" data-qopt="${i}:${j}" title="${L(o.hidden ? 'Hidden. Click to show' : 'Click to hide')}"><b>${o.hidden ? '✕' : '✓'}</b>${priceTag(o.sku)}</button></td>`
+          : `<td><button type="button" class="q-cell add" data-qaddopt="${i}:${esc(f.id)}" title="${L('Add this infill')}">+</button></td>`; }).join('')}
+      <td><button type="button" class="q-ed" data-qedit="gate:${i}" aria-label="${L('Edit')} ${esc(k.name)}">✏️</button></td></tr>`).join('');
+  const vids = work.map((w, i) => `<button type="button" class="q-vid${w.hidden ? ' off' : ''}" data-qvid="${i}" title="${L(w.hidden ? 'Hidden. Click to show' : 'Click to hide')}">${w.poster ? `<img src="${src(w.poster)}" alt="" loading="lazy">` : '<span class="q-noimg"></span>'}<b>${w.hidden ? '✕' : '✓'}</b><span>${esc(w.title || '')}</span></button>`).join('');
+  return `<div class="q-wrap">
+    <div class="q-help">${L('Click ✓ to hide what you do not have now, click ✕ to show it again. "+" adds a new size, infill, color or product. ✏️ opens the name, photo and prices.')}</div>
+    <section class="q-card"><div class="q-h"><h3>${L('Board colors')}</h3><button type="button" class="btn sm ghost" data-qnew="color">+ ${L('New color')}</button></div><div class="q-colors">${colorChips}</div></section>
+    <section class="q-card"><div class="q-h"><h3>${L('Fences')}</h3><span class="q-act"><button type="button" class="btn sm ghost" data-qnew="height">+ ${L('New height')}</button><button type="button" class="btn sm" data-qnew="style">+ ${L('New fence')}</button></span></div>
+      <div class="q-tw"><table class="q-t"><thead><tr><th>${L('Fence')}</th><th></th>${H.map(h => `<th>${ft(h)} ${L('tall')}</th>`).join('')}<th></th></tr></thead><tbody>${styleRows}</tbody></table></div></section>
+    <section class="q-card"><div class="q-h"><h3>${L('Gates')}</h3><span class="q-act"><button type="button" class="btn sm ghost" data-qnew="infill">+ ${L('New infill')}</button><button type="button" class="btn sm" data-qnew="gate">+ ${L('New gate')}</button></span></div>
+      <div class="q-tw"><table class="q-t"><thead><tr><th>${L('Gate')}</th><th></th>${inf.map(f => `<th>${esc(f.name)}</th>`).join('')}<th></th></tr></thead><tbody>${gateRows}</tbody></table></div></section>
+    <section class="q-card"><div class="q-h"><h3>${L('Our Work videos')}</h3><span class="q-act"><button type="button" class="btn sm ghost" data-go2="work">${L('Captions and order')} →</button><button type="button" class="btn sm" data-qnew="video">+ ${L('Add video')}</button></span></div><div class="q-vids">${vids || `<p class="mute small">${L('No videos yet.')}</p>`}</div></section>
+    <div class="q-bar" id="qBar"></div></div>`;
+}
+function shopBar() {
+  const b = $('#qBar'); if (!b) return;
+  const n = draftKeys().length, pend = Object.keys(QD.pend).length;
+  b.innerHTML = SV.pub ? `<span>${L('Saving to the website…')}</span>` : n || pend
+    ? `<span>● ${L('There are changes that are not on the website yet')}</span><button type="button" class="btn" id="qSave">${L('Save to the website')}</button>`
+    : `<span class="ok">✓ ${L('Everything is on the website')}</span>`;
+  b.className = 'q-bar' + (n || pend ? ' due' : '');
+  const s = $('#qSave'); if (s) s.onclick = async () => { await publish(); await flushPrices(); };
+}
+// New items get their price after they are published (before that the server does not know them)
+async function flushPrices() {
+  const list = Object.entries(QD.pend); if (!list.length || draftKeys().length) return shopBar();
+  try { const p = await api('/api/admin/prices'); D.prices = p.prices; } catch (x) { return toast(L(x.message)); }
+  for (const [sku, v] of list) if (PRICE()[sku]) { await savePrice(sku, v, true); delete QD.pend[sku]; }
+  if (cur === 'products') redraw(); shopBar();
+}
+async function savePrice(sku, val, quiet) {
+  const v = val === '' || val == null ? null : Math.round(+val * 100) / 100, row = PRICE()[sku];
+  if (v != null && !(v >= 0 && v < 100000)) return toast(L('Invalid price.'));
+  if (!row) { QD.pend[sku] = v; shopBar(); if (!quiet) toast(L('The price will be saved with "Save to the website".')); return; }
+  try { const r = await api('/api/admin/prices', { method: 'PUT', body: { sku, retail: v, contractor: row.contractor } }); Object.assign(row, r.price || { retail: v }); if (!quiet) toast(L('Price saved. It is on the website now.')); }
+  catch (x) { toast(L(x.message)); }
+}
+const changed = () => { touch('catalog'); redraw(); };
+function bindShop() {
+  const c = C.catalog, flip = x => { if (x.hidden) delete x.hidden; else x.hidden = true; return !x.hidden; };
+  const said = on => toast(L(on ? 'Shown. Press "Save to the website" at the bottom.' : 'Hidden. Press "Save to the website" at the bottom.'));
+  $$('[data-qstyle]').forEach(b => b.onclick = () => { said(flip(c.styles[+b.dataset.qstyle])); changed(); });
+  $$('[data-qgate]').forEach(b => b.onclick = () => { said(flip(c.gates.kits[+b.dataset.qgate])); changed(); });
+  $$('[data-qvar]').forEach(b => b.onclick = () => { const [i, j] = b.dataset.qvar.split(':').map(Number); said(flip(c.styles[i].variants[j])); changed(); });
+  $$('[data-qopt]').forEach(b => b.onclick = () => { const [i, j] = b.dataset.qopt.split(':').map(Number); said(flip(c.gates.kits[i].options[j])); changed(); });
+  $$('[data-qcol]').forEach(b => b.onclick = () => { const x = c.colors[+b.dataset.qcol]; if (!x.hidden && c.colors.filter(y => !y.hidden).length < 2) return toast(L('At least one color must stay on the website.')); said(flip(x)); changed(); });
+  $$('[data-qvid]').forEach(b => b.onclick = () => { said(flip(C.site.work[+b.dataset.qvid])); touch('site'); redraw(); });
+  $$('[data-qaddvar]').forEach(b => b.onclick = () => { const [i, h] = b.dataset.qaddvar.split(':').map(Number); addSize(i, h); changed(); openCard('style', i); });
+  $$('[data-qaddopt]').forEach(b => b.onclick = () => { const [i, f] = b.dataset.qaddopt.split(':'); addInfill(+i, f); changed(); openCard('gate', +i); });
+  $$('[data-qedit]').forEach(b => b.onclick = () => { const [t, i] = b.dataset.qedit.split(':'); openCard(t, +i); });
+  $$('[data-go2]').forEach(b => b.onclick = () => go(b.dataset.go2));
+  $$('[data-qnew]').forEach(b => b.onclick = () => newThing(b.dataset.qnew));
+  shopBar();
+}
+function addSize(i, h) {
+  const s = C.catalog.styles[i];
+  s.variants.push({ sku: newSku(`${s.code || s.id.slice(0, 6)}-${String(h).replace('.', 'P')}`), height: h, width: 6, boards: 0, photo: '', components: [] });
+  s.variants.sort((a, b) => a.height - b.height);
+}
+function addInfill(i, f) {
+  const k = C.catalog.gates.kits[i], inf = (C.catalog.gates.infills || []).find(x => x.id === f) || { id: f, name: f };
+  (k.options || (k.options = [])).push({ infill: f, sku: newSku(`${k.id.replace(/^gate-/, 'G')}-${f.slice(0, 6)}`), label: inf.name });
+}
+function newThing(t) {
+  const c = C.catalog;
+  if (t === 'height') { const h = parseFloat(String(prompt(L('New height in feet (for example 8):')) || '').replace(',', '.')); if (!(h > 0 && h < 30)) return; if (!heightsAll().includes(h)) QD.extraH.push(h); redraw(); return toast(L('A new column is added. Click "+" for the fences that have this height.')); }
+  if (t === 'infill') { const n = (prompt(L('Name of the new gate infill:')) || '').trim(); if (!n) return; const inf = c.gates.infills || (c.gates.infills = []); inf.push({ id: slug(n, inf.map(x => x.id)), name: n, note: '' }); changed(); return toast(L('A new column is added. Click "+" for the gates that have it.')); }
+  if (t === 'color') { c.colors.push({ id: slug('new-color', c.colors.map(x => x.id)), name: L('New color'), hex: '#8a6a4a', swatch: '' }); changed(); return openCard('color', c.colors.length - 1); }
+  if (t === 'style') {
+    const n = (prompt(L('Name of the new fence:')) || '').trim(); if (!n) return;
+    const id = slug(n, c.styles.map(s => s.id)), code = (n.match(/\b[A-Za-z0-9]/g) || ['N']).join('').toUpperCase().slice(0, 4) + (c.styles.length + 1);
+    const s = { id, name: n, code, category: c.categories[0].id, description: '', photo: '', photoColor: '', hidden: true, variants: [] }; c.styles.push(s);
+    const i = c.styles.length - 1; for (const h of [4, 5, 6].filter(h => heightsAll().includes(h))) addSize(i, h);
+    changed(); openCard('style', i); return toast(L('The new fence is hidden for now. Add a photo and prices, then switch it on.'));
+  }
+  if (t === 'gate') {
+    const n = (prompt(L('Name of the new gate (for example 5\' Single Gate):')) || '').trim(); if (!n) return;
+    c.gates.kits.push({ id: slug('gate-' + n, c.gates.kits.map(k => k.id)), name: n, size: '', use: '', photo: '', hidden: true, options: [] });
+    const i = c.gates.kits.length - 1; addInfill(i, (c.gates.infills || [{ id: 'composite' }])[0].id);
+    changed(); openCard('gate', i); return toast(L('The new gate is hidden for now. Add a photo and prices, then switch it on.'));
+  }
+  if (t === 'video') openPicker('video', url => { (C.site.work || (C.site.work = [])).push({ title: '', video: url, poster: '' }); touch('site'); redraw(); toast(L('Video added. Add a caption and a cover in "Captions and order".')); });
+}
+
+/* the short card (✏️): name, photo, prices, on/off, delete */
+function qdlg() { let d = $('#qd'); if (!d) { d = document.createElement('dialog'); d.id = 'qd'; d.className = 'q-dlg'; document.body.append(d); d.onclose = () => { QD.open = null; d.innerHTML = ''; }; } return d; }
+function openCard(t, i) { QD.open = { t, i }; const d = qdlg(); drawCard(); if (!d.open) d.showModal(); }
+const inp = (k, v, label, type = 'text', extra = '') => `<label class="q-f"><span>${L(label)}</span>${type === 'area' ? `<textarea data-qf="${k}" rows="3">${esc(v || '')}</textarea>` : `<input type="${type}" data-qf="${k}" value="${esc(v ?? '')}"${extra}>`}</label>`;
+const photoF = (k, v, label) => `<div class="q-f"><span>${L(label)}</span><div class="q-ph">${v ? `<img src="${src(v)}" alt="">` : '<span class="q-noimg"></span>'}<button type="button" class="btn sm ghost" data-qpick="${k}">${L(v ? 'Change photo' : 'Choose photo')}</button></div></div>`;
+const money$ = (sku, n) => `<label class="q-price"><span>$</span><input type="number" min="0" step="0.01" inputmode="decimal" data-qprice="${esc(sku)}" value="${priceOf(sku) ?? ''}" placeholder="${L('price')}" aria-label="${L('Price')} ${esc(n)}"></label>`;
+function drawCard() {
+  const d = qdlg(), o = QD.open; if (!o) return; const c = C.catalog;
+  let head = '', body = '', x;
+  if (o.t === 'style') {
+    x = c.styles[o.i];
+    head = x.name;
+    body = `${photoF('photo', x.photo, 'Photo')}${inp('name', x.name, 'Name')}
+      <label class="q-f"><span>${L('Category')}</span><select data-qf="category">${c.categories.map(k => `<option value="${esc(k.id)}"${k.id === x.category ? ' selected' : ''}>${esc(k.name)}</option>`).join('')}</select></label>
+      ${inp('description', x.description, 'Description', 'area')}
+      <div class="q-f"><span>${L('Sizes and prices')}</span><div class="q-rows">${x.variants.map((v, j) => `<div class="q-row${v.hidden ? ' off' : ''}"><b>${ft(v.height)} ${L('tall')}</b>${money$(v.sku, v.height)}
+        ${sw(!v.hidden, `data-qcv="${j}"`, ft(v.height))}<button type="button" class="q-x" data-qdel="variant:${j}" aria-label="${L('Delete')}">×</button></div>`).join('') || `<p class="mute small">${L('No sizes yet.')}</p>`}
+        <div class="q-add">${heightsAll().filter(h => !x.variants.some(v => +v.height === h)).map(h => `<button type="button" class="btn sm ghost" data-qcadd="${h}">+ ${ft(h)}</button>`).join('')}</div></div></div>`;
+  } else if (o.t === 'gate') {
+    x = c.gates.kits[o.i]; const inf = c.gates.infills || [];
+    head = x.name;
+    body = `${photoF('photo', x.photo, 'Photo')}${inp('name', x.name, 'Name')}${inp('size', x.size, 'Size (for example 48" W × 72" H)')}${inp('use', x.use, 'Short description')}
+      <div class="q-f"><span>${L('Infills and prices')}</span><div class="q-rows">${(x.options || []).map((p, j) => `<div class="q-row${p.hidden ? ' off' : ''}"><b>${esc((inf.find(f => f.id === p.infill) || {}).name || p.label)}</b>${money$(p.sku, p.label)}
+        ${sw(!p.hidden, `data-qco="${j}"`, p.label)}<button type="button" class="q-x" data-qdel="option:${j}" aria-label="${L('Delete')}">×</button></div>`).join('')}
+        <div class="q-add">${inf.filter(f => !(x.options || []).some(p => p.infill === f.id)).map(f => `<button type="button" class="btn sm ghost" data-qcaddo="${esc(f.id)}">+ ${esc(f.name)}</button>`).join('')}</div></div></div>`;
+  } else {
+    x = c.colors[o.i];
+    head = x.name;
+    body = `${inp('name', x.name, 'Name (as customers see it)')}<label class="q-f"><span>${L('Color')}</span><input type="color" data-qf="hex" value="${esc(x.hex || '#888888')}"></label>${photoF('swatch', x.swatch, 'Sample photo of the board')}`;
+  }
+  const hid = x.hidden;
+  d.innerHTML = `<div class="q-dh"><h3>${esc(head || '—')}</h3><button type="button" class="ib" data-qclose aria-label="${L('Close')}">✕</button></div>
+    <div class="q-db">${sw(!hid, 'data-qonoff', head)}${body}</div>
+    <div class="q-df"><button type="button" class="btn sm ghost q-del" data-qdel="self">${L('Delete')}</button><span class="small mute">${L('Changes go to the website with "Save to the website".')}</span><button type="button" class="btn" data-qclose>${L('Done')}</button></div>`;
+  const re = () => { touch('catalog'); redraw(); drawCard(); };
+  $$('#qd [data-qclose]').forEach(b => b.onclick = () => d.close());
+  $$('#qd [data-qf]').forEach(e => e.oninput = () => { x[e.dataset.qf] = e.value; touch('catalog'); if (e.dataset.qf === 'name') $('#qd h3').textContent = e.value; clearTimeout(QD.t); QD.t = setTimeout(redraw, 400); });
+  $$('#qd [data-qpick]').forEach(b => b.onclick = () => openPicker('image', url => { x[b.dataset.qpick] = url; re(); }));
+  $('#qd [data-qonoff]').onclick = () => { if (x.hidden) delete x.hidden; else x.hidden = true; re(); };
+  $$('#qd [data-qcv]').forEach(b => b.onclick = () => { const v = x.variants[+b.dataset.qcv]; if (v.hidden) delete v.hidden; else v.hidden = true; re(); });
+  $$('#qd [data-qco]').forEach(b => b.onclick = () => { const v = x.options[+b.dataset.qco]; if (v.hidden) delete v.hidden; else v.hidden = true; re(); });
+  $$('#qd [data-qcadd]').forEach(b => b.onclick = () => { addSize(o.i, +b.dataset.qcadd); re(); });
+  $$('#qd [data-qcaddo]').forEach(b => b.onclick = () => { addInfill(o.i, b.dataset.qcaddo); re(); });
+  $$('#qd [data-qprice]').forEach(e => e.onchange = () => savePrice(e.dataset.qprice, e.value).then(() => cur === 'products' && redraw()));
+  $$('#qd [data-qdel]').forEach(b => b.onclick = () => {
+    const [w, j] = b.dataset.qdel.split(':');
+    if (w === 'variant') { if (!confirm(L('Delete this size? To keep it for later, switch it off instead.'))) return; x.variants.splice(+j, 1); return re(); }
+    if (w === 'option') { if (!confirm(L('Delete this infill from the gate? To keep it for later, switch it off instead.'))) return; x.options.splice(+j, 1); return re(); }
+    const list = o.t === 'style' ? c.styles : o.t === 'gate' ? c.gates.kits : c.colors;
+    if (o.t === 'color' && list.length < 2) return toast(L('At least one color must stay on the website.'));
+    if (!confirm(L('Delete it completely? To keep it for later, switch it off instead.'))) return;
+    list.splice(o.i, 1); d.close(); touch('catalog'); redraw();
   });
 }

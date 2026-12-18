@@ -25,20 +25,20 @@ renderChrome('shop');
 const q=new URLSearchParams(location.search);
 const s=STYLE(q.get('style'));
 if(!s){location.replace('shop.html');throw 0}
-let h=[4,5,6].includes(+q.get('h'))?+q.get('h'):6,color=COLOR(q.get('color'))?q.get('color'):null;
+const HS=s.variants.map(v=>v.height);let h=HS.includes(+q.get('h'))?+q.get('h'):HS.includes(6)?6:HS[HS.length-1],color=COLOR(q.get('color'))?q.get('color'):null;
 const V=()=>s.variants.find(v=>v.height===h);
-document.title=`${s.name} Composite Fence Kit — 4', 5', 6' | FenceSets`;
-document.querySelector('meta[name=description]').content=`${s.name}: ${s.description} Complete kit for one 6' wide section, 4', 5' or 6' tall, in Coffee, Teak, Black or White.`;
+document.title=`${s.name} Composite Fence Kit — ${HS.map(x=>x+"'").join(', ')} | FenceSets`;
+document.querySelector('meta[name=description]').content=`${s.name}: ${s.description} Complete kit for one 6' wide section, ${HS.map(x=>x+"'").join(', ')} tall, in ${CATALOG.colors.map(c=>c.name).join(', ')}.`;
 track('view_product',{style:s.id});
 const det=(t,b,open)=>`<details${open?' open':''}><summary>${t}</summary><div class="in">${b}</div></details>`;
 
 function render(){
  const v=V(),post=v.components.find(c=>/Aluminum Post$/.test(c.name));
  const pr=Prices.of(v.sku);
- const gallery=[v.photo,s.photo];
+ const gallery=[v.photo,s.photo].filter(Boolean);
  const specs=[['Style',s.name],['SKU',v.sku],['Section size',`${v.height}' tall × 6' wide`],['Composite boards per kit',v.boards],
-  ['Board material','Co-extruded WPC: dense wood-plastic core with a protective ASA outer shell'],['Board colors','Coffee, Teak, Black, White'],
-  ['Post in kit',post?post.name:'—'],['Posts, rails, caps','Matte black aluminum'],['Installation','i-Post™ Driven System (no concrete) or concrete-set post'],['Other heights','4\', 5\' and 6\'. Custom heights on request']];
+  ['Board material','Co-extruded WPC: dense wood-plastic core with a protective ASA outer shell'],['Board colors',CATALOG.colors.map(c=>c.name).join(', ')],
+  ['Post in kit',post?post.name:'—'],['Posts, rails, caps','Matte black aluminum'],['Installation','i-Post™ Driven System (no concrete) or concrete-set post'],['Other heights',`${HS.map(x=>x+"'").join(', ')}. Custom heights on request`]];
  $('#main').innerHTML=`<div class="crumb"><a href="shop.html">Shop</a> › <a href="shop.html?cat=${s.category}">${CATEGORY(s.category).name}</a> › ${esc(s.name)}</div>
  <div class="pdp">
   <div class="gal"><img class="main" id="gMain" src="${gallery[0]}" alt="${esc(s.name)} fence, ${v.height}' tall"><div class="thumbs">${gallery.map((g,i)=>`<button type="button" aria-pressed="${!i}" data-g="${g}" aria-label="Image ${i+1}"><img src="${g}" alt=""></button>`).join('')}</div>
