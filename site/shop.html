@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Composite Fence Panels &amp; Kits — 10 Styles, 4', 5' &amp; 6' Tall | FenceSets</title>
-<meta name="description" content="10 composite fence styles, each in 4', 5' and 6' heights with 6' wide sections and 4 board colors. Plus fence gates and system parts.">
+<meta name="description" content="Composite fence panels and kits with black aluminum fence posts: privacy, semi-privacy, horizontal and decorative styles, 4', 5' and 6' tall. Prices online.">
 <link rel="icon" href="img/icon.svg?v=3">
 <link rel="apple-touch-icon" href="img/icon-180.png?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -26,8 +26,10 @@
 
  <p class="mute" style="margin-top:28px">Not sure what to choose? Read the <a class="link" href="guide.html">composite fence buying guide</a> or open the <a class="link" href="calculator.html">fence calculator</a>.</p>
 
+ <div id="sInfo" style="margin-top:48px"></div>
+
  <div id="parts" style="margin-top:56px">
-  <div class="sec-h"><div><h2>System Parts</h2><p>Individual components from the official parts list. Most customers only need the complete kits above.</p></div></div>
+  <div class="sec-h"><div><h2>System Parts</h2><p>Aluminum fence posts, composite fence boards, rails, caps and hardware, sold separately. Most customers only need the complete kits above.</p></div></div>
   <details class="card pad parts"><summary><b>Show all <span id="pn"></span> parts</b></summary><div id="partList" style="margin-top:12px"></div></details>
  </div>
 </div></section></main>
@@ -40,16 +42,46 @@
 renderChrome('shop');
 const q=new URLSearchParams(location.search);let cat=CATEGORY(q.get('cat'))?q.get('cat'):'all';
 // A category has its own heading, title and description: people search for "privacy fence" rather than "fence kits".
-const CAT_TEXT={privacy:['Privacy Fence Kits','Composite privacy fence for backyards and property lines, with matte black aluminum posts and rails.'],
- 'semi-privacy':['Semi-Privacy Fence Kits','Semi-privacy composite fence: mostly closed, with open gaps that let light and air through.'],
- decorative:['Decorative Fence Kits','Decorative composite fence with aluminum trellis and lattice details.'],
- modern:['Modern Horizontal Fence Kits','Modern composite fence with horizontal boards and matte black aluminum rails.']};
+const CAT_TEXT={privacy:['Privacy Fence Panels & Kits','Composite privacy fence panels for backyards and property lines, with matte black aluminum posts and rails.'],
+ 'semi-privacy':['Semi-Privacy Fence Panels & Kits','Semi-privacy composite fence panels: mostly closed, with open gaps that let light and air through.'],
+ decorative:['Decorative Fence Panels & Kits','Decorative composite fence panels with aluminum trellis and lattice details.'],
+ modern:['Modern Horizontal Fence Panels & Kits','Horizontal composite fence panels with matte black aluminum posts and rails, for a modern look.']};
+// Short answers under the products, in the words people type into Google.
+const CAT_INFO={all:['Composite fence panels: common questions',[
+  ['What comes in a composite fence kit?','Composite fence boards, one black aluminum fence post, rails, a post cap and hardware for one section, 6 feet wide. The boards slide in between the posts and rails.'],
+  ['Which colors can I get?','{colors}. Posts, rails and caps are matte black aluminum with every board color.'],
+  ['How much does a composite fence cost?','It depends on height, style and length. See the <a class="link" href="composite-fence-cost.html">composite fence cost per foot</a>.'],
+  ['Can I add a gate?','Yes. <a class="link" href="gates.html">Fence gate kits</a> come as 4-foot and 6-foot single gates and a 12-foot double gate.']]],
+ privacy:['Privacy fence: common questions',[
+  ['How tall should a privacy fence be?','Most people choose 6 feet for a backyard. Our privacy fence panels come in {heights} heights. Check your city and HOA rules first.'],
+  ['How much does a privacy fence cost?','{price}See <a class="link" href="composite-fence-cost.html">cost per foot and totals for 50 to 200 feet</a>.'],
+  ['Are there gaps between the boards?','No. The boards stack edge to edge between the rails, so you get a solid wall.'],
+  ['Is there a matching privacy fence gate?','Yes. Our <a class="link" href="gates.html">gate kits</a> can be filled with the same composite boards.']]],
+ 'semi-privacy':['Semi-privacy fence: common questions',[
+  ['What is a semi-privacy fence?','A fence that is mostly closed but has open gaps. It blocks most of the view and still lets air and light through.'],
+  ['Semi-privacy or full privacy?','Choose semi-privacy for an airy look. Choose a <a class="link" href="shop.html?cat=privacy">privacy fence</a> if you want no gaps.'],
+  ['How much does it cost?','{price}See the <a class="link" href="composite-fence-cost.html">cost per foot</a>.']]],
+ decorative:['Decorative fence: common questions',[
+  ['What is a lattice top fence?','A fence with solid boards below and an open lattice band above. You keep privacy and get a lighter, decorative top.'],
+  ['Where do people use decorative fence panels?','Front yards, gardens, patios and the parts of a yard that face the street. Our panels come in {heights} heights.'],
+  ['How much does it cost?','{price}See the <a class="link" href="composite-fence-cost.html">cost per foot</a>.']]],
+ modern:['Horizontal fence: common questions',[
+  ['What is a horizontal fence?','A fence with boards that run side to side instead of up and down. It looks clean and modern.'],
+  ['Do the panels come with metal posts?','Yes. Each horizontal fence kit has one matte black aluminum post, aluminum rails and a cap.'],
+  ['Horizontal slat fence or solid panels?','Slats with open spaces keep the yard light. Solid horizontal boards give more privacy.'],
+  ['How much does it cost?','{price}See the <a class="link" href="composite-fence-cost.html">cost per foot</a>.']]]};
+function info(){
+ const d=CAT_INFO[cat];$('#sInfo').hidden=!d;if(!d)return;
+ const st=CATALOG.styles.filter(s=>cat==='all'||s.category===cat),p=st.flatMap(s=>s.variants.map(v=>Prices.of(v.sku))).filter(Boolean).map(x=>x.value),hs=[...new Set(st.flatMap(s=>s.variants.map(v=>v.height)))].sort((a,b)=>a-b);
+ const fill=x=>x.replace('{colors}',CATALOG.colors.map(c=>esc(c.name)).join(', ')).replace('{heights}',hs.map(x=>x+"'").join(', ')).replace('{price}',p.length?`Kits start at ${usd(Math.min(...p))} for one section, 6 feet wide. `:'');
+ $('#sInfo').innerHTML=`<div class="sec-h"><h2>${d[0]}</h2></div><div class="g2">${d[1].map(([q,a])=>`<div class="card pad"><h3 style="font-size:18px">${q}</h3><p class="mute" style="margin:8px 0 0">${fill(a)}</p></div>`).join('')}</div>`;
+}
 const shopTitle=document.title,shopH=$('#sTitle').innerHTML,shopP=$('#sIntro').innerHTML;
 function heading(){
  if(cat==='all'){document.title=shopTitle;$('#sTitle').innerHTML=shopH;$('#sIntro').innerHTML=shopP;return}
  const c=CATEGORY(cat),[h,p]=CAT_TEXT[cat]||[c.name+' Fence Kits',c.name+' composite fence kits.'],n=CATALOG.styles.filter(s=>s.category===cat).length;
  const all=`${p} ${n} style${n>1?'s':''}, 6' wide sections, ${CATALOG.colors.length} board colors.`;
- $('#sTitle').textContent=h;$('#sIntro').textContent=all;document.title=`${h} — Composite Fence | FenceSets`;$('meta[name=description]').content=all;
+ $('#sTitle').textContent=h;$('#sIntro').textContent=all;document.title=`${h} — Composite | FenceSets`;$('meta[name=description]').content=all;
 }
 function chips(){$('#filters').innerHTML=[['all','All styles'],...CATALOG.categories.filter(c=>CATALOG.styles.some(s=>s.category===c.id)).map(c=>[c.id,esc(c.name)])].map(([k,t])=>`<button class="chip" type="button" data-c="${k}" aria-pressed="${k===cat}">${t}</button>`).join('')}
 function grid(){
@@ -66,12 +98,12 @@ function parts(){
   <td class="ta-r"><div class="addp">${c.sku==='USGF109'?`<select aria-label="Board color" data-col="${c.sku}">${CATALOG.colors.map(x=>`<option>${x.name}</option>`).join('')}</select>`:''}
   <input type="number" inputmode="numeric" min="1" max="9999" value="1" aria-label="Quantity" data-q="${c.sku}"><button class="btn sm" type="button" data-add="${c.sku}">Quote</button></div></td></tr>`).join('')}</tbody></table></div>`;
 }
-$('#filters').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;cat=b.dataset.c;history.replaceState(null,'',cat==='all'?'shop.html':'shop.html?cat='+cat);heading();chips();grid();track('filter',{cat})});
+$('#filters').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;cat=b.dataset.c;history.replaceState(null,'',cat==='all'?'shop.html':'shop.html?cat='+cat);heading();chips();grid();info();track('filter',{cat})});
 $('#partList').addEventListener('click',e=>{const b=e.target.closest('[data-add]');if(!b)return;const sku=b.dataset.add,qty=Number($(`[data-q="${sku}"]`).value);
  if(!(Number.isInteger(qty)&&qty>=1&&qty<=9999)){toast('Enter a quantity from 1 to 9999.');return}
  const col=$(`[data-col="${sku}"]`);goQuote(sku,qty,col?col.value:null)});
-heading();chips();grid();parts();
-Prices.load().then(()=>{grid();parts()});
+heading();chips();grid();info();parts();
+Prices.load().then(()=>{grid();info();parts()});
 </script>
 </body>
 </html>
