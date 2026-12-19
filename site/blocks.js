@@ -192,7 +192,7 @@ BLOCK_INIT.products = (el, b) => {
 // Price list: every style with its price, the gates below. A click opens the product page with all sizes.
 const priceCards = () => CATALOG.styles.map(s => {
   const low = lowest(s);
-  return `<a class="card prow" href="product.html?style=${s.id}"><img src="${src(s.photo)}" alt="${esc(s.name)} composite fence" loading="lazy"><div><h3>${esc(s.name)}</h3>${low ? `<div class="price">${usd(low.value)}<small>${low.height}' tall × 6' kit</small></div>` : `<span class="price-q">${esc(T('price.quote'))}</span>`}</div></a>`;
+  return `<a class="card prow" href="product.html?style=${s.id}"><img src="${src(s.photo)}" alt="${esc(s.name)} composite fence" fetchpriority="low"><div><h3>${esc(s.name)}</h3>${low ? `<div class="price">${usd(low.value)}<small>${low.height}' tall × 6' kit</small></div>` : `<span class="price-q">${esc(T('price.quote'))}</span>`}</div></a>`;
 }).join('');
 const gateLow = () => {
   const p = CATALOG.gates.kits.flatMap(k => k.options.map(o => ({ k, p: Prices.of(o.sku) }))).filter(x => x.p).sort((a, b) => a.p.value - b.p.value)[0];

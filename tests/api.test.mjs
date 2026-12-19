@@ -272,7 +272,15 @@ test('replaced pictures are seen at once: files are revalidated, unchanged ones 
 test('photos are sent lighter to browsers that can open them, and as JPG to the others', async () => {
   const get = accept => fetch(base + '/img/cat/hero-cover.jpg', { headers: { Accept: accept } }), a = await get('image/avif,image/webp,*/*'), j = await get('image/jpeg');
   assert.equal(a.headers.get('content-type'), 'image/avif'); assert.equal(j.headers.get('content-type'), 'image/jpeg');
-  assert.equal(a.headers.get('vary'), 'Accept'); assert.ok((await a.arrayBuffer()).byteLength < (await j.arrayBuffer()).byteLength / 2);
+  assert.equal(a.headers.get('vary'), 'Accept'); assert.match(a.headers.get('cache-control'), /max-age=86400/); assert.ok((await a.arrayBuffer()).byteLength < (await j.arrayBuffer()).byteLength / 2);
+});
+
+test('light photo copies have even sides: with an odd one the picture is fully transparent in browsers', () => {
+  const list = JSON.parse(readFileSync(new URL('../server/avif.json', import.meta.url), 'utf8'));
+  for (const p of Object.keys(list)) {
+    const b = readFileSync(new URL('../site' + p + '.avif', import.meta.url)), i = b.indexOf('ispe'), w = b.readUInt32BE(i + 8), h = b.readUInt32BE(i + 12);
+    assert.ok(i > 0 && w % 2 === 0 && h % 2 === 0 && !b.includes('clap'), `${p} ${w}x${h}`);
+  }
 });
 
 test('scripts of every page work together: no name is declared twice', async () => {

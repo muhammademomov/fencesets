@@ -738,7 +738,8 @@ function serveStatic(req, res, url) {
   if (!existsSync(file) || !statSync(file).isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
   if (AVIF[rel] && AVIF[rel] === statSync(file).size) { // the same photo, about 3 times lighter, for browsers that can open it
     const light = file + '.avif', ok = /image\/avif/.test(req.headers.accept || '') && existsSync(light);
-    return sendFile(req, res, ok ? light : file, 'no-cache', { Vary: 'Accept' });
+    // kept in the browser for a day, so the next page shows it at once; a replaced photo needs a new file name (photos uploaded in the admin panel always get one)
+    return sendFile(req, res, ok ? light : file, 'public, max-age=86400, stale-while-revalidate=604800', { Vary: 'Accept' });
   }
   sendFile(req, res, file, 'no-cache'); // always checked with the server, so a replaced logo, photo or PDF is seen at once
 }
