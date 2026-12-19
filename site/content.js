@@ -121,7 +121,7 @@ const CONTENT = {
      },
      {
       "label": "FAQ",
-      "href": "support.html#faq"
+      "href": "fence-faq.html"
      },
      {
       "label": "Contact Us",

@@ -160,9 +160,10 @@ for (const table of ['content', 'content_drafts']) { // 2026-12-18: "Our Work" i
 for (const table of ['content', 'content_drafts']) { // 2026-12-19: the buying guides in the footer, once
   const r = db.prepare(`SELECT value FROM ${table} WHERE key='site'`).get(); if (!r) continue;
   const v = JSON.parse(r.value), col = v?.footerColumns?.find?.(c => c.title === 'Support') || v?.footerColumns?.at?.(-1);
-  if (!Array.isArray(col?.links) || v.footRev >= 2) continue;
+  if (!Array.isArray(col?.links) || v.footRev >= 3) continue;
   for (const l of FOOT_GUIDES) if (!v.footerColumns.some(c => (c.links || []).some(x => x.href === l.href))) col.links.push({ ...l });
-  v.footRev = 2; db.prepare(`UPDATE ${table} SET value=? WHERE key='site'`).run(JSON.stringify(v));
+  for (const l of col.links) if (l.label === 'FAQ' && l.href === 'support.html#faq') l.href = 'fence-faq.html';
+  v.footRev = 3; db.prepare(`UPDATE ${table} SET value=? WHERE key='site'`).run(JSON.stringify(v));
 }
 const DELIVERY = [["Delivery is quoted for your address before you pay.", "Free delivery within 100 miles of Jeffersontown, KY. Over 100 miles, delivery is paid by the customer and quoted before you pay."],
   ["Fence systems are supplied from Kentucky. Delivery cost and timing depend on your address and order size. Our team confirms delivery details with you before the order is confirmed and before you pay.", "Third-party carriers deliver your order. Delivery is free within 100 miles of Jeffersontown, Kentucky. Over 100 miles, the customer pays for delivery, and we tell you the cost before you pay. Timing depends on your address and order size."]];

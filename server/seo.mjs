@@ -12,7 +12,7 @@ const jsonLd = o => `<script type="application/ld+json">${JSON.stringify(o).repl
 // A phone such as (111) 111-1111 is a stand-in, not a number: it is not given to search engines.
 export const realPhone = p => { const d = String(p || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); return /^[2-9]\d{2}[2-9]\d{6}$/.test(d) && !/^(\d)\1+$/.test(d) ? `+1-${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : ''; };
 
-export const PUBLIC_PAGES = ['index.html', 'diy.html', 'shop.html', 'product.html', 'gates.html', 'guide.html', 'composite-fence-cost.html', 'composite-vs-vinyl-fence.html', 'fence-louisville-ky.html', 'calculator.html', 'contractors.html', 'work.html', 'support.html', 'quote.html'];
+export const PUBLIC_PAGES = ['index.html', 'diy.html', 'shop.html', 'product.html', 'gates.html', 'guide.html', 'composite-fence-cost.html', 'composite-vs-vinyl-fence.html', 'fence-louisville-ky.html', 'fence-faq.html', 'calculator.html', 'contractors.html', 'work.html', 'support.html', 'quote.html'];
 const PAGE_OF = { 'index.html': 'home', 'diy.html': 'diy', 'contractors.html': 'contractors', 'support.html': 'support' };
 
 /* Which page is asked for: only known styles, heights and categories count, everything else in the address is ignored. */
@@ -62,7 +62,8 @@ function draw(site, html, key, generated, retail) {
 // "1746 Main St, Town, KY 40299" → the parts search engines ask for; any other form is sent as it is
 const postal = a => { const m = String(a).match(/^(.+?),\s*([^,]+),\s*([A-Z]{2})\s+(\d{5}(?:-\d{4})?)$/); return m ? { '@type': 'PostalAddress', streetAddress: m[1], addressLocality: m[2], addressRegion: m[3], postalCode: m[4], addressCountry: 'US' } : a; };
 
-function structuredData(key, { base, content, catalog, retail }, title, description, url) {
+const unesc = s => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+function structuredData(key, { base, content, catalog, retail }, title, description, url, html = '') {
   const S = content.site, abs = u => new URL(u, base).href, phone = realPhone(S.phone), org = { '@id': base + '#organization' };
   const out = [{ '@type': 'Organization', ...org, name: S.brandName, url: base, logo: abs('img/logo.png'), description: plain(S.footerAbout), email: S.email, ...(phone ? { telephone: phone } : {}),
     ...(S.address ? { address: postal(S.address) } : {}), areaServed: [{ '@type': 'City', name: 'Louisville, KY' }, { '@type': 'State', name: 'Kentucky' }, { '@type': 'Country', name: 'United States' }] },
@@ -82,6 +83,7 @@ function structuredData(key, { base, content, catalog, retail }, title, descript
     crumbs([['Fence Kits', 'shop.html'], ...(key.category ? [[key.category.name, key.canonical]] : [])]);
   } else if (key.page !== 'index.html') crumbs([[title.split(/ [|—] /)[0], key.canonical]]);
   if (key.page === 'support.html' && content.faq.length) out.push({ '@type': 'FAQPage', mainEntity: content.faq.map(x => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: plain(x.note ? `${x.a} ${x.note}` : x.a) } })) });
+  if (key.page === 'fence-faq.html') out.push({ '@type': 'FAQPage', mainEntity: [...html.matchAll(/<details><summary>(.*?)<\/summary><p>(.*?)<\/p><\/details>/g)].map(([, q, a]) => ({ '@type': 'Question', name: unesc(q), acceptedAnswer: { '@type': 'Answer', text: unesc(a.replace(/<[^>]+>/g, '')) } })) });
   if (key.page === 'work.html') for (const w of content.site.work || []) if (!w.hidden && w.video && w.poster && w.title) out.push({ '@type': 'VideoObject', name: w.title, description: `${w.title}. Composite fence installation video by ${S.brandName}.`,
     thumbnailUrl: abs(w.poster), contentUrl: abs(w.video), uploadDate: '2026-12-18T00:00:00-05:00', publisher: org });
   return { '@context': 'https://schema.org', '@graph': out };
@@ -96,14 +98,13 @@ export function renderPublicPage(key, data) {
   catch (e) { console.error(`Page ${key.page}${key.search} could not be drawn on the server: ${e.message}`); } // the browser still draws it
   // short texts edited in the admin panel (<h1 data-t="shop.title">…)
   html = html.replace(/(<(h1|p)\b[^>]*\sdata-t="([\w.]+)"[^>]*>)([\s\S]*?)(<\/\2>)/g, (m, a, t, k, old, z) => { const v = (data.content.texts || {})[k]; return v && !key.category ? a + esc(plain(v)) + z : m; });
-  const unesc = s => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
   title = title || pg.title || unesc(fallback.title); description = description || pg.description || unesc(fallback.description);
   const url = data.base + key.canonical, hero = data.content.pages.home?.blocks?.flatMap(b => b.cols ? b.cols.flat() : []).find(e => e.kind === 'image' && e.src)?.src;
   const image = new URL(key.style?.photo || hero || 'img/logo.png', data.base).href;
   const og = { 'og:type': key.style ? 'product' : 'website', 'og:site_name': data.content.site.brandName, 'og:locale': 'en_US', 'og:title': title, 'og:description': description, 'og:url': url, 'og:image': image };
   const head = `<link rel="canonical" href="${esc(url)}">\n<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">\n`
     + Object.entries(og).map(([k, v]) => `<meta property="${k}" content="${esc(v)}">`).join('\n') + `\n<meta name="twitter:card" content="summary_large_image">\n`
-    + jsonLd(structuredData(key, data, title, description, url)) + '\n';
+    + jsonLd(structuredData(key, data, title, description, url, html)) + '\n';
   return html.replace(tag, () => `<title>${esc(title)}</title>`).replace(meta, () => `<meta name="description" content="${esc(description)}">`).replace('</head>', () => head + '</head>');
 }
 
@@ -148,6 +149,7 @@ ${catalog.gates.kits.map(g => `- ${link(g.name, 'gates.html#' + g.id)}: ${g.size
 - ${link('Composite fence cost per foot', 'composite-fence-cost.html')}: price per linear foot by height and style, totals for 50 to 200 ft
 - ${link('Composite vs. vinyl fence', 'composite-vs-vinyl-fence.html')}: look, strength, upkeep, repair and cost
 - ${link('Fence kits in Louisville, KY', 'fence-louisville-ky.html')}: local supplier in Jeffersontown, Kentucky, free delivery within 100 miles
+- ${link('Fence FAQ', 'fence-faq.html')}: cost, privacy, DIY installation, posts, composite panels, gates and delivery
 - ${link('Fence calculator', 'calculator.html')}: how many 6 ft sections a fence needs
 - ${link('DIY', 'diy.html')} and ${link('installation and support', 'support.html')}
 - ${link('Contractor program', 'contractors.html')}
