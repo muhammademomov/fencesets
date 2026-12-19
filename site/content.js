@@ -254,7 +254,7 @@ const CONTENT = {
      "eyebrow": "Transparent pricing",
      "title": "Our Prices, Upfront",
      "text": "The price of one complete 6-foot section kit: boards, aluminum post, rails, caps and hardware. Click a style to see every height and color.",
-     "note": "Delivery is quoted for your address before you pay."
+     "note": "Free delivery within 100 miles of Jeffersontown, KY. Over 100 miles, delivery is paid by the customer and quoted before you pay."
     },
     {
      "type": "compare",
@@ -726,7 +726,7 @@ const CONTENT = {
        {
         "kind": "card",
         "title": "Shipping",
-        "text": "Fence systems are supplied from Kentucky. Delivery cost and timing depend on your address and order size. Our team confirms delivery details with you before the order is confirmed and before you pay.",
+        "text": "Third-party carriers deliver your order. Delivery is free within 100 miles of Jeffersontown, Kentucky. Over 100 miles, the customer pays for delivery, and we tell you the cost before you pay. Timing depends on your address and order size.",
         "anchor": "shipping"
        },
        {
@@ -823,6 +823,10 @@ const CONTENT = {
   {
    "q": "Is my order confirmed when I submit it?",
    "a": "No. Sending a quote request is not a confirmed order. Our team manually checks availability, final price and delivery, then contacts you. We ask for payment only after the order is confirmed."
+  },
+  {
+   "q": "How much does delivery cost?",
+   "a": "Third-party carriers deliver your order. Delivery is free within 100 miles of Jeffersontown, Kentucky. Over 100 miles, the customer pays for delivery, and we tell you the cost before you pay."
   },
   {
    "q": "Can I return my order?",

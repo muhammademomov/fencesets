@@ -120,7 +120,7 @@ export function llms({ base, content, catalog, retail }) {
 
 > ${plain(content.pages.home?.description)}
 
-${S.brandName} sells composite fence kits in the United States${S.address ? ` (${S.address})` : ''}. One kit is one complete fence section, 6 feet wide: composite boards, aluminum post, rails and cap. Orders start with a quote request; the team confirms availability, price and delivery before payment.
+${S.brandName} sells composite fence kits in the United States${S.address ? ` (${S.address})` : ''}. One kit is one complete fence section, 6 feet wide: composite boards, aluminum post, rails and cap. Orders start with a quote request; the team confirms availability, price and delivery before payment. Third-party carriers deliver your order. Delivery is free within 100 miles of Jeffersontown, Kentucky. Over 100 miles, the customer pays for delivery, and we tell you the cost before you pay.
 
 ## Fence kits
 

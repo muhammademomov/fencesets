@@ -27,7 +27,7 @@
  <div class="card pad"><div class="tbl-wrap"><table class="gtbl" id="cStyle"></table></div></div>
  <h2>What is not in the kit price</h2>
  <ul>
-  <li><b>Delivery:</b> depends on your address and order size. We quote it before you pay.</li>
+  <li><b>Delivery over 100 miles:</b> free within 100 miles of Jeffersontown, Kentucky. Farther than that, the customer pays, and we quote the cost first.</li>
   <li><b>End posts and corners:</b> each kit has one post, so the end of a run usually needs one more.</li>
   <li><b>Gates:</b> sold as kits, with gate posts sold separately. See <a class="link" href="gates.html">fence gates</a>.</li>
   <li><b>Ground mounting:</b> driven H-posts, concrete or base plates, depending on your site.</li>
@@ -63,7 +63,7 @@ function prices(){
  $('#cLen').innerHTML=`<thead><tr><th>Fence length</th><th>Sections</th><th>Kits, ${top} ft tall</th></tr></thead><tbody>${[50,100,150,200].map(n=>{const k=Math.ceil(n/6);return `<tr><td>${n} ft</td><td>${k}</td><td>${six.length?rng(six,k):ask}</td></tr>`}).join('')}</tbody>`;
  $('#cStyle').innerHTML=`<thead><tr><th>Style</th><th>Per linear foot</th><th>Per section</th></tr></thead><tbody>${CATALOG.styles.map(s=>[s,s.variants.find(v=>v.height===top)]).filter(([,v])=>v).map(([s,v])=>`<tr><td><a class="link" href="product.html?style=${s.id}&h=${top}">${esc(s.name)}</a></td><td>${P(v)!=null?usd(P(v)/6):ask}</td><td>${P(v)!=null?usd(P(v)):ask}</td></tr>`).join('')}</tbody>`;
  if(!six.length)return;
- const t=`A ${top}-foot-tall FenceSets composite fence costs ${rng(six,1/6)} per linear foot for materials, or ${rng(six,1)} per complete 6-foot section. Delivery and installation are separate.`;
+ const t=`A ${top}-foot-tall FenceSets composite fence costs ${rng(six,1/6)} per linear foot for materials, or ${rng(six,1)} per complete 6-foot section. Delivery is free within 100 miles of Jeffersontown, Kentucky. Installation is separate.`;
  $('#cIntro').textContent=t;$('meta[name=description]').content=`${t} See totals for 50 to 200 feet.`;
 }
 prices();Prices.load().then(prices);

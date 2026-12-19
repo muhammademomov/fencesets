@@ -78,7 +78,7 @@ function calc(){
  <div class="row"><span>Sections (${W} ft each)${+C.extraPercent?` + ${+C.extraPercent}%`:''}</span><span><b>${kits}</b></span></div>
  <div class="row"><span>Fence kits</span><span><b>${kits} × ${v.sku}</b></span></div>
  <div class="row total"><span>Kits estimate</span><span>${p?usd(p.value*kits):'Request a Quote'}</span></div>
- ${p?`<p class="small mute">${kits} × ${usd(p.value)}${p.kind==='contractor'?' (contractor price)':''}. Delivery and tax are confirmed by our team before payment.</p>`:`<p class="small mute">Price is confirmed by our team when you send the request.</p>`}
+ ${p?`<p class="small mute">${kits} × ${usd(p.value)}${p.kind==='contractor'?' (contractor price)':''}. Delivery is free within 100 miles of Jeffersontown, KY. Longer delivery and tax are confirmed before payment.</p>`:`<p class="small mute">Price is confirmed by our team when you send the request.</p>`}
  ${C.endPostNote?`<div class="note small" style="margin-top:10px">${md(C.endPostNote,true)}</div>`:''}`;
  if(st.layout==='custom')html+=`<div class="warn small" style="margin-top:10px"><b>${esc(C.customMessage)}</b> ${md(C.customHelp,true)}</div>`;
  if(total>1000)html+=`<div class="warn small" style="margin-top:10px">Large project — our team will review the measurements with you. Contractors: see the <a href="contractors.html">Contractor Program</a>.</div>`;

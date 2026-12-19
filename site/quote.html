@@ -66,9 +66,9 @@
     <li>We reply within 1 business day</li>
     <li>No payment now. You pay only after you approve the final price</li>
     <li>100% refundable</li>
-    <li>Delivered to your door anywhere in the US</li>
+    <li>Free delivery within 100 miles of Jeffersontown, KY</li>
    </ul>
-   <div class="card qhow"><b>What happens next</b><ol><li>You send this request</li><li>We call you with the exact price and delivery</li><li>We ship your fence kit</li></ol>
+   <div class="card qhow"><b>What happens next</b><ol><li>You send this request</li><li>We call you with the exact price and delivery</li><li>A carrier delivers your fence kit</li></ol>
     <p class="small mute" style="margin:12px 0 0">Prefer to talk? Call <a id="ph"></a> or email <a id="em"></a>.</p></div>
   </aside>
  </div>
@@ -113,9 +113,9 @@ function drawEst(){
  if(!ls.length)h+=`<p class="small mute">Choose a style and enter your fence length — the estimate appears here.</p>`;
  else{
   h+=ls.map(l=>{const p=Prices.of(l.sku);return `<div class="row"><span>${l.qty} × ${esc(l.name)}<br><small>${esc(l.sub||'')}${l.color?' · '+esc(l.color):''}</small></span><span>${p?usd(p.value*l.qty):'on request'}</span></div>`}).join('');
-  h+=`<div class="row"><span>Delivery${S.zip?` to ${esc(S.zip)}`:''}</span><span>we quote it</span></div>`;
+  h+=`<div class="row"><span>Delivery${S.zip?` to ${esc(S.zip)}`:''}</span><span>free within 100 miles</span></div>`;
   h+=t!=null?`<div style="margin-top:12px"><div class="small mute">Estimated kits total</div><div class="big">≈ ${usd(t)}</div></div>`:`<p class="small mute" style="margin-top:10px">Our team confirms the price.</p>`;
-  h+=`<p class="small mute" style="margin:10px 0 0">Estimate only. Delivery and tax are confirmed before you pay. Posts for ends, corners and gates are checked with you.</p>`;
+  h+=`<p class="small mute" style="margin:10px 0 0">Estimate only. Over 100 miles from Jeffersontown, KY, you pay for delivery. We confirm that cost and tax before you pay. Posts for ends, corners and gates are checked with you.</p>`;
  }
  if(S.unsure&&!s)h+=`<p class="small" style="margin-top:10px">Not sure about the style? No problem — we'll help you choose on the call.</p>`;
  $('#est').innerHTML=h;
@@ -143,7 +143,7 @@ function step1(){
  ${nav(false,`<button type="button" class="btn" data-next>Next: delivery →</button>`)}`;
 }
 function step2(){
- return `<h2>Delivery</h2><p class="small mute">So we can quote shipping and plan your order.</p>
+ return `<h2>Delivery</h2><p class="small mute">Delivery is free within 100 miles of Jeffersontown, KY. If you are farther away, you pay for delivery and we tell you the cost first.</p>
  <div class="lbl">ZIP code of the property</div><label class="qlen"><input id="zip" inputmode="numeric" autocomplete="postal-code" maxlength="10" placeholder="e.g. 22030" value="${esc(S.zip)}" aria-label="ZIP code"></label>
  <div class="lbl">Who will install the fence?</div>${seg('ins',INSTALL,S.install)}
  ${S.install==='contractor'?`<p class="note small" style="margin-top:10px">Installing for clients? Our <a href="contractors.html">Contractor Program</a> has contractor prices.</p>`:''}

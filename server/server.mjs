@@ -164,6 +164,13 @@ for (const table of ['content', 'content_drafts']) { // 2026-12-19: the buying g
   for (const l of FOOT_GUIDES) if (!v.footerColumns.some(c => (c.links || []).some(x => x.href === l.href))) col.links.push({ ...l });
   v.footRev = 1; db.prepare(`UPDATE ${table} SET value=? WHERE key='site'`).run(JSON.stringify(v));
 }
+const DELIVERY = [["Delivery is quoted for your address before you pay.", "Free delivery within 100 miles of Jeffersontown, KY. Over 100 miles, delivery is paid by the customer and quoted before you pay."],
+  ["Fence systems are supplied from Kentucky. Delivery cost and timing depend on your address and order size. Our team confirms delivery details with you before the order is confirmed and before you pay.", "Third-party carriers deliver your order. Delivery is free within 100 miles of Jeffersontown, Kentucky. Over 100 miles, the customer pays for delivery, and we tell you the cost before you pay. Timing depends on your address and order size."]];
+for (const table of ['content', 'content_drafts']) { // 2026-12-19: free delivery within 100 miles; only texts nobody changed are replaced
+  const r = db.prepare(`SELECT value FROM ${table} WHERE key='pages'`).get(); if (!r) continue;
+  const s = DELIVERY.reduce((x, [a, b]) => x.replaceAll(JSON.stringify(a), () => JSON.stringify(b)), r.value);
+  if (s !== r.value) db.prepare(`UPDATE ${table} SET value=? WHERE key='pages'`).run(s);
+}
 for (const table of ['content', 'content_drafts']) { // 2026-12-19: the quote page is now 3 steps; its old intro text is replaced only if nobody changed it
   const r = db.prepare(`SELECT value FROM ${table} WHERE key='texts'`).get(); if (!r) continue;
   const v = JSON.parse(r.value);
