@@ -109,7 +109,14 @@ export function renderPublicPage(key, data) {
 
 const listed = catalog => [...PUBLIC_PAGES.filter(p => p !== 'product.html').map(p => p === 'index.html' ? '' : p),
   ...catalog.categories.filter(c => catalog.styles.some(s => s.category === c.id)).map(c => 'shop.html?cat=' + c.id), ...catalog.styles.map(s => 'product.html?style=' + s.id)];
-export const sitemap = ({ base, catalog }) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${listed(catalog).map(u => `<url><loc>${esc(base + u)}</loc></url>`).join('\n')}\n</urlset>\n`;
+export const sitemap = ({ base, catalog, content }) => {
+  const photos = u => { // photos for Google Images
+    const s = catalog.styles.find(s => u === 'product.html?style=' + s.id), c = u.match(/^shop\.html(?:\?cat=(.+))?$/);
+    const list = s ? [s.photo, ...s.variants.map(v => v.photo)] : c ? catalog.styles.filter(s => !c[1] || s.category === c[1]).map(s => s.photo) : u === 'gates.html' ? catalog.gates.kits.map(g => g.photo) : u === 'work.html' ? (content.site.work || []).filter(w => !w.hidden).map(w => w.poster) : [];
+    return [...new Set(list.filter(Boolean))].map(p => `<image:image><image:loc>${esc(new URL(p, base).href)}</image:loc></image:image>`).join('');
+  };
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${listed(catalog).map(u => `<url><loc>${esc(base + u)}</loc>${photos(u)}</url>`).join('\n')}\n</urlset>\n`;
+};
 export const robots = ({ base }) => `# Search engines and AI assistants are welcome.\nUser-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${base}sitemap.xml\n`;
 
 /* llms.txt: the site in plain text for AI assistants. */

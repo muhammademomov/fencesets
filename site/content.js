@@ -206,8 +206,8 @@ const CONTENT = {
        },
        {
         "kind": "title",
-        "text": "Your Fence.",
-        "accent": "Made Simple."
+        "text": "Composite Fence Panels & Kits",
+        "accent": "Wholesale Price"
        },
        {
         "kind": "subtitle",
@@ -898,7 +898,7 @@ const CONTENT = {
   "endPostNote": "Each kit includes one post. The end of a run usually needs one more post — our team confirms end posts, mounting parts and the final list when we review your request."
  },
  "texts": {
-  "shop.title": "Shop Fence Kits",
+  "shop.title": "Composite Fence Panels & Kits",
   "shop.intro": "10 styles · 4', 5' or 6' tall · 6' wide sections · 4 board colors. One kit = one complete section.",
   "gates.title": "Fence Gates",
   "gates.intro": "Matte black aluminum gate frames that match every fence style. Each gate kit includes the frame and all hardware. Choose the infill to match your fence.",

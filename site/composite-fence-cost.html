@@ -64,7 +64,7 @@ function prices(){
  $('#cStyle').innerHTML=`<thead><tr><th>Style</th><th>Per linear foot</th><th>Per section</th></tr></thead><tbody>${CATALOG.styles.map(s=>[s,s.variants.find(v=>v.height===top)]).filter(([,v])=>v).map(([s,v])=>`<tr><td><a class="link" href="product.html?style=${s.id}&h=${top}">${esc(s.name)}</a></td><td>${P(v)!=null?usd(P(v)/6):ask}</td><td>${P(v)!=null?usd(P(v)):ask}</td></tr>`).join('')}</tbody>`;
  if(!six.length)return;
  const t=`A ${top}-foot-tall FenceSets composite fence costs ${rng(six,1/6)} per linear foot for materials, or ${rng(six,1)} per complete 6-foot section. Delivery is free within 100 miles of Jeffersontown, Kentucky. Installation is separate.`;
- $('#cIntro').textContent=t;$('meta[name=description]').content=`${t} See totals for 50 to 200 feet.`;
+ $('#cIntro').textContent=t;$('meta[name=description]').content=`${t.split('. ')[0].replace(/\.$/,'')}. Totals for 50 to 200 feet and prices by height and style.`;
 }
 prices();Prices.load().then(prices);
 </script>

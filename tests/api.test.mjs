@@ -269,6 +269,12 @@ test('replaced pictures are seen at once: files are revalidated, unchanged ones 
   assert.equal(part.status, 206); assert.equal((await part.arrayBuffer()).byteLength, 100);
 });
 
+test('photos are sent lighter to browsers that can open them, and as JPG to the others', async () => {
+  const get = accept => fetch(base + '/img/cat/hero-cover.jpg', { headers: { Accept: accept } }), a = await get('image/avif,image/webp,*/*'), j = await get('image/jpeg');
+  assert.equal(a.headers.get('content-type'), 'image/avif'); assert.equal(j.headers.get('content-type'), 'image/jpeg');
+  assert.equal(a.headers.get('vary'), 'Accept'); assert.ok((await a.arrayBuffer()).byteLength < (await j.arrayBuffer()).byteLength / 2);
+});
+
 test('scripts of every page work together: no name is declared twice', async () => {
   const { Script } = await import('node:vm'); const { readdirSync, existsSync } = await import('node:fs');
   const dir = new URL('../site/', import.meta.url);

@@ -187,6 +187,16 @@ for (const table of ['content', 'content_drafts']) {
   db.prepare(`UPDATE ${table} SET value=? WHERE key='pages'`).run(JSON.stringify(homeUpdate(migratePages(v))));
   if (table === 'content') logActivity('system', 'update', 'Home page: family-owned, prices upfront, comparison; returns text');
 }
+for (const table of ['content', 'content_drafts']) { // 2026-12-19: main headings say what we sell; once, and only if nobody changed them
+  const p = db.prepare(`SELECT value FROM ${table} WHERE key='pages'`).get(), v = p && JSON.parse(p.value);
+  if (v?.home?.blocks && !v.home.h1Rev) {
+    const t = v.home.blocks.filter(b => b.type === 'hero').flatMap(b => (b.cols || []).flat()).find(e => e?.kind === 'title');
+    if (t?.text?.trim() === 'Custom Fence' && t.accent?.trim() === 'Wholesale Price') t.text = 'Composite Fence Panels & Kits';
+    v.home.h1Rev = 1; db.prepare(`UPDATE ${table} SET value=? WHERE key='pages'`).run(JSON.stringify(v));
+  }
+  const r = db.prepare(`SELECT value FROM ${table} WHERE key='texts'`).get(), x = r && JSON.parse(r.value);
+  if (x?.['shop.title'] === 'Shop Fence Kits') { x['shop.title'] = DEFAULT_CONTENT.texts['shop.title']; db.prepare(`UPDATE ${table} SET value=? WHERE key='texts'`).run(JSON.stringify(x)); }
+}
 let jsCache = {};
 function publicCatalog() {
   const c = getKey('catalog');
@@ -664,13 +674,15 @@ async function api(req, res, url) {
 
 // ---------- static files ----------
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.pdf': 'application/pdf', '.mp4': 'video/mp4', '.ico': 'image/x-icon' };
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.avif': 'image/avif', '.pdf': 'application/pdf', '.mp4': 'video/mp4', '.ico': 'image/x-icon' };
 TYPES['.gif'] = 'image/gif';
-function sendFile(req, res, file, cache) {
+// Smaller copies of our own photos (tools/build-avif.sh): address → size of the JPG the copy was made from.
+const AVIF = JSON.parse(readFileSync(join(ROOT, 'server/avif.json'), 'utf8'));
+function sendFile(req, res, file, cache, extra = {}) {
   const st = statSync(file), size = st.size, etag = `"${size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`, type = TYPES[extname(file).toLowerCase()] || 'application/octet-stream';
-  const h = { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Accept-Ranges': 'bytes', 'Cache-Control': cache, ETag: etag };
+  const h = { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Accept-Ranges': 'bytes', 'Cache-Control': cache, ETag: etag, ...extra };
   // the browser keeps a copy and asks whether it is still the same: "304" = yes, nothing is downloaded again
-  if (String(req.headers['if-none-match'] || '').split(',').some(x => x.trim().replace(/^W\//, '') === etag)) { res.writeHead(304, { 'Cache-Control': cache, ETag: etag }); return res.end(); }
+  if (String(req.headers['if-none-match'] || '').split(',').some(x => x.trim().replace(/^W\//, '') === etag)) { res.writeHead(304, { 'Cache-Control': cache, ETag: etag, ...extra }); return res.end(); }
   const range = req.headers['if-range'] && req.headers['if-range'] !== etag ? null : /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
   if (range && (range[1] || range[2])) { // video players ask for parts of the file
     let start = range[1] ? Number(range[1]) : size - Number(range[2]), end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
@@ -723,6 +735,10 @@ function serveStatic(req, res, url) {
   const file = normalize(join(SITE, rel));
   if (!file.startsWith(SITE + sep) || rel.split('/').some(s => s.startsWith('.'))) { res.writeHead(404); return res.end('Not found'); }
   if (!existsSync(file) || !statSync(file).isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
+  if (AVIF[rel] && AVIF[rel] === statSync(file).size) { // the same photo, about 3 times lighter, for browsers that can open it
+    const light = file + '.avif', ok = /image\/avif/.test(req.headers.accept || '') && existsSync(light);
+    return sendFile(req, res, ok ? light : file, 'no-cache', { Vary: 'Accept' });
+  }
   sendFile(req, res, file, 'no-cache'); // always checked with the server, so a replaced logo, photo or PDF is seen at once
 }
 
