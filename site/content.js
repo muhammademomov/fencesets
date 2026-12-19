@@ -126,6 +126,14 @@ const CONTENT = {
      {
       "label": "Contact Us",
       "href": "support.html#contact"
+     },
+     {
+      "label": "Composite Fence Cost",
+      "href": "composite-fence-cost.html"
+     },
+     {
+      "label": "Composite vs. Vinyl",
+      "href": "composite-vs-vinyl-fence.html"
      }
     ]
    }

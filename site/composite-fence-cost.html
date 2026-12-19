@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Composite Fence Cost per Foot — Prices by Height &amp; Length | FenceSets</title>
+<meta name="description" content="What a composite fence costs per linear foot: kit prices for 4, 5 and 6 foot heights, totals for 50 to 200 feet, and what is not included.">
+<link rel="icon" href="img/icon.svg?v=3">
+<link rel="apple-touch-icon" href="img/icon-180.png?v=3">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>.guide h2{font-size:clamp(24px,3vw,32px);margin:44px 0 12px}.guide p,.guide li{line-height:1.65}.guide li{margin:6px 0}.guide .card{margin-top:16px}.guide .card+p{margin-top:14px}.gtbl{width:100%;border-collapse:collapse;table-layout:fixed;font-size:15px}.gtbl th,.gtbl td{text-align:left;vertical-align:top;padding:10px 8px 10px 0;border-bottom:1px solid var(--line);line-height:1.45}.gtbl tbody tr:last-child td{border-bottom:0}.vs th:first-child{width:22%}@media(max-width:560px){.gtbl{font-size:13px}.guide .card.pad{padding:14px}.vs th:first-child{width:24%}}</style>
+</head>
+<body>
+<header id="hdr"></header>
+<main><section style="padding-top:36px"><div class="wrap guide" style="max-width:820px">
+ <h1 style="font-size:clamp(32px,4vw,46px)">Composite Fence Cost per Foot</h1>
+ <p class="mute" style="margin:12px 0 0" id="cIntro">FenceSets kits are priced per complete 6-foot section. Divide by 6 to get the price per linear foot.</p>
+ <h2>Cost per linear foot by height</h2>
+ <div class="card pad"><div class="tbl-wrap"><table class="gtbl" id="cFoot"></table></div></div>
+ <p>The price covers the composite boards, one aluminum post, rails, cap and hardware for one section. The exact price depends on the style.</p>
+ <h2>How much does a 6-foot composite fence cost for 50, 100, 150 or 200 feet?</h2>
+ <div class="card pad"><div class="tbl-wrap"><table class="gtbl" id="cLen"></table></div></div>
+ <p>Kits only, rounded up to full 6-foot sections. For your own length, use the <a class="link" href="calculator.html">fence calculator</a>.</p>
+ <h2>Price of every style at 6 feet tall</h2>
+ <div class="card pad"><div class="tbl-wrap"><table class="gtbl" id="cStyle"></table></div></div>
+ <h2>What is not in the kit price</h2>
+ <ul>
+  <li><b>Delivery:</b> depends on your address and order size. We quote it before you pay.</li>
+  <li><b>End posts and corners:</b> each kit has one post, so the end of a run usually needs one more.</li>
+  <li><b>Gates:</b> sold as kits, with gate posts sold separately. See <a class="link" href="gates.html">fence gates</a>.</li>
+  <li><b>Ground mounting:</b> driven H-posts, concrete or base plates, depending on your site.</li>
+  <li><b>Labor, permits and old fence removal:</b> if you do not do it yourself, ask local installers for a price.</li>
+ </ul>
+ <h2>What changes the price most?</h2>
+ <ul>
+  <li><b>Height:</b> a taller fence uses more boards in every section.</li>
+  <li><b>Style:</b> aluminum lattice, trellis and slat designs cost more than plain privacy boards.</li>
+  <li><b>Layout:</b> corners, slopes and gates add posts and parts.</li>
+ </ul>
+ <h2>How can I spend less?</h2>
+ <ul>
+  <li>Install it yourself. The boards slide into the posts. See the <a class="link" href="support.html#install">installation steps</a>.</li>
+  <li>Use 6-foot sections where privacy matters and a lower height where it does not.</li>
+  <li>Plan the length in multiples of 6 feet so you cut less.</li>
+ </ul>
+ <p>Still comparing materials? Read <a class="link" href="composite-vs-vinyl-fence.html">composite vs. vinyl fence</a> or the <a class="link" href="guide.html">composite fence buying guide</a>.</p>
+ <div class="cta" style="margin-top:32px"><a class="btn" href="quote.html">Get a Quote</a><a class="btn ghost" href="calculator.html">Fence Calculator</a></div>
+</div></section></main>
+<footer id="ftr"></footer>
+<script src="catalog.js"></script>
+<script src="content.js"></script>
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script>
+renderChrome('shop');track('view_cost');
+function prices(){
+ const R=(Prices.data||{}).retail||{},P=v=>R[v.sku],rng=(l,k)=>{const a=Math.min(...l)*k,b=Math.max(...l)*k;return a===b?usd(a):`${usd(a)} to ${usd(b)}`},ask=esc(T('price.quote'));
+ const hs=[...new Set(CATALOG.styles.flatMap(s=>s.variants.map(v=>v.height)))].sort((a,b)=>a-b),at=h=>CATALOG.styles.flatMap(s=>s.variants.filter(v=>v.height===h)).map(P).filter(p=>p!=null);
+ const top=hs.includes(6)?6:hs[hs.length-1],six=at(top);
+ $('#cFoot').innerHTML=`<thead><tr><th>Height</th><th>Per linear foot</th><th>Per 6-foot section</th></tr></thead><tbody>${hs.map(h=>{const l=at(h);return `<tr><td>${h} ft tall</td><td>${l.length?rng(l,1/6):ask}</td><td>${l.length?rng(l,1):ask}</td></tr>`}).join('')}</tbody>`;
+ $('#cLen').innerHTML=`<thead><tr><th>Fence length</th><th>Sections</th><th>Kits, ${top} ft tall</th></tr></thead><tbody>${[50,100,150,200].map(n=>{const k=Math.ceil(n/6);return `<tr><td>${n} ft</td><td>${k}</td><td>${six.length?rng(six,k):ask}</td></tr>`}).join('')}</tbody>`;
+ $('#cStyle').innerHTML=`<thead><tr><th>Style</th><th>Per linear foot</th><th>Per section</th></tr></thead><tbody>${CATALOG.styles.map(s=>[s,s.variants.find(v=>v.height===top)]).filter(([,v])=>v).map(([s,v])=>`<tr><td><a class="link" href="product.html?style=${s.id}&h=${top}">${esc(s.name)}</a></td><td>${P(v)!=null?usd(P(v)/6):ask}</td><td>${P(v)!=null?usd(P(v)):ask}</td></tr>`).join('')}</tbody>`;
+ if(!six.length)return;
+ const t=`A ${top}-foot-tall FenceSets composite fence costs ${rng(six,1/6)} per linear foot for materials, or ${rng(six,1)} per complete 6-foot section. Delivery and installation are separate.`;
+ $('#cIntro').textContent=t;$('meta[name=description]').content=`${t} See totals for 50 to 200 feet.`;
+}
+prices();Prices.load().then(prices);
+</script>
+</body>
+</html>

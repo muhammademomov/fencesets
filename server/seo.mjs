@@ -12,7 +12,7 @@ const jsonLd = o => `<script type="application/ld+json">${JSON.stringify(o).repl
 // A phone such as (111) 111-1111 is a stand-in, not a number: it is not given to search engines.
 export const realPhone = p => { const d = String(p || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); return /^[2-9]\d{2}[2-9]\d{6}$/.test(d) && !/^(\d)\1+$/.test(d) ? `+1-${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : ''; };
 
-export const PUBLIC_PAGES = ['index.html', 'diy.html', 'shop.html', 'product.html', 'gates.html', 'guide.html', 'calculator.html', 'contractors.html', 'work.html', 'support.html', 'quote.html'];
+export const PUBLIC_PAGES = ['index.html', 'diy.html', 'shop.html', 'product.html', 'gates.html', 'guide.html', 'composite-fence-cost.html', 'composite-vs-vinyl-fence.html', 'calculator.html', 'contractors.html', 'work.html', 'support.html', 'quote.html'];
 const PAGE_OF = { 'index.html': 'home', 'diy.html': 'diy', 'contractors.html': 'contractors', 'support.html': 'support' };
 
 /* Which page is asked for: only known styles, heights and categories count, everything else in the address is ignored. */
@@ -79,6 +79,8 @@ function structuredData(key, { base, content, catalog, retail }, title, descript
     crumbs([['Fence Kits', 'shop.html'], ...(key.category ? [[key.category.name, key.canonical]] : [])]);
   } else if (key.page !== 'index.html') crumbs([[title.split(/ [|—] /)[0], key.canonical]]);
   if (key.page === 'support.html' && content.faq.length) out.push({ '@type': 'FAQPage', mainEntity: content.faq.map(x => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: plain(x.note ? `${x.a} ${x.note}` : x.a) } })) });
+  if (key.page === 'work.html') for (const w of content.site.work || []) if (!w.hidden && w.video && w.poster && w.title) out.push({ '@type': 'VideoObject', name: w.title, description: `${w.title}. Composite fence installation video by ${S.brandName}.`,
+    thumbnailUrl: abs(w.poster), contentUrl: abs(w.video), uploadDate: '2026-12-18T00:00:00-05:00', publisher: org });
   return { '@context': 'https://schema.org', '@graph': out };
 }
 
@@ -133,6 +135,8 @@ ${catalog.gates.kits.map(g => `- ${link(g.name, 'gates.html#' + g.id)}: ${g.size
 ## Guides and tools
 
 - ${link('Composite fence buying guide', 'guide.html')}: style, height, number of kits, price per section
+- ${link('Composite fence cost per foot', 'composite-fence-cost.html')}: price per linear foot by height and style, totals for 50 to 200 ft
+- ${link('Composite vs. vinyl fence', 'composite-vs-vinyl-fence.html')}: look, strength, upkeep, repair and cost
 - ${link('Fence calculator', 'calculator.html')}: how many 6 ft sections a fence needs
 - ${link('DIY', 'diy.html')} and ${link('installation and support', 'support.html')}
 - ${link('Contractor program', 'contractors.html')}

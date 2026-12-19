@@ -147,6 +147,7 @@ function getKey(key) {
   const v = r ? JSON.parse(r.value) : structuredClone(defaultOf(key));
   return key === 'pages' ? ownName(key, newTitles(migratePages(v))) : ownName(key, v); // pages saved in the older format are read as the current one
 }
+const FOOT_GUIDES = [{ label: 'Buying Guide', href: 'guide.html' }, { label: 'Composite Fence Cost', href: 'composite-fence-cost.html' }, { label: 'Composite vs. Vinyl', href: 'composite-vs-vinyl-fence.html' }];
 for (const table of ['content', 'content_drafts']) { // 2026-12-18: "Our Work" in the menu, once
   const r = db.prepare(`SELECT value FROM ${table} WHERE key='site'`).get(); if (!r) continue;
   const v = JSON.parse(r.value);
@@ -155,6 +156,13 @@ for (const table of ['content', 'content_drafts']) { // 2026-12-18: "Our Work" i
   if (!v.nav.some(n => n.href === 'work.html')) { const c = v.nav.findIndex(n => n.href === 'contractors.html'); v.nav.splice(c < 0 ? v.nav.length : c + 1, 0, { label: 'Our Work', href: 'work.html' }); }
   v.navRev = 2; db.prepare(`UPDATE ${table} SET value=? WHERE key='site'`).run(JSON.stringify(v));
   if (table === 'content') logActivity('system', 'update', 'Menu: Our Work page');
+}
+for (const table of ['content', 'content_drafts']) { // 2026-12-19: the buying guides in the footer, once
+  const r = db.prepare(`SELECT value FROM ${table} WHERE key='site'`).get(); if (!r) continue;
+  const v = JSON.parse(r.value), col = v?.footerColumns?.find?.(c => c.title === 'Support') || v?.footerColumns?.at?.(-1);
+  if (!Array.isArray(col?.links) || v.footRev) continue;
+  for (const l of FOOT_GUIDES) if (!v.footerColumns.some(c => (c.links || []).some(x => x.href === l.href))) col.links.push({ ...l });
+  v.footRev = 1; db.prepare(`UPDATE ${table} SET value=? WHERE key='site'`).run(JSON.stringify(v));
 }
 for (const table of ['content', 'content_drafts']) { // 2026-12-19: the quote page is now 3 steps; its old intro text is replaced only if nobody changed it
   const r = db.prepare(`SELECT value FROM ${table} WHERE key='texts'`).get(); if (!r) continue;
