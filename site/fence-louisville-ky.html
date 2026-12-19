@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fence Louisville, KY — Privacy Fence Kits, Free Local Delivery | FenceSets</title>
+<meta name="description" content="Buy a fence in Louisville, KY: composite privacy, semi-privacy and decorative fence kits with aluminum posts. Prices online, free delivery within 100 miles.">
+<link rel="icon" href="img/icon.svg?v=3">
+<link rel="apple-touch-icon" href="img/icon-180.png?v=3">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>.guide h2{font-size:clamp(24px,3vw,32px);margin:44px 0 12px}.guide p,.guide li{line-height:1.65}.guide li{margin:6px 0}.guide .card{margin-top:16px}.guide .card+p{margin-top:14px}.gtbl{width:100%;border-collapse:collapse;table-layout:fixed;font-size:15px}.gtbl th,.gtbl td{text-align:left;vertical-align:top;padding:10px 8px 10px 0;border-bottom:1px solid var(--line);line-height:1.45}.gtbl tbody tr:last-child td{border-bottom:0}.vs th:first-child{width:22%}@media(max-width:560px){.gtbl{font-size:13px}.guide .card.pad{padding:14px}.vs th:first-child{width:24%}}.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin-bottom:14px}.guide .lgrid .card{margin:0;overflow:hidden;color:var(--ink);text-decoration:none;padding-bottom:12px}.lgrid img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}.lgrid b,.lgrid span{display:block;padding:0 12px}.lgrid b{padding-top:10px}.lgrid span{color:var(--mute);font-size:14px}@media(max-width:560px){.lgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}</style>
+</head>
+<body>
+<header id="hdr"></header>
+<main><section style="padding-top:36px"><div class="wrap guide" style="max-width:820px">
+ <h1 style="font-size:clamp(32px,4vw,46px)">Fence Kits in Louisville, KY</h1>
+ <p class="mute" style="margin:12px 0 0">FenceSets is a family-owned fence supplier in Jeffersontown, Kentucky. We sell complete composite fence kits with aluminum posts, show prices online, and deliver free within 100 miles.</p>
+ <div class="cta" style="margin-top:20px"><a class="btn" href="quote.html">Get a Quote</a><a class="btn ghost" href="shop.html">See All Fences</a></div>
+
+ <h2>Fence styles and prices</h2>
+ <div class="lgrid" id="lStyles"></div>
+ <p>Each price is for one complete section, 6 feet wide. See <a class="link" href="composite-fence-cost.html">cost per foot</a> or use the <a class="link" href="calculator.html">fence calculator</a> for your yard.</p>
+
+ <h2>Where we deliver free</h2>
+ <p>Delivery is free within 100 miles of Jeffersontown. That includes:</p>
+ <ul>
+  <li><b>Louisville area:</b> Louisville, Jeffersontown, St. Matthews, Middletown, Shively, Shepherdsville and La Grange.</li>
+  <li><b>Southern Indiana:</b> New Albany, Jeffersonville, Clarksville and Madison.</li>
+  <li><b>Central Kentucky:</b> Lexington, Frankfort, Georgetown, Bardstown, Shelbyville and Elizabethtown.</li>
+ </ul>
+ <p>Farther away? We still deliver. The customer pays for delivery over 100 miles, and we tell you the cost before you pay.</p>
+
+ <h2>Which fence works for a Kentucky yard?</h2>
+ <ul>
+  <li><b>Wet springs and humid summers:</b> composite boards do not need paint, stain or sealing.</li>
+  <li><b>Freezing winters:</b> set concrete posts below the local frost line, or use driven posts without concrete.</li>
+  <li><b>Backyard privacy:</b> most people choose a 6-foot <a class="link" href="shop.html?cat=privacy">privacy fence</a>.</li>
+  <li><b>Front yard or garden:</b> a 4-foot <a class="link" href="shop.html?cat=decorative">decorative fence</a> keeps the view open.</li>
+ </ul>
+
+ <h2>Before you build a fence in Louisville</h2>
+ <ul>
+  <li>Ask your city or county about height limits and permits. Rules differ between Louisville Metro, smaller cities and Southern Indiana.</li>
+  <li>Check your HOA rules for style and color.</li>
+  <li>Call 811 a few days before you dig, so underground lines get marked.</li>
+ </ul>
+
+ <h2>Do you install fences?</h2>
+ <p>We sell the kits. You can <a class="link" href="support.html#install">install the fence yourself</a> or use a local installer. If you need one, choose “I need an installer” in your <a class="link" href="quote.html">quote request</a>. You can also <a class="link" href="work.html">watch finished installations</a>.</p>
+
+ <h2>Contact</h2>
+ <p id="lContact"></p>
+ <div class="cta" style="margin-top:24px"><a class="btn" href="quote.html">Get a Quote</a></div>
+</div></section></main>
+<footer id="ftr"></footer>
+<script src="catalog.js"></script>
+<script src="content.js"></script>
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script>
+renderChrome('shop');track('view_louisville');
+$('#lContact').innerHTML=`${esc(CONFIG.address||'')}<br><a class="link" href="tel:${CONFIG.tel}">${esc(CONFIG.phone)}</a> · <a class="link" href="mailto:${esc(CONFIG.email)}">${esc(CONFIG.email)}</a>`;
+function styles(){
+ const R=(Prices.data||{}).retail||{};
+ $('#lStyles').innerHTML=CATALOG.styles.map(s=>{const p=s.variants.map(v=>R[v.sku]).filter(x=>x!=null);return `<a class="card" href="product.html?style=${s.id}"><img src="${src(s.photo)}" alt="${esc(s.name)} composite fence" loading="lazy"><b>${esc(s.name)}</b><span>${p.length?'from '+usd(Math.min(...p)):esc(T('price.quote'))}</span></a>`}).join('');
+}
+styles();Prices.load().then(styles);
+</script>
+</body>
+</html>

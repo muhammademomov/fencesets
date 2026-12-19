@@ -134,6 +134,10 @@ const CONTENT = {
      {
       "label": "Composite vs. Vinyl",
       "href": "composite-vs-vinyl-fence.html"
+     },
+     {
+      "label": "Fence Louisville, KY",
+      "href": "fence-louisville-ky.html"
      }
     ]
    }

@@ -12,7 +12,7 @@ const jsonLd = o => `<script type="application/ld+json">${JSON.stringify(o).repl
 // A phone such as (111) 111-1111 is a stand-in, not a number: it is not given to search engines.
 export const realPhone = p => { const d = String(p || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); return /^[2-9]\d{2}[2-9]\d{6}$/.test(d) && !/^(\d)\1+$/.test(d) ? `+1-${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : ''; };
 
-export const PUBLIC_PAGES = ['index.html', 'diy.html', 'shop.html', 'product.html', 'gates.html', 'guide.html', 'composite-fence-cost.html', 'composite-vs-vinyl-fence.html', 'calculator.html', 'contractors.html', 'work.html', 'support.html', 'quote.html'];
+export const PUBLIC_PAGES = ['index.html', 'diy.html', 'shop.html', 'product.html', 'gates.html', 'guide.html', 'composite-fence-cost.html', 'composite-vs-vinyl-fence.html', 'fence-louisville-ky.html', 'calculator.html', 'contractors.html', 'work.html', 'support.html', 'quote.html'];
 const PAGE_OF = { 'index.html': 'home', 'diy.html': 'diy', 'contractors.html': 'contractors', 'support.html': 'support' };
 
 /* Which page is asked for: only known styles, heights and categories count, everything else in the address is ignored. */
@@ -59,10 +59,13 @@ function draw(site, html, key, generated, retail) {
   return { html: theme ? html.replace('</head>', () => `<style id="theme">${theme.replace(/</g, '')}</style>\n</head>`) : html, title: b.document.title, description: (b.els.get('meta[name=description]') || {}).content };
 }
 
+// "1746 Main St, Town, KY 40299" → the parts search engines ask for; any other form is sent as it is
+const postal = a => { const m = String(a).match(/^(.+?),\s*([^,]+),\s*([A-Z]{2})\s+(\d{5}(?:-\d{4})?)$/); return m ? { '@type': 'PostalAddress', streetAddress: m[1], addressLocality: m[2], addressRegion: m[3], postalCode: m[4], addressCountry: 'US' } : a; };
+
 function structuredData(key, { base, content, catalog, retail }, title, description, url) {
   const S = content.site, abs = u => new URL(u, base).href, phone = realPhone(S.phone), org = { '@id': base + '#organization' };
   const out = [{ '@type': 'Organization', ...org, name: S.brandName, url: base, logo: abs('img/logo.png'), description: plain(S.footerAbout), email: S.email, ...(phone ? { telephone: phone } : {}),
-    ...(S.address ? { address: S.address } : {}) },
+    ...(S.address ? { address: postal(S.address) } : {}), areaServed: [{ '@type': 'City', name: 'Louisville, KY' }, { '@type': 'State', name: 'Kentucky' }, { '@type': 'Country', name: 'United States' }] },
   { '@type': 'WebSite', '@id': base + '#website', url: base, name: S.brandName, ...(S.brandName === 'FenceSets' ? { alternateName: ['Fence Sets', 'fencesets.com'] } : {}), inLanguage: 'en-US', publisher: org },
   { '@type': 'WebPage', '@id': url + '#webpage', url, name: title, description, inLanguage: 'en-US', isPartOf: { '@id': base + '#website' } }];
   const crumbs = list => out.push({ '@type': 'BreadcrumbList', itemListElement: [['Home', ''], ...list].map(([name, u], i) => ({ '@type': 'ListItem', position: i + 1, name, item: abs(u || '/') })) });
@@ -137,6 +140,7 @@ ${catalog.gates.kits.map(g => `- ${link(g.name, 'gates.html#' + g.id)}: ${g.size
 - ${link('Composite fence buying guide', 'guide.html')}: style, height, number of kits, price per section
 - ${link('Composite fence cost per foot', 'composite-fence-cost.html')}: price per linear foot by height and style, totals for 50 to 200 ft
 - ${link('Composite vs. vinyl fence', 'composite-vs-vinyl-fence.html')}: look, strength, upkeep, repair and cost
+- ${link('Fence kits in Louisville, KY', 'fence-louisville-ky.html')}: local supplier in Jeffersontown, Kentucky, free delivery within 100 miles
 - ${link('Fence calculator', 'calculator.html')}: how many 6 ft sections a fence needs
 - ${link('DIY', 'diy.html')} and ${link('installation and support', 'support.html')}
 - ${link('Contractor program', 'contractors.html')}
