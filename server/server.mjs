@@ -478,7 +478,7 @@ async function api(req, res, url) {
       [customer.zip && `ZIP: ${customer.zip}`, customer.install && `Installation: ${INSTALL[customer.install]}`, customer.timeline && `When: ${TIMELINE[customer.timeline]}`,
        customer.length_ft && `Fence length: ${customer.length_ft} ft`, customer.style && `Style: ${customer.style}`, customer.photos && `Yard photos: ${customer.photos.length}`].filter(Boolean).map(x => x + '\n').join('') +
       `${customer.notes ? customer.notes + '\n' : ''}\n` +
-      items.map(i => `${i.qty} × ${i.sku} ${i.name}${i.color ? ' — ' + i.color : ''}`).join('\n') + `\n\nSubtotal: ${subtotal == null ? 'to be quoted' : '$' + subtotal.toFixed(2)}\n\nOpen it in the admin panel: ${BASE}admin.html#status-new`, { type: 'order', ref }, customer.email);
+      items.map(i => `${i.qty} × ${i.sku} ${i.name}${i.color ? ' — ' + i.color : ''}`).join('\n') + `\n\nSubtotal: ${subtotal == null ? 'to be quoted' : '$' + subtotal.toFixed(2)}\n\nOpen it in the admin panel: ${BASE}admin.html#client-${r.lastInsertRowid}`, { type: 'order', ref }, customer.email);
     CRM.confirm(Number(r.lastInsertRowid)).catch(e => console.error('confirmation failed:', e.message)); // "Thank you" to the customer
     return send(res, 201, { ref, status: 'New Request', subtotal, items });
   }

@@ -4,7 +4,7 @@
 const CRM_ST = [['status-new', 'New Request', 'New'], ['status-callback', 'Callback', 'Callback'], ['status-payment', 'Awaiting Payment', 'Awaiting payment'],
   ['status-delivery', 'Delivery', 'Delivery'], ['status-delivered', 'Delivered', 'Delivered'], ['status-cancelled', 'Cancelled', 'Cancelled']];
 const CRM_NAV = [['waiting', 'Waiting over 1 hour'], ['orders', 'All requests'], ...CRM_ST.slice(0, 5).map(([k, , t]) => [k, t]), ['contractors', 'Contractors'], ['crm', 'Invoices & email']];
-const OR = { filter: 'open', open: null, pay: 'all', days: 0, note: {}, seen: null, share: {}, del: {} };
+const OR = { filter: 'open', open: null, pay: 'all', days: 0, note: {}, seen: null, share: {}, del: {}, tab: 'items', from: 'orders' };
 const SHARES = [['full', 'Full amount'], ['10', '10%'], ['20', '20%'], ['30', '30%'], ['50', '50%']];
 const HOUR = 36e5, DAY = 24 * HOUR;
 const stName = s => L((CRM_ST.find(x => x[1] === s) || [, , s])[2]);
@@ -39,10 +39,21 @@ async function refreshCounts() {
 setInterval(async () => { // new requests and waiting times show up by themselves
   if (!ME || !C || document.hidden) return;
   await refreshCounts();
-  if (SECTIONS[cur].crmList && OR.open == null && !$('#edm').open && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) redraw();
+  if (SECTIONS[cur].crmList && !$('#edm').open && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) redraw();
 }, 60000);
 
-addEventListener('hashchange', () => { const k = location.hash.slice(1); if (ME && C && k !== cur && Object.hasOwn(SECTIONS, k)) go(k); }); // a link from the email opens its section
+// The address after #: a section, or client-12 for the page of one customer. Links in emails and the Back button work too.
+function sectionOf(hash) {
+  const m = hash.match(/^#client-(\d+)$/); if (m) { if (OR.open !== +m[1]) OR.tab = 'items'; OR.open = +m[1]; return 'client'; }
+  const k = hash.slice(1); return k !== 'client' && Object.hasOwn(SECTIONS, k) ? k : '';
+}
+addEventListener('hashchange', () => {
+  if (!ME || !C) return;
+  const was = cur, id = OR.open, k = sectionOf(location.hash); if (!k || (k === was && (k !== 'client' || id === OR.open))) return;
+  if (k === 'client') { if (was !== 'client') OR.from = SECTIONS[was].crmList ? was : 'orders'; scrollTo(0, 0); }
+  if ($('#edm').open) $('#edm').close();
+  go(k);
+});
 
 /* ---------- list ---------- */
 const payBadge = o => o.payment === 'paid' ? `<span class="pay ok">✓ ${L('Paid')}</span>`
@@ -57,23 +68,16 @@ const telNum = p => { const d = String(p || '').replace(/\D/g, ''); return d.len
 const quick = o => `<div class="qk"><a class="btn sm ghost" href="tel:${esc(telNum(o.customer.phone))}" data-call="${o.id}">${L('Call')}</a><button class="btn sm" type="button" data-msg="sms" data-id="${o.id}">${L('SMS')}</button><button class="btn sm" type="button" data-msg="email" data-id="${o.id}">${L('Email')}</button></div>`;
 function rows(list) {
   if (!list.length) return `<p class="mute">${L('No order requests here.')}</p>`;
-  return `<div class="crm">${list.map(o => `<div class="card cr${OR.open === o.id ? ' on' : ''}"><div class="cr-h">
-    <button class="cr-o" type="button" data-o="${o.id}" aria-expanded="${OR.open === o.id}"><b>${esc(o.customer.name)}</b>${o.type === 'contractor' ? ` <span class="badge">${L('Contractor')}</span>` : ''}<span>${esc(wants(o))}</span><small>${esc(o.ref)} · ${when(o.created_at)}</small></button>
+  return `<div class="crm">${list.map(o => `<div class="card cr"><div class="cr-h">
+    <a class="cr-o" href="#client-${o.id}"><b>${esc(o.customer.name)}</b>${o.type === 'contractor' ? ` <span class="badge">${L('Contractor')}</span>` : ''}<span>${esc(wants(o))}</span><small>${esc(o.ref)} · ${when(o.created_at)}</small></a>
     <div class="cr-s"><span class="st">${esc(stName(o.status))}</span>${payBadge(o)}${isWaiting(o) ? `<span class="wait">${L('Waiting')} ${ago(waitMs(o))}</span>` : ''}${o.contact_at && ['New Request', 'Callback'].includes(o.status) ? `<small class="mute">${L('Last contact')}: ${when(o.contact_at)}</small>` : ''}</div>
-    <b class="cr-m">${orderSum(o) == null ? L('To quote') : usd(orderSum(o))}</b>${quick(o)}</div>${OR.open === o.id ? orderDetail(o) : ''}</div>`).join('')}</div>`;
+    <b class="cr-m">${orderSum(o) == null ? L('To quote') : usd(orderSum(o))}</b>${quick(o)}</div></div>`).join('')}</div>`;
 }
 const payFilter = () => `<div class="filters" style="margin-bottom:12px">${[['all', 'All'], ['no', 'Not paid in full'], ['paid', 'Paid']].map(([k, t]) => `<button class="chip" type="button" data-pf="${k}" aria-pressed="${OR.pay === k}">${L(t)}</button>`).join('')}</div>`;
 const byPay = o => OR.pay === 'all' || (OR.pay === 'paid') === (o.payment === 'paid');
 
 const INSTALL_L = { diy: 'I install it myself (DIY)', installer: 'Needs an installer', contractor: 'Contractor' };
 const TIMELINE_L = { asap: 'As soon as possible', month: 'Within a month', quarter: 'In 1–3 months', research: 'Just researching' };
-function projectInfo(c) {
-  const r = [[L('ZIP code'), c.zip], [L('Installation'), c.install && L(INSTALL_L[c.install])], [L('When'), c.timeline && L(TIMELINE_L[c.timeline])],
-    [L('Fence length'), c.length_ft && `${c.length_ft} ft`], [L('Style'), c.style]].filter(x => x[1]);
-  if (!r.length && !c.photos) return '';
-  return `<h4>${L('Project')}</h4><table class="tbl">${r.map(([k, v]) => `<tr><td class="mute">${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}</table>
-    ${c.photos ? `<div class="o-ph">${c.photos.map(f => `<a href="/api/admin/order-photo/${esc(f)}" target="_blank" rel="noopener"><img src="/api/admin/order-photo/${esc(f)}" alt="${L('Yard photo')}" loading="lazy"></a>`).join('')}</div>` : ''}`;
-}
 /* A new request has its invoice almost ready: products and prices are there, the manager picks the prepayment and sends. */
 const draftLines = o => o.items.map(i => ({ name: i.name + (i.color ? ', ' + i.color : ''), qty: i.qty, price: i.unitPrice ?? '' }));
 const shareOf = (total, k) => k === 'full' ? 0 : Math.round(total * k) / 100;
@@ -110,24 +114,47 @@ function ask(title, text, yes, no) { // → 'yes', 'no' or null (closed)
   });
 }
 const invUrl = o => `${location.origin}/invoice.html#${o.invoice.token}`;
-function orderDetail(o) {
-  const c = o.customer, inv = o.invoice;
-  return `<div class="odet"><div><h4>${L('Customer')}</h4><p>${esc(c.name)}${c.company ? ` · ${esc(c.company)}` : ''}<br>${esc(c.phone)}<br>${esc(c.email)}</p>${c.notes ? `<h4>${L('Message')}</h4><p style="white-space:pre-wrap">${esc(c.notes)}</p>` : ''}${projectInfo(c)}</div>
- <div><h4>${L('Items')}</h4>${o.items.length ? '' : `<p class="mute small">${L('No product selected — see the message.')}</p>`}<table class="tbl">${o.items.map(i => `<tr><td>${i.qty} ×</td><td>${esc(i.name)}<div class="small mute">${esc(i.sku)}${i.color ? ' · ' + esc(i.color) : ''}</div></td><td class="ta-r">${money(i.lineTotal)}</td></tr>`).join('')}<tr><td></td><td><b>${L('Subtotal')}</b></td><td class="ta-r"><b>${o.subtotal == null || !o.items.length ? L('To quote') : usd(o.subtotal)}</b></td></tr></table>
-  <h4 style="margin-top:16px">${L('Invoice')}</h4>${inv ? `<p><b>${esc(inv.number)}</b> · ${usd(inv.total)}${inv.data.deposit && inv.data.deposit < inv.total ? `<br>${L('Prepayment')}: ${usd(inv.data.deposit)}` : ''}</p>
-  <div class="qk"><button class="btn sm" type="button" data-msg="sms" data-t="invoice" data-id="${o.id}">${L('Send by SMS')}</button><button class="btn sm" type="button" ${D.customerMail ? `data-resend="${o.id}"` : `data-msg="email" data-t="invoice" data-id="${o.id}"`}>${L('Send by email')}</button><a class="btn sm ghost" href="${esc(invUrl(o))}" target="_blank" rel="noopener">${L('Open')}</a><button class="btn sm ghost" type="button" data-copy="${esc(invUrl(o))}">${L('Copy link')}</button><button class="btn sm ghost" type="button" data-inv="${o.id}">${L('Make a new one')}</button></div>`
-  : quickInvoice(o)}</div>
- <div><h4>${L('Status')}</h4><div class="seg2">${D.statuses.map(s => `<button type="button" data-st="${esc(s)}" data-id="${o.id}" aria-pressed="${s === o.status}">${esc(stName(s))}</button>`).join('')}</div>
-  <h4 style="margin-top:14px">${L('Payment')}</h4><div class="seg2">${[['unpaid', 'Not paid'], ['deposit', 'Prepaid'], ['paid', 'Paid in full']].map(([k, t]) => `<button type="button" class="p-${k}" data-pay="${k}" data-id="${o.id}" aria-pressed="${k === o.payment}">${L(t)}</button>`).join('')}</div>
-  <h4 style="margin-top:14px">${L('Note')}</h4><textarea id="oNote" placeholder="${L('For the team only (e.g. asked to call on Friday)')}">${esc(OR.note[o.id] || '')}</textarea><button class="btn sm" type="button" id="saveNote" data-id="${o.id}" style="margin-top:8px">${L('Save note')}</button>
-  <h4 style="margin-top:14px">${L('History')}</h4><ul class="hist">${[...o.events].reverse().map(e => `<li><span class="small mute">${when(e.at)} · ${esc(e.by || '')}</span><br>${e.status ? `<b>${esc(stName(e.status))}</b> ` : ''}<span style="white-space:pre-wrap">${esc(e.note || '')}</span></li>`).join('')}</ul></div></div>`;
+
+/* ---------- the page of one customer ---------- */
+const same = (a, b) => { const p = x => String(x.customer.phone || '').replace(/\D/g, '').slice(-10), e = x => String(x.customer.email || '').trim().toLowerCase(); return a.id === b.id || (p(a).length === 10 && p(a) === p(b)) || (e(a) && e(a) === e(b)); };
+const facts = list => `<dl class="facts">${list.filter(x => x[1]).map(([k, v]) => `<div><dt>${L(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+function clientPage(o) {
+  const c = o.customer, inv = o.invoice, all = D.orders.filter(x => same(x, o)), total = orderSum(o);
+  const paid = o.payment === 'paid' ? total ?? o.paid_amount : o.payment === 'deposit' ? o.paid_amount || 0 : 0;
+  const name = [c.first_name, c.last_name].filter(Boolean).join(' ') || c.name, ini = name.split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase();
+  const tabs = [['items', L('Items and invoice')], ['orders', `${L('Requests of the customer')} (${all.length})`], ['history', L('History')]];
+  const body = {
+    items: () => `<div class="cl-i"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>${L('Product')}</th><th>${L('Color')}</th><th class="ta-r">${L('Quantity')}</th><th class="ta-r">${L('Price')}</th><th class="ta-r">${L('Total')}</th></tr></thead><tbody>${o.items.map(i => `<tr><td><b>${esc(i.name)}</b><div class="small mute">${esc(i.sku)}</div></td><td>${esc(i.color || '—')}</td><td class="ta-r">${i.qty}</td><td class="ta-r">${money(i.unitPrice)}</td><td class="ta-r">${money(i.lineTotal)}</td></tr>`).join('') || `<tr><td colspan="5" class="mute">${L('No product selected — see the message.')}</td></tr>`}
+      <tr><td colspan="4"><b>${L('Subtotal')}</b></td><td class="ta-r"><b>${o.subtotal == null || !o.items.length ? L('To quote') : usd(o.subtotal)}</b></td></tr></tbody></table></div>
+     <div class="cl-inv"><h3>${L('Invoice')}</h3>${inv ? `<p><b>${esc(inv.number)}</b><br>${L('Total')}: <b>${usd(inv.total)}</b>${inv.data.deposit && inv.data.deposit < inv.total ? `<br>${L('Prepayment')}: ${usd(inv.data.deposit)}` : ''}</p>
+      <div class="qk"><button class="btn sm" type="button" ${D.customerMail ? `data-resend="${o.id}"` : `data-msg="email" data-t="invoice" data-id="${o.id}"`}>${L('Send by email')}</button><button class="btn sm" type="button" data-msg="sms" data-t="invoice" data-id="${o.id}">${L('Send by SMS')}</button><button class="btn sm ghost" type="button" data-copy="${esc(invUrl(o))}">${L('Copy link')}</button><button class="btn sm ghost" type="button" data-inv="${o.id}">${L('Make a new one')}</button></div>` : quickInvoice(o)}</div></div>`,
+    orders: () => `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${L('Reference')}</th><th>${L('Received')}</th><th>${L('Items')}</th><th>${L('Status')}</th><th>${L('Payment')}</th><th class="ta-r">${L('Total')}</th></tr></thead><tbody>${all.map(x => `<tr${x.id === o.id ? ' class="now"' : ''}><td>${x.id === o.id ? `<b>${esc(x.ref)}</b>` : `<a href="#client-${x.id}">${esc(x.ref)}</a>`}</td><td>${when(x.created_at)}</td><td>${esc(wants(x))}</td><td><span class="st">${esc(stName(x.status))}</span></td><td>${payBadge(x)}</td><td class="ta-r">${orderSum(x) == null ? L('To quote') : usd(orderSum(x))}</td></tr>`).join('')}</tbody></table></div>`,
+    history: () => `<ul class="hist">${[...o.events].reverse().map(e => `<li><span class="small mute">${when(e.at)} · ${esc(e.by || '')}</span><br>${e.status ? `<b>${esc(stName(e.status))}</b> ` : ''}<span style="white-space:pre-wrap">${esc(e.note || '')}</span></li>`).join('')}</ul>`,
+  };
+  const docs = [inv && `<li><a href="${esc(invUrl(o))}" target="_blank" rel="noopener">${L('Invoice')} ${esc(inv.number)}</a><span class="mute small">${when(inv.created_at)}</span>${payBadge(o)}</li>`].filter(Boolean);
+  const photos = c.photos || [];
+  return `<div class="cl">
+   <section class="card cl-c"><div class="cl-t"><span class="ava" aria-hidden="true">${esc(ini)}</span><div><h2>${esc(name)}</h2><div class="cr-s">${o.type === 'contractor' ? `<span class="badge">${L('Contractor')}</span>` : ''}${payBadge(o)}${isWaiting(o) ? `<span class="wait">${L('Waiting')} ${ago(waitMs(o))}</span>` : ''}</div></div>${quick(o)}</div>
+    ${facts([['Company', esc(c.company)], ['Style', esc(c.style)], ['Fence length', c.length_ft && `${esc(c.length_ft)} ft`], ['ZIP code', esc(c.zip)], ['Installation', c.install && L(INSTALL_L[c.install])], ['When', c.timeline && L(TIMELINE_L[c.timeline])], ['Received', when(o.created_at)], ['Last contact', o.contact_at ? when(o.contact_at) : L('Not yet')]])}
+    ${c.notes ? `<h3>${L('Message')}</h3><p class="cl-m">${esc(c.notes)}</p>` : ''}</section>
+   <section class="card cl-c"><h3>${L('Order')} <span class="mute">${esc(o.ref)}</span></h3>
+    <div class="cl-n"><div><span>${L('Total')}</span><b>${total == null ? L('To quote') : usd(total)}</b></div><div><span>${L('Paid')}</span><b>${usd(paid || 0)}</b></div><div><span>${L('Left to pay')}</span><b>${total == null ? '—' : usd(Math.max(0, total - (paid || 0)))}</b></div></div>
+    <h4>${L('Status')}</h4><div class="seg2">${D.statuses.map(x => `<button type="button" data-st="${esc(x)}" data-id="${o.id}" aria-pressed="${x === o.status}">${esc(stName(x))}</button>`).join('')}</div>
+    <h4>${L('Payment')}</h4><div class="seg2">${[['unpaid', 'Not paid'], ['deposit', 'Prepaid'], ['paid', 'Paid in full']].map(([k, t]) => `<button type="button" class="p-${k}" data-pay="${k}" data-id="${o.id}" aria-pressed="${k === o.payment}">${L(t)}</button>`).join('')}</div></section>
+   <section class="card cl-c cl-w"><div class="filters">${tabs.map(([k, t]) => `<button class="chip" type="button" data-tab="${k}" aria-pressed="${OR.tab === k}">${esc(t)}</button>`).join('')}</div>${body[OR.tab]()}</section>
+   <section class="card cl-c"><h3>${L('Documents and photos')}</h3>${docs.length ? `<ul class="docs">${docs.join('')}</ul>` : ''}${photos.length ? `<div class="o-ph">${photos.map(f => `<a href="/api/admin/order-photo/${esc(f)}" target="_blank" rel="noopener"><img src="/api/admin/order-photo/${esc(f)}" alt="${L('Yard photo')}" loading="lazy"></a>`).join('')}</div>` : ''}${docs.length || photos.length ? '' : `<p class="mute small">${L('Nothing here yet. The invoice and yard photos will be here.')}</p>`}
+    <h3 style="margin-top:20px">${L('Note')}</h3><textarea id="oNote" aria-label="${L('Note')}" placeholder="${L('For the team only (e.g. asked to call on Friday)')}">${esc(OR.note[o.id] || '')}</textarea><button class="btn sm" type="button" id="saveNote" data-id="${o.id}">${L('Save note')}</button></section>
+   <section class="card cl-c"><h3>${L('Contacts')}</h3><ul class="docs"><li><div><b>${esc(c.phone)}</b><span class="mute small">${L('Phone')}</span></div><div class="qk"><a class="btn sm ghost" href="tel:${esc(telNum(c.phone))}" data-call="${o.id}">${L('Call')}</a><button class="btn sm ghost" type="button" data-msg="sms" data-id="${o.id}">${L('SMS')}</button><button class="btn sm ghost" type="button" data-copy="${esc(c.phone)}">${L('Copy')}</button></div></li>
+     <li><div><b>${esc(c.email)}</b><span class="mute small">${L('Email')}</span></div><div class="qk"><button class="btn sm ghost" type="button" data-msg="email" data-id="${o.id}">${L('Email')}</button><button class="btn sm ghost" type="button" data-copy="${esc(c.email)}">${L('Copy')}</button></div></li>
+     ${(inv && inv.data.to.address) || c.zip ? `<li><div><b>${esc((inv && inv.data.to.address) || 'ZIP ' + c.zip)}</b><span class="mute small">${L('Delivery address')}</span></div></li>` : ''}</ul></section>
+  </div>`;
 }
 const orderOf = id => D.orders.find(o => o.id === +id);
 async function act(fn, msg) { try { const r = await fn(); if (r && r.mailError) toast(`${L('Saved, but the email was not sent')}: ${L(r.mailError)}`); else if (r && r.mailed) toast(L('Saved. The email was sent to the customer.')); else if (msg) toast(L(msg)); await refreshCounts(); redraw(); return true; } catch (x) { toast(L(x.message)); return false; } }
 function bindRows() {
   bindQuick();
   $$('[data-resend]').forEach(b => b.onclick = async () => { b.disabled = true; if (!await act(() => api(`/api/admin/orders/${b.dataset.resend}/send`, { method: 'POST', body: {} }), 'The invoice was sent to the customer.')) b.disabled = false; });
-  $$('[data-o]').forEach(b => b.onclick = () => { OR.open = OR.open === +b.dataset.o ? null : +b.dataset.o; redraw(); });
+  $$('[data-tab]').forEach(b => b.onclick = () => { OR.tab = b.dataset.tab; redraw(); });
   $$('[data-pf]').forEach(b => b.onclick = () => { OR.pay = b.dataset.pf; redraw(); });
   $$('[data-call]').forEach(a => a.onclick = () => { act(() => api(`/api/admin/orders/${a.dataset.call}/contact`, { method: 'POST', body: { via: 'call' } }), 'The call is in the history.'); });
   $$('#ed [data-msg]').forEach(b => b.onclick = () => composer(orderOf(b.dataset.id), b.dataset.msg, b.dataset.t));
@@ -238,6 +265,16 @@ function invoiceReady(o) {
 
 /* ---------- sections of the panel ---------- */
 const CRM_SECTIONS = {
+  client: {
+    title: 'Customer', load: () => refreshCounts(),
+    draw() {
+      const o = D.orders && orderOf(OR.open), from = SECTIONS[OR.from];
+      $('#sub').innerHTML = `<a href="#${OR.from}">← ${L(from.title)}</a>`;
+      $$('[data-go]').forEach(b => b.setAttribute('aria-current', b.dataset.go === OR.from));
+      return o ? clientPage(o) : `<p class="mute">${L('This request was not found.')}</p>`;
+    },
+    bind: () => bindRows(),
+  },
   waiting: {
     title: 'Waiting over 1 hour', sub: 'Customers who wait for our answer. The longest wait is first.', crmList: true, load: () => refreshCounts(),
     draw() {
@@ -304,4 +341,5 @@ Object.assign(ADMIN_RU, {
   'Send new requests to': 'Куда присылать новые заявки', 'How to connect Gmail': 'Как подключить Gmail', 'Open script.google.com while signed in to the Gmail that should send the emails. Press "New project".': 'Войдите в тот Gmail, с которого должны уходить письма, и откройте script.google.com. Нажмите «Новый проект» (New project).', 'Delete everything there, paste the code below and save (Ctrl+S or ⌘S).': 'Удалите всё, что там есть, вставьте код ниже и сохраните (⌘S или Ctrl+S).', 'Press Deploy → New deployment → the gear → Web app.': 'Нажмите «Начать развертывание» (Deploy) → «Новое развертывание» (New deployment) → шестерёнку → «Веб-приложение» (Web app).', 'Set "Execute as: Me" and "Who has access: Anyone". Press Deploy and allow access.': 'Выберите запуск «От моего имени» (Me) и доступ «Все» (Anyone). Нажмите Deploy и разрешите доступ.', 'Copy the Web app URL, paste it below, save and send a test email.': 'Скопируйте URL веб-приложения, вставьте его ниже, сохраните и отправьте тестовое письмо.',
   'Copy the code': 'Скопировать код', 'Open script.google.com': 'Открыть script.google.com', 'Do not show this code to anyone: it has your private key.': 'Никому не показывайте этот код: в нём ваш личный ключ.', 'Web app URL': 'URL веб-приложения', 'Online payment': 'Оплата онлайн', 'Stripe is in test mode: no real money is taken.': 'Stripe в тестовом режиме: настоящие деньги не списываются.', 'Stripe is connected. The invoice has a Pay button.': 'Stripe подключён. В инвойсе есть кнопка оплаты.', 'Stripe is not connected yet: the STRIPE_SECRET_KEY key is missing in Railway. The invoice shows the text below instead of the Pay button.': 'Stripe ещё не подключён: в Railway нет ключа STRIPE_SECRET_KEY. Вместо кнопки оплаты клиент видит в инвойсе текст ниже.', 'Other ways to pay': 'Другие способы оплаты',
   'Gmail did not answer. Check the script: access must be "Anyone".': 'Gmail не ответил. Проверьте скрипт: доступ должен быть «Все» (Anyone).', 'Make an invoice first.': 'Сначала сделайте инвойс.', 'The customer email looks wrong.': 'Похоже, в email клиента ошибка.', 'This invoice is already paid.': 'Этот инвойс уже оплачен.', 'The Gmail link must look like https://script.google.com/macros/s/…/exec': 'Ссылка Gmail должна выглядеть так: https://script.google.com/macros/s/…/exec', 'Email to customers is not connected yet.': 'Письма клиентам ещё не подключены.',
+  'Items and invoice': 'Товары и инвойс', 'Requests of the customer': 'Заявки клиента', 'Product': 'Товар', 'Color': 'Цвет', 'Documents and photos': 'Документы и фото', 'Nothing here yet. The invoice and yard photos will be here.': 'Пока пусто. Здесь будут инвойс и фото двора.', 'Contacts': 'Контакты', 'Phone': 'Телефон', 'Copy': 'Копировать', 'Order': 'Заказ', 'Left to pay': 'Осталось оплатить', 'Not yet': 'Ещё не было', 'This request was not found.': 'Заявка не найдена.', 'Customer': 'Клиент',
 });

@@ -182,7 +182,7 @@ function doPost(e) {
           const kind = paymentArrived(x, cents(s.amount_total / 100)); if (!kind) continue;
           const o = order(x.order_id), c = JSON.parse(o.customer);
           await tryTell(o.id, kind, 'system');
-          if (mailOn() && notifyTo()) await mail({ to: notifyTo(), subject: `Payment received: ${usd(s.amount_total / 100)}, ${c.name} (${o.ref})`, text: `${c.name} paid ${usd(s.amount_total / 100)} online.\n${kind === 'paid' ? 'The order is paid in full.' : 'This is a prepayment.'}\n\n${base}admin.html#status-delivery` }).catch(e => console.error('payment notice failed:', e.message));
+          if (mailOn() && notifyTo()) await mail({ to: notifyTo(), subject: `Payment received: ${usd(s.amount_total / 100)}, ${c.name} (${o.ref})`, text: `${c.name} paid ${usd(s.amount_total / 100)} online.\n${kind === 'paid' ? 'The order is paid in full.' : 'This is a prepayment.'}\n\n${base}admin.html#client-${o.id}` }).catch(e => console.error('payment notice failed:', e.message));
         } else {
           const old = Date.now() - new Date(x.created_at) > 20 * 864e5; // a bank payment that failed, or a page nobody finished
           db.prepare('UPDATE pay_sessions SET state=?, checked_at=? WHERE id=?').run(s.status === 'expired' || old ? 'closed' : s.status === 'complete' ? 'processing' : 'open', now(), x.id);

@@ -21,7 +21,7 @@ async function boot() {
   try { ME = (await api('/api/admin/me')).user; }
   catch (e) { return e.status === 401 || e.status === 403 ? loginView(e.status === 403) : offline(); }
   const r = await api('/api/admin/content'); C = r.content; C0 = clone(C); STATE = r.state;
-  cur = (location.hash.slice(1) in SECTIONS) ? location.hash.slice(1) : 'orders';
+  cur = sectionOf(location.hash) || 'orders';
   shell(); go(cur);
   refreshCounts();
 }
@@ -66,7 +66,7 @@ function shell() {
   showCounts();
 }
 function go(k) {
-  cur = k; history.replaceState(null, '', '#' + k);
+  cur = k; history.replaceState(null, '', '#' + (k === 'client' ? 'client-' + OR.open : k));
   $$('[data-go]').forEach(b => b.setAttribute('aria-current', b.dataset.go === k));
   const S = SECTIONS[k];
   $('#ttl').textContent = L(S.title); $('#sub').textContent = S.sub ? L(S.sub) : '';
