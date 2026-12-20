@@ -49,7 +49,7 @@ function bindLang() { $$('[data-lang]').forEach(b => b.onclick = () => { LANG = 
 
 /* ---------- shell ---------- */
 const NAV = [
-  ['Sales', [['orders', 'Order requests'], ['contractors', 'Contractors']]],
+  ['Sales', CRM_NAV],
   ['Website', [['pages', 'Pages'], ['products', 'Products'], ['prices', 'Prices'], ['work', 'Our Work'], ['faq', 'FAQ'], ['install', 'Installation'], ['calculator', 'Calculator'], ['settings', 'Site settings'], ['media', 'Media library']]],
   ['Account', [['team', 'Team'], ['history', 'History'], ['help', 'Help'], ['checks', 'Data checks']]],
 ];
@@ -63,14 +63,7 @@ function shell() {
   bindLang();
   $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
   $('#out').onclick = async () => { if (dirty.size && !await saveAllDrafts() && !confirm(L('You have unsaved changes. Sign out anyway?'))) return; dirty.clear(); await api('/api/auth/logout', { method: 'POST' }); location.reload(); };
-}
-async function refreshCounts() {
-  try {
-    const [o, c] = await Promise.all([api('/api/admin/orders'), api('/api/admin/contractors')]);
-    D.orders = o.orders; D.statuses = o.statuses; D.contractors = c.contractors;
-    const set = (k, n) => { const el = $('#n-' + k); if (el) { el.textContent = n; el.hidden = !n; } };
-    set('orders', o.orders.filter(x => x.status === 'New Request').length); set('contractors', c.contractors.filter(x => x.status === 'pending').length);
-  } catch (e) { }
+  showCounts();
 }
 function go(k) {
   cur = k; history.replaceState(null, '', '#' + k);
@@ -684,23 +677,8 @@ const SECTIONS = {
     onInput(p) { if (p[1] === 'styles' && p.length === 4 && p[3] === 'name') { const el = $(`[data-ps="${p[2]}"] b`); if (el) el.textContent = get(C, p); } },
   },
 
-  /* ----- orders ----- */
-  orders: {
-    title: 'Order requests', sub: 'Quote requests from the website. Nothing is charged online.',
-    load: refreshCounts,
-    draw() {
-      const closed = ['Completed', 'Cancelled'], f = OR.filter, list = D.orders.filter(o => f === 'all' || (f === 'open' ? !closed.includes(o.status) : o.status === f));
-      return `<div class="filters" style="margin-bottom:12px">${[['open', 'Open requests'], ['all', 'All'], ...D.statuses.map(s => [s, s])].map(([k, t]) => `<button class="chip" type="button" data-of="${esc(k)}" aria-pressed="${k === f}">${esc(L(t))}</button>`).join('')}</div>
-      ${list.length ? `<div class="card"><div class="tbl-wrap"><table class="tbl click"><thead><tr><th>${L('Reference')}</th><th>${L('Received')}</th><th>${L('Customer')}</th><th>${L('Type')}</th><th>${L('Items')}</th><th>${L('Subtotal')}</th><th>${L('Status')}</th></tr></thead><tbody>${list.map(o => `
-       <tr data-o="${o.id}" tabindex="0"><td class="mono">${esc(o.ref)}</td><td>${when(o.created_at)}</td><td>${esc(o.customer.name)}${o.customer.company ? `<div class="small mute">${esc(o.customer.company)}</div>` : ''}<div class="small"><a href="tel:${esc(o.customer.phone)}">${esc(o.customer.phone)}</a></div></td><td>${o.type === 'contractor' ? L('Contractor') : 'DIY'}</td><td>${o.items.reduce((a, i) => a + i.qty, 0) || '—'}</td><td>${o.subtotal == null ? L('To quote') : usd(o.subtotal)}</td><td><span class="st">${esc(L(o.status))}</span></td></tr>
-       ${OR.open === o.id ? `<tr class="detail"><td colspan="7">${orderDetail(o)}</td></tr>` : ''}`).join('')}</tbody></table></div></div>` : `<p class="mute">${L('No order requests here.')}</p>`}`;
-    },
-    bind() {
-      $$('[data-of]').forEach(b => b.onclick = () => { OR.filter = b.dataset.of; redraw(); });
-      $$('[data-o]').forEach(r => { const t = () => { OR.open = OR.open === +r.dataset.o ? null : +r.dataset.o; redraw(); }; r.onclick = e => { if (!e.target.closest('a')) t(); }; r.onkeydown = e => e.key === 'Enter' && t(); });
-      const sv = $('#saveOrder'); if (sv) sv.onclick = async () => { try { await api('/api/admin/orders/' + OR.open, { method: 'PATCH', body: { status: $('#oStatus').value, note: $('#oNote').value } }); toast(L('Order updated.')); await refreshCounts(); redraw(); } catch (x) { toast(x.message); } };
-    },
-  },
+  /* ----- requests, waiting customers, invoices: admin-crm.js ----- */
+  ...CRM_SECTIONS,
   contractors: {
     title: 'Contractors', sub: 'Contractor applications. Approved contractors see contractor prices.',
     load: refreshCounts,
@@ -811,26 +789,7 @@ const SECTIONS = {
     draw: () => `<div class="panel">${(D.flags || []).length ? `<p class="mute small" style="margin:0 0 12px">${L('All 30 kit totals match their component lists. These items need the owner\'s review:')}</p><ul class="flags">${D.flags.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : `<p class="mute small" style="margin:0">${L('Nothing needs the owner\'s review right now.')}</p>`}</div>`,
   },
 };
-const PR = { tab: 'all', sel: 0, modal: false }, OR = { filter: 'open', open: null }, PRQ = { q: '' }, HI = { key: '' };
-
-const INSTALL_L = { diy: 'I install it myself (DIY)', installer: 'Needs an installer', contractor: 'Contractor' };
-const TIMELINE_L = { asap: 'As soon as possible', month: 'Within a month', quarter: 'In 1–3 months', research: 'Just researching' };
-function projectInfo(c) {
-  const rows = [[L('ZIP code'), c.zip], [L('Installation'), c.install && L(INSTALL_L[c.install])], [L('When'), c.timeline && L(TIMELINE_L[c.timeline])],
-    [L('Fence length'), c.length_ft && `${c.length_ft} ft`], [L('Style'), c.style]].filter(r => r[1]);
-  if (!rows.length && !c.photos) return '';
-  return `<div><h4>${L('Project')}</h4><table class="tbl">${rows.map(([k, v]) => `<tr><td class="mute">${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}</table>
-    ${c.photos ? `<div class="o-ph">${c.photos.map(f => `<a href="/api/admin/order-photo/${esc(f)}" target="_blank" rel="noopener"><img src="/api/admin/order-photo/${esc(f)}" alt="${L('Yard photo')}" loading="lazy"></a>`).join('')}</div>` : ''}</div>`;
-}
-function orderDetail(o) {
-  const c = o.customer;
-  return `<div class="odet"><div><h4>${L('Customer')}</h4><p>${esc(c.name)}${c.company ? ` · ${esc(c.company)}` : ''}<br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a> · <a href="mailto:${esc(c.email)}">${esc(c.email)}</a>${c.street ? `<br>${esc(c.street)}, ${esc(c.city)}, ${esc(c.state)} ${esc(c.zip)}` : ''}</p>${c.notes ? `<h4>${L('Message')}</h4><p style="white-space:pre-wrap">${esc(c.notes)}</p>` : ''}</div>
- ${projectInfo(c)}<div><h4>${L('Items')}</h4>${o.items.length ? '' : `<p class="mute small">${L('No product selected — see the message.')}</p>`}<table class="tbl">${o.items.map(i => `<tr><td>${i.qty} ×</td><td>${esc(i.name)}<div class="small mute">${esc(i.sku)}${i.color ? ' · ' + esc(i.color) : ''}</div></td><td class="ta-r">${money(i.lineTotal)}</td></tr>`).join('')}<tr><td></td><td><b>${L('Subtotal')}</b></td><td class="ta-r"><b>${o.subtotal == null ? L('To quote') : usd(o.subtotal)}</b></td></tr></table>
- <p class="small mute">${L('Check availability, final price, delivery and tax before confirming.')}</p></div>
- <div><h4>${L('Update status')}</h4><select id="oStatus">${D.statuses.map(s => `<option value="${esc(s)}"${s === o.status ? ' selected' : ''}>${esc(L(s))}</option>`).join('')}</select>
- <textarea id="oNote" placeholder="${L('Internal note (e.g. called customer, stock checked)')}" style="margin-top:8px"></textarea><button class="btn sm" type="button" id="saveOrder" style="margin-top:8px">${L('Save')}</button>
- <h4 style="margin-top:14px">${L('History')}</h4><ul class="hist">${o.events.map(e => `<li><span class="small mute">${when(e.at)} · ${esc(e.by || '')}</span><br>${e.status ? `<b>${esc(L(e.status))}</b> ` : ''}${esc(e.note || '')}</li>`).join('')}</ul></div></div>`;
-}
+const PR = { tab: 'all', sel: 0, modal: false }, PRQ = { q: '' }, HI = { key: '' };
 
 document.body.insertAdjacentHTML('beforeend', `<datalist id="links">${LINKS.map(l => `<option value="${l}">`).join('')}</datalist>`);
 boot();

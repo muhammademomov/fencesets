@@ -5,7 +5,9 @@
 //   PORT (default 8787)            DB_PATH (default server/data/fencesets.db)
 //   ADMIN_EMAIL, ADMIN_PASSWORD    creates/updates the admin account on start
 //   NOTIFY_WEBHOOK_URL             optional: POST JSON here on new orders/applications
-//   RESEND_API_KEY, NOTIFY_EMAIL, NOTIFY_FROM   optional: email notifications via Resend
+//   RESEND_API_KEY                 optional: turns on email notifications via Resend
+//   NOTIFY_EMAIL                   optional: where they go (the address from Admin → Invoices & email comes first, the owner's email last)
+//   NOTIFY_FROM                    optional: sender on a domain confirmed in Resend; needed to email customers
 //   COOKIE_SECURE=1                set when served over HTTPS
 //   HOST (default 127.0.0.1)       set HOST=0.0.0.0 on a hosting platform
 //   CATALOG_GZ_B64                 private price list for hosting (gzip+base64 of catalog/catalog.json)
@@ -20,6 +22,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { gunzipSync } from 'node:zlib';
 import { isDeepStrictEqual } from 'node:util';
 import { migratePages, pagesError, themeError } from './page-model.mjs';
+import { STATUSES, createCrm } from './crm.mjs';
 import { PUBLIC_PAGES, pageKey, renderPublicPage, sitemap, robots, llms } from './seo.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -59,7 +62,7 @@ function loadCatalog() {
 }
 let CATALOG = loadCatalog();
 
-export const STATUSES = ['New Request', 'Pending Manual Review', 'Confirmed', 'Awaiting Payment', 'Paid', 'Processing', 'Shipped', 'Completed', 'Cancelled'];
+export { STATUSES };
 
 // ---------- catalog ----------
 // The public catalog (names, photos, SKUs — no prices) is editable in the admin panel. Default: site/catalog.js.
@@ -106,6 +109,7 @@ CREATE TABLE IF NOT EXISTS content_history(id INTEGER PRIMARY KEY, key TEXT NOT 
 CREATE TABLE IF NOT EXISTS media(id INTEGER PRIMARY KEY, file TEXT UNIQUE NOT NULL, name TEXT, mime TEXT NOT NULL, size INTEGER NOT NULL, at TEXT NOT NULL, by TEXT);
 CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY, at TEXT NOT NULL, by TEXT, action TEXT NOT NULL, detail TEXT);`);
 const logActivity = (by, action, detail = '') => db.prepare('INSERT INTO activity(at,by,action,detail) VALUES(?,?,?,?)').run(new Date().toISOString(), by || null, action, String(detail).slice(0, 500));
+const CRM = createCrm(db, logActivity);
 
 // ---------- editable content ----------
 // Every key is stored whole; a missing key means "use the default from site/content.js / site/catalog.js".
@@ -357,13 +361,11 @@ const teamUser = u => ({ id: u.id, role: u.role, email: u.email, name: [u.first_
 function makeRef() { const d = new Date(), p = n => String(n).padStart(2, '0');
   return `FS-${String(d.getFullYear()).slice(2)}${p(d.getMonth() + 1)}${p(d.getDate())}-${randomBytes(3).toString('hex').toUpperCase()}`; }
 
-async function notify(subject, text, data) {
-  try {
-    if (process.env.NOTIFY_WEBHOOK_URL) await fetch(process.env.NOTIFY_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subject, text, ...data }) });
-    if (process.env.RESEND_API_KEY && process.env.NOTIFY_EMAIL) await fetch('https://api.resend.com/emails', { method: 'POST',
-      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: process.env.NOTIFY_FROM || 'FenceSets <onboarding@resend.dev>', to: [process.env.NOTIFY_EMAIL], subject, text }) });
-  } catch (e) { console.error('notify failed:', e.message); }
+async function notify(subject, text, data, replyTo) {
+  try { if (process.env.NOTIFY_WEBHOOK_URL) await fetch(process.env.NOTIFY_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subject, text, ...data }) }); }
+  catch (e) { console.error('notify webhook failed:', e.message); }
+  try { const to = CRM.notifyTo(); if (CRM.mailOn() && to) await CRM.mail({ to, subject, text, replyTo }); }
+  catch (e) { console.error('notify email failed:', e.message); }
   console.log(`[notify] ${subject}`);
 }
 
@@ -463,19 +465,19 @@ async function api(req, res, url) {
       await new Promise((ok, no) => { const w = createWriteStream(join(ORDER_PHOTOS, file)); w.on('error', no); w.on('finish', ok); w.end(buf); });
       (customer.photos ||= []).push(file);
     }
-    const priced = items.every(i => i.lineTotal != null);
+    const priced = items.length && items.every(i => i.lineTotal != null);
     const subtotal = priced ? Math.round(items.reduce((a, i) => a + i.lineTotal, 0) * 100) / 100 : null;
     if (contractor) Object.assign(customer, { company: user.company });
     const ref = makeRef(), t = now();
     const r = db.prepare('INSERT INTO orders(ref,type,user_id,customer,items,subtotal,price_basis,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
       .run(ref, contractor ? 'contractor' : 'diy', user?.id ?? null, JSON.stringify(customer), JSON.stringify(items), subtotal, basis, 'New Request', t, t);
     db.prepare('INSERT INTO order_events(order_id,status,note,by,at) VALUES(?,?,?,?,?)').run(r.lastInsertRowid, 'New Request', 'Submitted on website', customer.email, t);
-    notify(`New ${contractor ? 'contractor' : 'DIY'} order request ${ref}`,
+    notify(`New request: ${customer.name}${customer.zip ? ', ZIP ' + customer.zip : ''}${customer.length_ft ? ', ' + customer.length_ft + ' ft' : ''} (${ref})`,
       `${customer.name} · ${customer.phone} · ${customer.email}\n` +
       [customer.zip && `ZIP: ${customer.zip}`, customer.install && `Installation: ${INSTALL[customer.install]}`, customer.timeline && `When: ${TIMELINE[customer.timeline]}`,
        customer.length_ft && `Fence length: ${customer.length_ft} ft`, customer.style && `Style: ${customer.style}`, customer.photos && `Yard photos: ${customer.photos.length}`].filter(Boolean).map(x => x + '\n').join('') +
       `${customer.notes ? customer.notes + '\n' : ''}\n` +
-      items.map(i => `${i.qty} × ${i.sku} ${i.name}${i.color ? ' — ' + i.color : ''}`).join('\n') + `\n\nSubtotal: ${subtotal == null ? 'to be quoted' : '$' + subtotal.toFixed(2)}`, { type: 'order', ref });
+      items.map(i => `${i.qty} × ${i.sku} ${i.name}${i.color ? ' — ' + i.color : ''}`).join('\n') + `\n\nSubtotal: ${subtotal == null ? 'to be quoted' : '$' + subtotal.toFixed(2)}\n\nOpen it in the admin panel: ${BASE}admin.html#status-new`, { type: 'order', ref }, customer.email);
     return send(res, 201, { ref, status: 'New Request', subtotal, items });
   }
 
@@ -490,6 +492,9 @@ async function api(req, res, url) {
     logActivity(user.email, 'password.changed', 'own password');
     return send(res, 200, { ok: true });
   }
+
+  const inv = p.match(/^\/api\/invoice\/([a-f0-9]{40})$/);
+  if (inv && m === 'GET') { if (rateLimited(ip, 'invoice', 300)) return fail(res, 429, 'Too many requests. Please try again later.'); return send(res, 200, CRM.publicInvoice(inv[1])); }
 
   if (p === '/api/my/orders' && m === 'GET') {
     if (!user) return fail(res, 401, 'Please sign in.');
@@ -617,22 +622,9 @@ async function api(req, res, url) {
         }
       }
     }
-    if (p === '/api/admin/orders' && m === 'GET') {
-      const rows = db.prepare('SELECT * FROM orders ORDER BY id DESC LIMIT 500').all();
-      return send(res, 200, { statuses: STATUSES, orders: rows.map(o => ({ ...o, customer: JSON.parse(o.customer), items: JSON.parse(o.items),
-        events: db.prepare('SELECT status,note,by,at FROM order_events WHERE order_id=? ORDER BY id').all(o.id) })) });
-    }
+    const crm = await CRM.admin({ p, m, body: () => body(req), user, owner: isOwner(user), replyTo: getKey('site').email });
+    if (crm !== undefined) return send(res, 200, crm);
     let mm;
-    if ((mm = p.match(/^\/api\/admin\/orders\/(\d+)$/)) && m === 'PATCH') {
-      const b = await body(req), o = db.prepare('SELECT * FROM orders WHERE id=?').get(Number(mm[1]));
-      if (!o) return fail(res, 404, 'Order not found.');
-      const status = str(b.status, 40), note = str(b.note, 2000);
-      if (status && !STATUSES.includes(status)) return fail(res, 400, 'Unknown status.');
-      if (status) db.prepare('UPDATE orders SET status=?, updated_at=? WHERE id=?').run(status, now(), o.id);
-      if (status || note) db.prepare('INSERT INTO order_events(order_id,status,note,by,at) VALUES(?,?,?,?,?)').run(o.id, status || null, note || null, user.email, now());
-      if (status || note) logActivity(user.email, 'order.update', `${o.ref}${status ? ' → ' + status : ''}`);
-      return send(res, 200, { ok: true });
-    }
     if (p === '/api/admin/contractors' && m === 'GET') {
       const rows = db.prepare("SELECT id,email,status,company,first_name,last_name,phone,address,ein,business_type,website,review_note,created_at,reviewed_at FROM users WHERE role='contractor' ORDER BY id DESC").all();
       return send(res, 200, { contractors: rows });

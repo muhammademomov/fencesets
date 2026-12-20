@@ -82,13 +82,61 @@ test('admin: status workflow and retail price approval', async () => {
   const a = client();
   await a('/api/auth/login', { method: 'POST', body: { email: 'admin@test.local', password: 'admin-pass-123' } });
   const { orders, statuses } = (await a('/api/admin/orders')).data;
-  assert.deepEqual(statuses, ['New Request', 'Pending Manual Review', 'Confirmed', 'Awaiting Payment', 'Paid', 'Processing', 'Shipped', 'Completed', 'Cancelled']);
-  let r = await a(`/api/admin/orders/${orders[0].id}`, { method: 'PATCH', body: { status: 'Pending Manual Review', note: 'checking stock' } }); assert.equal(r.status, 200);
+  assert.deepEqual(statuses, ['New Request', 'Callback', 'Awaiting Payment', 'Delivery', 'Delivered', 'Cancelled']);
+  let r = await a(`/api/admin/orders/${orders[0].id}`, { method: 'PATCH', body: { status: 'Callback', note: 'checking stock' } }); assert.equal(r.status, 200);
   r = await a(`/api/admin/orders/${orders[0].id}`, { method: 'PATCH', body: { status: 'Shipped-ish' } }); assert.equal(r.status, 400);
   r = await a('/api/admin/prices', { method: 'PUT', body: { sku: 'USG-LBP-6', contractor: P('USG-LBP-6'), retail: 300 } }); assert.equal(r.status, 200);
   r = await client()('/api/prices'); assert.deepEqual(r.data.retail, { ...(cat.retail || {}), 'USG-LBP-6': 300 });
   r = await client()('/api/orders', { method: 'POST', body: { customer, items: [{ sku: 'USG-LBP-6', qty: 2, color: 'White' }] } });
   assert.equal(r.data.subtotal, 600);
+});
+
+test('CRM: contact, payment marks, invoice with prepayment, secret link, replaced invoice', async () => {
+  const a = client(), c = client(), get = async id => (await a('/api/admin/orders')).data.orders.find(o => o.id === id);
+  await a('/api/auth/login', { method: 'POST', body: { email: 'admin@test.local', password: 'admin-pass-123' } });
+  const { ref } = (await c('/api/orders', { method: 'POST', body: { customer: { ...customer, length_ft: 60 }, items: [] } })).data;
+  const id = (await a('/api/admin/orders')).data.orders.find(o => o.ref === ref).id, P1 = `/api/admin/orders/${id}`, post = (x, body) => a(P1 + x, { method: 'POST', body });
+  let o = await get(id); assert.equal(o.payment, 'unpaid'); assert.equal(o.contact_at, null); assert.equal(o.invoice, null);
+  for (const x of ['/contact', '/invoice', '/email']) assert.equal((await c(P1 + x, { method: 'POST', body: {} })).status, 401);
+  assert.equal((await post('/contact', { via: 'pigeon' })).status, 400);
+  assert.equal((await post('/contact', { via: 'sms', text: 'Hi' })).status, 200); o = await get(id); assert.equal(o.status, 'Callback'); assert.ok(o.contact_at);
+  assert.equal((await post('/email', { subject: 's', text: 't' })).status, 409, 'email is not connected in tests');
+  for (const bad of [{ lines: [] }, { lines: [{ name: 'x', qty: 1, price: 0 }] }, { lines: [{ name: 'x', qty: 1, price: 10 }], deposit: 11 }, { lines: [{ name: 'x', qty: 1, price: 10 }], discount: 11 }, { lines: [{ name: 'x', qty: -1, price: 10 }] }]) assert.equal((await post('/invoice', bad)).status, 400);
+  await a('/api/admin/crm', { method: 'PUT', body: { notify_email: '', pay_info: 'Pay by check' } });
+  let r = await post('/invoice', { lines: [{ name: 'Fence <b>', qty: 3, price: 100.1 }], delivery: 50, discount: 0.3, tax: 10, deposit: 180 });
+  assert.equal(r.status, 200); assert.equal(r.data.total, 360); assert.equal((await get(id)).status, 'Awaiting Payment');
+  const t1 = r.data.token; let v = await c('/api/invoice/' + t1); assert.equal(v.status, 200); assert.equal(v.data.balance, 360); assert.equal(v.data.pay, 'Pay by check'); assert.ok(!JSON.stringify(v.data).includes('admin@'));
+  assert.equal((await a(P1, { method: 'PATCH', body: { payment: 'deposit' } })).status, 400);
+  assert.equal((await a(P1, { method: 'PATCH', body: { payment: 'deposit', paid_amount: 180 } })).status, 200); assert.equal((await c('/api/invoice/' + t1)).data.balance, 180);
+  await a(P1, { method: 'PATCH', body: { status: 'Delivered' } }); o = await get(id); assert.equal(o.payment, 'deposit', 'the payment mark stays when the status changes');
+  await a(P1, { method: 'PATCH', body: { payment: 'paid' } }); assert.equal((await c('/api/invoice/' + t1)).data.balance, 0);
+  r = await post('/invoice', { lines: [{ name: 'x', qty: 1, price: 10 }] }); assert.deepEqual(Object.keys((await c('/api/invoice/' + t1)).data).sort(), ['number', 'replaced']); assert.equal((await get(id)).status, 'Delivered');
+  assert.equal((await c('/api/invoice/' + 'a'.repeat(40))).status, 404);
+});
+
+test('CRM: requests with the older statuses move to the new ones', async () => {
+  const { DatabaseSync } = await import('node:sqlite'), { createCrm } = await import('../server/crm.mjs'), file = join(mkdtempSync(join(tmpdir(), 'fs-')), 'old.db'), d = new DatabaseSync(file);
+  d.exec(`CREATE TABLE orders(id INTEGER PRIMARY KEY, ref TEXT, customer TEXT, items TEXT, status TEXT, created_at TEXT, updated_at TEXT);
+    CREATE TABLE order_events(id INTEGER PRIMARY KEY, order_id INTEGER, status TEXT, note TEXT, by TEXT, at TEXT);`);
+  const old = ['New Request', 'Pending Manual Review', 'Confirmed', 'Awaiting Payment', 'Paid', 'Processing', 'Shipped', 'Completed', 'Cancelled'];
+  old.forEach((s, i) => d.prepare('INSERT INTO orders(id,status) VALUES(?,?)').run(i + 1, s)); d.prepare("INSERT INTO order_events(order_id,status,at) VALUES(5,'Paid','x'),(8,'Paid','x')").run();
+  createCrm(d, () => {}); createCrm(d, () => {});
+  assert.deepEqual(d.prepare('SELECT status,payment FROM orders ORDER BY id').all().map(o => o.status + '/' + o.payment), ['New Request/unpaid', 'Callback/unpaid', 'Callback/unpaid', 'Awaiting Payment/unpaid', 'Delivery/paid', 'Delivery/unpaid', 'Delivery/unpaid', 'Delivered/paid', 'Cancelled/unpaid']);
+  assert.deepEqual(new DatabaseSync(file + '.before-crm').prepare('SELECT status FROM orders ORDER BY id').all().map(o => o.status), old, 'the copy keeps the old statuses');
+});
+
+test('CRM email: the notification goes to the chosen address with the customer as reply-to; errors are shown', async () => {
+  const { DatabaseSync } = await import('node:sqlite'), { createCrm } = await import('../server/crm.mjs'), d = new DatabaseSync(':memory:');
+  d.exec('CREATE TABLE orders(id INTEGER PRIMARY KEY, status TEXT, ref TEXT); CREATE TABLE order_events(id INTEGER PRIMARY KEY, order_id INTEGER, status TEXT, note TEXT, by TEXT, at TEXT);');
+  const crm = createCrm(d, () => {}), real = globalThis.fetch; let sent, ok = true;
+  globalThis.fetch = async (u, o) => { sent = { u, ...JSON.parse(o.body) }; return ok ? new Response('{}') : new Response('{"message":"bad key"}', { status: 401 }); };
+  process.env.RESEND_API_KEY = 'test-value';
+  try {
+    await crm.admin({ p: '/api/admin/crm', m: 'PUT', owner: true, user: {}, body: async () => ({ notify_email: 'team@test.local' }) });
+    await crm.mail({ to: crm.notifyTo(), subject: 'a\nb', text: 't', replyTo: 'buyer@test.local' });
+    assert.deepEqual([sent.to[0], sent.reply_to, sent.subject], ['team@test.local', 'buyer@test.local', 'a b']);
+    ok = false; await assert.rejects(crm.mail({ to: 'x@y.z', subject: 's', text: 't' }), /bad key/);
+  } finally { globalThis.fetch = real; delete process.env.RESEND_API_KEY; }
 });
 
 test('static: serves site, blocks traversal and dotfiles', async () => {
