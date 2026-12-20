@@ -263,3 +263,4 @@ input.bad{border-color:#b42318!important}
 .isum{display:flex;gap:24px;flex-wrap:wrap;background:var(--soft);border-radius:12px;padding:12px 16px;font-size:16px}
 @media(max-width:1100px){.cr-h{grid-template-columns:minmax(0,1fr) auto}.cr-s{grid-column:1/-1;grid-row:2}.cr-h .qk{grid-column:1/-1}}
 @media(max-width:520px){.il{grid-template-columns:minmax(0,1fr) 62px 84px 28px;gap:5px}.row3{grid-template-columns:1fr}}
+.qi{display:grid;gap:8px}.qi p{margin:0}.qi .isum{font-size:14.5px;gap:14px;padding:10px 12px}.gm{border:1px solid var(--line);border-radius:12px;padding:12px 16px}.gm summary{cursor:pointer;font-weight:700}.gm ol{margin:10px 0 12px;padding-left:20px;font-size:14.5px;display:grid;gap:6px}.gm textarea{margin-top:10px}

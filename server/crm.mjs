@@ -11,10 +11,29 @@ const str = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : 
 const isEmail = e => /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(e);
 const cents = n => Math.round(n * 100) / 100;
 
-export function createCrm(db, logActivity) {
+const usd = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const GMAIL_URL = /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/;
+export const DELIVERY_TERMS = 'Delivery is free within 100 miles of Jeffersontown, KY. Over 100 miles, delivery is paid by the customer, and we tell you the cost first.';
+
+// One letter, as plain text and as a simple page with a button.
+export function letter({ title, text = [], rows = [], button, after = [], site }) {
+  const foot = [site.phone, site.email].filter(Boolean).join(' · ');
+  const plain = [title, ...text, rows.map(([k, v]) => `${k}: ${v}`).join('\n'), button && `${button[0]}: ${button[1]}`, ...after, `FenceSets\n${foot}`].filter(Boolean).join('\n\n');
+  const p = x => `<p style="margin:0 0 14px;font-size:16px;line-height:1.5">${esc(x)}</p>`;
+  const html = `<div style="background:#f6f7f5;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#1c2220"><div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e2e7e4;border-radius:14px;padding:28px">
+<p style="margin:0 0 18px;font-size:20px;font-weight:bold;color:#1f6b4f">FenceSets</p><h1 style="margin:0 0 14px;font-size:23px;line-height:1.3">${esc(title)}</h1>${text.map(p).join('')}
+${rows.length ? `<table style="width:100%;border-collapse:collapse;margin:4px 0 18px;font-size:15px">${rows.map(([k, v, big]) => `<tr><td style="padding:9px 0;border-bottom:1px solid #e2e7e4;color:#5d6964">${esc(k)}</td><td style="padding:9px 0;border-bottom:1px solid #e2e7e4;text-align:right${big ? ';font-weight:bold;font-size:18px' : ''}">${esc(v)}</td></tr>`).join('')}</table>` : ''}
+${button ? `<p style="margin:0 0 20px"><a href="${esc(button[1])}" style="display:inline-block;background:#1f6b4f;color:#fff;text-decoration:none;font-weight:bold;font-size:17px;padding:14px 28px;border-radius:10px">${esc(button[0])}</a></p>` : ''}${after.map(p).join('')}
+<p style="margin:20px 0 0;font-size:13px;color:#5d6964">FenceSets<br>${esc(foot)}</p></div></div>`;
+  return { text: plain, html };
+}
+
+export function createCrm(db, logActivity, { base = 'http://localhost/', site = () => ({}) } = {}) {
   db.exec(`CREATE TABLE IF NOT EXISTS crm_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS invoices(id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id), number TEXT UNIQUE NOT NULL, token TEXT UNIQUE NOT NULL,
-  data TEXT NOT NULL, total REAL NOT NULL, created_at TEXT NOT NULL, by TEXT, replaced INTEGER NOT NULL DEFAULT 0);`);
+  data TEXT NOT NULL, total REAL NOT NULL, created_at TEXT NOT NULL, by TEXT, replaced INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS pay_sessions(id TEXT PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id), number TEXT NOT NULL, created_at TEXT NOT NULL, checked_at TEXT, state TEXT NOT NULL DEFAULT 'open', amount REAL);`);
   const has = new Set(db.prepare('PRAGMA table_info(orders)').all().map(c => c.name));
   const file = db.prepare('PRAGMA database_list').all().find(x => x.name === 'main')?.file;
   if (!has.has('payment') && file && db.prepare('SELECT COUNT(*) n FROM orders').get().n) { // once, before the statuses change: a full copy next to the database
@@ -33,18 +52,143 @@ CREATE TABLE IF NOT EXISTS invoices(id INTEGER PRIMARY KEY, order_id INTEGER NOT
   const order = id => db.prepare('SELECT * FROM orders WHERE id=?').get(id) || bad('Order not found.', 404);
   const event = (id, status, note, by) => db.prepare('INSERT INTO order_events(order_id,status,note,by,at) VALUES(?,?,?,?,?)').run(id, status || null, note || null, by, now());
 
-  // ---------- email (Resend) ----------
+  // ---------- email: the owner's Gmail (a small Google Apps Script), or Resend ----------
   // Requests go to the address from the admin panel, else NOTIFY_EMAIL, else the owner's sign-in email.
+  const put = (k, v) => db.prepare('INSERT OR REPLACE INTO crm_settings(key,value) VALUES(?,?)').run(k, v);
+  if (!setting('gmail_secret')) put('gmail_secret', randomBytes(24).toString('hex'));
   const notifyTo = () => setting('notify_email') || process.env.NOTIFY_EMAIL || process.env.ADMIN_EMAIL || '';
   const from = () => process.env.NOTIFY_FROM || 'FenceSets <onboarding@resend.dev>';
-  const mailOn = () => !!process.env.RESEND_API_KEY;
-  const customerMailOn = () => mailOn() && !/@resend\.dev>?$/.test(from()); // Resend sends to other people only from an own, confirmed domain
-  async function mail({ to, subject, text, replyTo }) {
+  const gmailOn = () => !!setting('gmail_url');
+  const mailOn = () => gmailOn() || !!process.env.RESEND_API_KEY;
+  const customerMailOn = () => gmailOn() || (mailOn() && !/@resend\.dev>?$/.test(from())); // Resend sends to other people only from an own, confirmed domain
+  const gmailScript = () => `// FenceSets: sends emails from this Gmail account. Keep this code private.
+const KEY = '${setting('gmail_secret')}';
+function doPost(e) {
+  const answer = x => ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON);
+  try {
+    const d = JSON.parse(e.postData.contents);
+    if (d.key !== KEY) return answer({ error: 'wrong key' });
+    const options = { name: 'FenceSets' };
+    if (d.html) options.htmlBody = d.html;
+    if (d.replyTo) options.replyTo = d.replyTo;
+    GmailApp.sendEmail(d.to, d.subject, d.text, options);
+    return answer({ ok: true });
+  } catch (err) { return answer({ error: String(err.message || err) }); }
+}
+`;
+  async function mail({ to, subject, text, html, replyTo }) {
     if (!mailOn()) bad('Email is not connected yet.', 409);
+    subject = subject.replace(/[\r\n]+/g, ' ');
+    if (gmailOn()) {
+      let d;
+      try { const r = await fetch(setting('gmail_url'), { method: 'POST', signal: AbortSignal.timeout(30000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: setting('gmail_secret'), to, subject, text, html, replyTo }) }); d = JSON.parse(await r.text()); }
+      catch { bad('Gmail did not answer. Check the script: access must be "Anyone".', 502); }
+      if (!d?.ok) bad(`The email was not sent: ${str(d?.error, 300) || 'Gmail error'}`, 502);
+      return;
+    }
     const r = await fetch('https://api.resend.com/emails', { method: 'POST', signal: AbortSignal.timeout(15000),
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: from(), to: [to], subject: subject.replace(/[\r\n]+/g, ' '), text, ...(replyTo ? { reply_to: replyTo } : {}) }) });
+      body: JSON.stringify({ from: from(), to: [to], subject, text, ...(html ? { html } : {}), ...(replyTo ? { reply_to: replyTo } : {}) }) });
     if (!r.ok) { const d = await r.json().catch(() => ({})); bad(`The email was not sent: ${str(d.message, 300) || 'error ' + r.status}`, 502); }
+  }
+
+  // ---------- letters to the customer ----------
+  const invLink = i => `${base}invoice.html#${i.token}`;
+  const feet = c => c.length_ft ? [['Fence length', `${c.length_ft} ft`]] : [];
+  // The name comes from a public form: only letters, so nobody can put a link or an ad into our letter.
+  const hi = c => { const n = String(c.first_name || c.name || '').replace(/[^\p{L}\p{M}' -]/gu, '').trim().slice(0, 40); return n ? `Hi ${n},` : 'Hello,'; };
+  const LETTERS = {
+    confirm: (o, c, items) => ({ subject: `We received your request ${o.ref}`, title: 'Thank you for choosing FenceSets!', text: [hi(c), 'We received your request. Our manager will call you to check the details and confirm the order.'],
+      rows: [['Request', o.ref], ...items.map(i => [`${i.qty} × ${i.name}${i.color ? ', ' + i.color : ''}`, i.lineTotal == null ? 'to be quoted' : usd(i.lineTotal)]), ...feet(c), ['Estimated total', items.length && o.subtotal != null ? usd(o.subtotal) : 'We will tell you when we call', true]],
+      after: ['The total does not include tax, or delivery over 100 miles.', DELIVERY_TERMS, 'You do not need to pay anything now.'] }),
+    invoice: (o, c, items, inv, m) => ({ subject: m.part ? `Prepayment invoice ${inv.number}` : `Invoice ${inv.number}`, title: m.part ? 'Your invoice for the prepayment' : 'Your invoice', text: [hi(c), m.part ? 'Your order is confirmed. To start, please make the prepayment.' : 'Your order is confirmed. Here is your invoice.'],
+      rows: [['Invoice', inv.number], ...feet(c), ['Order total', usd(m.total)], ...(m.paid ? [['Paid', usd(m.paid)]] : []), [m.part ? 'Prepayment due now' : 'Amount due', usd(m.due), true], ...(m.part ? [['Balance after delivery', usd(cents(m.total - m.deposit))]] : [])], button: [payOn() ? 'View and pay' : 'View the invoice', invLink(inv)] }),
+    deposit: (o, c, items, inv, m) => ({ subject: `Thank you for your prepayment, ${o.ref}`, title: 'Thank you for your prepayment!', text: [hi(c), 'We received your payment and are preparing your order for delivery. We will contact you about the delivery day.'],
+      rows: [['Request', o.ref], ['Received', usd(m.paid)], ...(inv ? [['Order total', usd(m.total)], ['Balance after delivery', usd(m.balance)]] : [])] }),
+    balance: (o, c, items, inv, m) => ({ subject: `Final invoice ${inv.number}`, title: 'Your order is complete', text: [hi(c), 'Thank you! Your fence is delivered and the work is finished. Here is the invoice for the rest of the amount.'],
+      rows: [['Invoice', inv.number], ['Order total', usd(m.total)], ['Paid', usd(m.paid)], ['Amount due', usd(m.due), true]], button: [payOn() ? 'View and pay' : 'View the invoice', invLink(inv)] }),
+    paid: (o, c) => o.status === 'Delivered'
+      ? { subject: `Thank you for your payment, ${o.ref}`, title: 'Thank you for choosing FenceSets!', text: [hi(c), 'Your order is paid in full. We hope you enjoy your new fence. Stay with us: we are always happy to help with your next project.'] }
+      : { subject: `Thank you for your payment, ${o.ref}`, title: 'Thank you for your payment!', text: [hi(c), 'Your order is paid in full. We are preparing it for delivery and will contact you about the delivery day.'] },
+  };
+  async function tell(id, kind, by) { // sends one of the letters above and writes it in the history
+    const o = order(id), c = JSON.parse(o.customer), inv = lastInvoice(id);
+    if (!customerMailOn()) bad('Email to customers is not connected yet.', 409);
+    if (!isEmail(c.email)) bad('The customer email looks wrong.');
+    if (['invoice', 'balance'].includes(kind) && !inv) bad('Make an invoice first.');
+    const s = site(), l = LETTERS[kind](o, c, JSON.parse(o.items), inv, inv ? moneyOf(o, inv.data) : { paid: o.paid_amount || 0 });
+    await mail({ to: c.email, subject: l.subject, ...letter({ ...l, site: s }), replyTo: s.email });
+    event(id, null, `Email sent: ${l.subject}`, by);
+  }
+  const tryTell = async (id, kind, by) => { // the payment or status is saved even when the letter fails
+    try { await tell(id, kind, by); return { mailed: true }; }
+    catch (e) { if (!e.code) console.error(e); event(id, null, `Email not sent (${kind}): ${e.message}`, by); return { mailed: false, mailError: e.message }; }
+  };
+  // The automatic answer to a new request. Limited, so the public form cannot be used to flood somebody or use up the daily Gmail limit.
+  const confirms = [];
+  async function confirm(id) {
+    if (!customerMailOn()) return;
+    const to = JSON.parse(order(id).customer).email.toLowerCase(), t = Date.now();
+    while (confirms.length && t - confirms[0][0] > 864e5) confirms.shift();
+    if (confirms.length >= 60 || confirms.filter(x => x[1] === to).length >= 3) return event(id, null, 'Email not sent (confirm): too many requests today', 'system');
+    confirms.push([t, to]); return tryTell(id, 'confirm', 'system');
+  }
+
+  // ---------- online payment (Stripe Checkout) ----------
+  // The card is entered on Stripe's page only. We ask Stripe itself whether a payment went through, so no webhook is needed.
+  const payOn = () => !!process.env.STRIPE_SECRET_KEY, payTest = () => /^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY || '');
+  async function stripe(path, form, key) {
+    const r = await fetch('https://api.stripe.com/v1/' + path, { method: form ? 'POST' : 'GET', signal: AbortSignal.timeout(20000),
+      headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`, ...(form ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}), ...(key ? { 'Idempotency-Key': key } : {}) }, ...(form ? { body: new URLSearchParams(form).toString() } : {}) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { console.error('stripe:', r.status, d.error?.code || d.error?.type || ''); bad('Online payment is not available right now. Please contact us.', 502); }
+    return d;
+  }
+  async function startPayment(token) {
+    if (!payOn()) bad('Online payment is not available. Please contact us.', 409);
+    const r = db.prepare('SELECT * FROM invoices WHERE token=?').get(token); if (!r || r.replaced) bad('This invoice was not found. Please check the link or contact us.', 404);
+    await checkPayments(r.order_id, true);
+    const o = order(r.order_id), m = moneyOf(o, JSON.parse(r.data)), c = JSON.parse(o.customer);
+    if (o.status === 'Cancelled') bad('This order was cancelled.', 409); if (!(m.due > 0)) bad('This invoice is already paid.', 409);
+    if (db.prepare("SELECT 1 FROM pay_sessions WHERE order_id=? AND state='processing'").get(o.id)) bad('Your bank payment is still being processed. Please wait or contact us.', 409);
+    const url = `${base}invoice.html`;
+    const s = await stripe('checkout/sessions', { mode: 'payment', 'line_items[0][quantity]': 1, 'line_items[0][price_data][currency]': 'usd', 'line_items[0][price_data][unit_amount]': Math.round(m.due * 100),
+      'line_items[0][price_data][product_data][name]': `FenceSets ${m.part ? 'prepayment' : 'payment'}, invoice ${r.number}`, ...(isEmail(c.email) ? { customer_email: c.email } : {}),
+      'metadata[order]': o.ref, 'metadata[invoice]': r.number, 'payment_intent_data[metadata][order]': o.ref, 'payment_intent_data[metadata][invoice]': r.number,
+      success_url: `${url}?paid=1#${token}`, cancel_url: `${url}#${token}` }, `fs-${r.token.slice(0, 12)}-${Math.round(m.paid * 100)}-${Math.round(m.due * 100)}-${new Date().toISOString().slice(0, 10)}`);
+    if (!/^https:\/\/[\w.-]+\//.test(s.url || '')) bad('Online payment is not available right now. Please contact us.', 502);
+    db.prepare('INSERT OR IGNORE INTO pay_sessions(id,order_id,number,created_at) VALUES(?,?,?,?)').run(s.id, o.id, r.number, now());
+    return { url: s.url };
+  }
+  function paymentArrived(x, amount) { // returns false when it was counted before
+    db.exec('BEGIN');
+    try {
+      if (!db.prepare("UPDATE pay_sessions SET state='paid', amount=?, checked_at=? WHERE id=? AND state<>'paid'").run(amount, now(), x.id).changes) { db.exec('ROLLBACK'); return false; }
+      const o = order(x.order_id), inv = lastInvoice(o.id), total = inv ? inv.total : amount, sum = cents((o.payment === 'paid' ? o.paid_amount ?? total : o.paid_amount || 0) + amount), full = sum >= total - 0.004;
+      const next = ['New Request', 'Callback', 'Awaiting Payment'].includes(o.status) ? 'Delivery' : null;
+      db.prepare('UPDATE orders SET payment=?, paid_amount=?, status=?, updated_at=? WHERE id=?').run(full ? 'paid' : 'deposit', sum, next || o.status, now(), o.id);
+      event(o.id, next, `Online payment received: ${usd(amount)} (${x.number})${sum > total + 0.004 ? `. Attention: paid ${usd(cents(sum - total))} more than the total` : ''}`, 'Stripe');
+      db.exec('COMMIT'); return full ? 'paid' : 'deposit';
+    } catch (e) { db.exec('ROLLBACK'); throw e; }
+  }
+  async function checkPayments(orderId, force) {
+    if (!payOn()) return;
+    const list = db.prepare(`SELECT * FROM pay_sessions WHERE state IN ('open','processing')${orderId ? ' AND order_id=?' : ''}`).all(...(orderId ? [orderId] : []));
+    for (const x of list) {
+      if (!force && x.state === 'processing' && Date.now() - new Date(x.checked_at) < 36e5) continue; // bank payments take days: once an hour is enough
+      try {
+        const s = await stripe('checkout/sessions/' + encodeURIComponent(x.id));
+        if (s.payment_status === 'paid') {
+          const kind = paymentArrived(x, cents(s.amount_total / 100)); if (!kind) continue;
+          const o = order(x.order_id), c = JSON.parse(o.customer);
+          await tryTell(o.id, kind, 'system');
+          if (mailOn() && notifyTo()) await mail({ to: notifyTo(), subject: `Payment received: ${usd(s.amount_total / 100)}, ${c.name} (${o.ref})`, text: `${c.name} paid ${usd(s.amount_total / 100)} online.\n${kind === 'paid' ? 'The order is paid in full.' : 'This is a prepayment.'}\n\n${base}admin.html#status-delivery` }).catch(e => console.error('payment notice failed:', e.message));
+        } else {
+          const old = Date.now() - new Date(x.created_at) > 20 * 864e5; // a bank payment that failed, or a page nobody finished
+          db.prepare('UPDATE pay_sessions SET state=?, checked_at=? WHERE id=?').run(s.status === 'expired' || old ? 'closed' : s.status === 'complete' ? 'processing' : 'open', now(), x.id);
+        }
+      } catch (e) { console.error('payment check failed:', e.message); }
+    }
   }
 
   // ---------- invoices ----------
@@ -78,14 +222,21 @@ CREATE TABLE IF NOT EXISTS invoices(id INTEGER PRIMARY KEY, order_id INTEGER NOT
   }
   const lastInvoice = id => { const r = db.prepare('SELECT number,token,data,total,created_at FROM invoices WHERE order_id=? AND replaced=0').get(id); return r ? { ...r, data: JSON.parse(r.data) } : null; };
   const paidOf = (o, total) => o.payment === 'paid' ? total : o.payment === 'deposit' ? Math.min(o.paid_amount || 0, total) : 0;
+  function moneyOf(o, d) { // what is paid and what the customer should pay now
+    const paid = paidOf(o, d.total), part = d.deposit > 0 && d.deposit < d.total && paid < d.deposit && o.status !== 'Delivered', balance = cents(d.total - paid);
+    return { total: d.total, deposit: d.deposit, paid, balance, part, due: part ? cents(d.deposit - paid) : balance };
+  }
 
   // What the customer sees by the secret link: no internal notes, no statuses of the team.
-  function publicInvoice(token) {
-    const r = db.prepare('SELECT i.*, o.payment, o.paid_amount, o.status FROM invoices i JOIN orders o ON o.id=i.order_id WHERE i.token=?').get(token);
+  async function publicInvoice(token, justPaid) {
+    const id = db.prepare('SELECT order_id FROM invoices WHERE token=?').get(token)?.order_id;
+    if (id && justPaid) await checkPayments(id, true);
+    const r = db.prepare('SELECT i.*, o.payment, o.paid_amount, o.status, o.customer FROM invoices i JOIN orders o ON o.id=i.order_id WHERE i.token=?').get(token);
     if (!r) bad('This invoice was not found. Please check the link or contact us.', 404);
     if (r.replaced) return { replaced: true, number: r.number };
-    const d = JSON.parse(r.data), paid = paidOf(r, d.total);
-    return { number: r.number, date: r.created_at, ...d, pay: d.pay || setting('pay_info'), paid, balance: cents(d.total - paid), cancelled: r.status === 'Cancelled' };
+    const d = JSON.parse(r.data);
+    return { number: r.number, date: r.created_at, ...d, payBefore: d.due, pay: d.pay || setting('pay_info'), ...moneyOf(r, d), feet: JSON.parse(r.customer).length_ft || null, delivered: r.status === 'Delivered', cancelled: r.status === 'Cancelled',
+      online: payOn(), test: payTest(), processing: !!db.prepare("SELECT 1 FROM pay_sessions WHERE order_id=? AND state='processing'").get(r.order_id) };
   }
 
   function listOrders() {
@@ -101,8 +252,9 @@ CREATE TABLE IF NOT EXISTS invoices(id INTEGER PRIMARY KEY, order_id INTEGER NOT
     if (status && status !== o.status) { db.prepare('UPDATE orders SET status=?, updated_at=? WHERE id=?').run(status, now(), o.id); event(o.id, status, note, by); }
     else if (note) event(o.id, null, note, by);
     if (payment) {
-      db.prepare('UPDATE orders SET payment=?, paid_amount=?, updated_at=? WHERE id=?').run(payment, amount, now(), o.id);
-      event(o.id, null, payment === 'paid' ? 'Payment: paid in full' : payment === 'deposit' ? `Payment: prepayment received $${amount.toFixed(2)}` : 'Payment: not paid', by);
+      const cur = status || o.status, next = payment !== 'unpaid' && ['New Request', 'Callback', 'Awaiting Payment'].includes(cur) ? 'Delivery' : null; // paid: the order goes to delivery
+      db.prepare('UPDATE orders SET payment=?, paid_amount=?, status=?, updated_at=? WHERE id=?').run(payment, amount, next || cur, now(), o.id);
+      event(o.id, next, payment === 'paid' ? 'Payment: paid in full' : payment === 'deposit' ? `Payment: prepayment received $${amount.toFixed(2)}` : 'Payment: not paid', by);
     }
     if (status || note || payment) logActivity(by, 'order.update', `${o.ref}${status ? ' → ' + status : ''}${payment ? ' · ' + payment : ''}`);
   }
@@ -113,18 +265,21 @@ CREATE TABLE IF NOT EXISTS invoices(id INTEGER PRIMARY KEY, order_id INTEGER NOT
     event(o.id, status, `${VIA[via]}${how ? ` (${how})` : ''}${text ? ': ' + text : ''}`, by);
     logActivity(by, 'order.contact', `${o.ref} ${VIA[via]}`);
   }
-  const settings = () => ({ notify_email: setting('notify_email'), notify_to: notifyTo(), pay_info: setting('pay_info'), mail: mailOn(), customerMail: customerMailOn() });
+  const settings = owner => ({ notify_email: setting('notify_email'), notify_to: notifyTo(), pay_info: setting('pay_info'), mail: mailOn(), customerMail: customerMailOn(), gmail: gmailOn(), online: payOn(), onlineTest: payTest(),
+    ...(owner ? { gmail_url: setting('gmail_url'), gmail_script: gmailScript() } : {}) });
 
   // ---------- /api/admin/… ---------- returns undefined when the address is not ours
   async function admin({ p, m, body, user, owner, replyTo }) {
-    if (p === '/api/admin/orders' && m === 'GET') return { statuses: STATUSES, customerMail: customerMailOn(), payInfo: !!setting('pay_info'), orders: listOrders() };
-    if (p === '/api/admin/crm' && m === 'GET') return settings();
+    if (p === '/api/admin/orders' && m === 'GET') return { statuses: STATUSES, customerMail: customerMailOn(), payInfo: !!setting('pay_info') || payOn(), orders: listOrders() };
+    if (p === '/api/admin/crm' && m === 'GET') return settings(owner);
     if (p === '/api/admin/crm' && m === 'PUT') {
       if (!owner) bad('Only the owner can change this.', 403);
       const b = await body(), email = str(b.notify_email, 160), pay = str(b.pay_info, 2000);
       if (email && !isEmail(email)) bad('Please enter a valid email.');
-      const save = db.prepare('INSERT OR REPLACE INTO crm_settings(key,value) VALUES(?,?)'); save.run('notify_email', email); save.run('pay_info', pay);
-      logActivity(user.email, 'crm.settings', ''); return settings();
+      const g = b.gmail_url === undefined ? null : str(b.gmail_url, 400);
+      if (g && !GMAIL_URL.test(g)) bad('The Gmail link must look like https://script.google.com/macros/s/…/exec');
+      put('notify_email', email); put('pay_info', pay); if (g != null) put('gmail_url', g);
+      logActivity(user.email, 'crm.settings', ''); return settings(owner);
     }
     if (p === '/api/admin/crm/test' && m === 'POST') {
       if (!owner) bad('Only the owner can change this.', 403);
@@ -132,11 +287,19 @@ CREATE TABLE IF NOT EXISTS invoices(id INTEGER PRIMARY KEY, order_id INTEGER NOT
       await mail({ to, subject: 'FenceSets: test email', text: 'Email notifications work. New requests from the website will come to this address.' });
       return { ok: true, to };
     }
-    const mm = p.match(/^\/api\/admin\/orders\/(\d+)(?:\/(contact|email|invoice))?$/); if (!mm) return undefined;
+    const mm = p.match(/^\/api\/admin\/orders\/(\d+)(?:\/(contact|email|invoice|send))?$/); if (!mm) return undefined;
     const want = mm[2] ? 'POST' : 'PATCH'; if (m !== want) return undefined;
     const b = await body(), o = order(Number(mm[1]));
-    if (!mm[2]) { update(o, b, user.email); return { ok: true }; }
-    if (mm[2] === 'invoice') return makeInvoice(o, b, user.email);
+    if (!mm[2]) {
+      update(o, b, user.email);
+      const kind = b.tell !== true ? '' : b.payment === 'paid' ? 'paid' : b.payment === 'deposit' ? 'deposit' : b.status === 'Delivered' ? (o.payment === 'paid' ? 'paid' : 'balance') : '';
+      return { ok: true, ...(kind ? await tryTell(o.id, kind, user.email) : {}) };
+    }
+    if (mm[2] === 'invoice') { const made = makeInvoice(o, b, user.email); return { ...made, ...(b.send === true ? await tryTell(o.id, 'invoice', user.email) : {}) }; }
+    if (mm[2] === 'send') { // the current invoice again: the prepayment, or the rest after delivery
+      const inv = lastInvoice(o.id); if (!inv) bad('Make an invoice first.'); const y = moneyOf(o, inv.data); if (!(y.due > 0)) bad('This invoice is already paid.', 409);
+      await tell(o.id, o.status === 'Delivered' && y.paid ? 'balance' : 'invoice', user.email); return { ok: true };
+    }
     const text = str(b.text, 4000);
     if (mm[2] === 'contact') { if (!Object.hasOwn(VIA, str(b.via, 10))) bad('Unknown contact type.'); contacted(o, b.via, text, user.email, 'opened'); return { ok: true }; }
     if (!customerMailOn()) bad('Email to customers is not connected yet.', 409);
@@ -144,5 +307,5 @@ CREATE TABLE IF NOT EXISTS invoices(id INTEGER PRIMARY KEY, order_id INTEGER NOT
     if (!subject || !text) bad('Please write a subject and a message.'); if (!isEmail(to)) bad('The customer email looks wrong.');
     await mail({ to, subject, text, replyTo }); contacted(o, 'email', `${subject}\n${text}`, user.email, 'sent'); return { ok: true };
   }
-  return { admin, publicInvoice, mail, mailOn, notifyTo };
+  return { admin, publicInvoice, startPayment, checkPayments, confirm, mail, mailOn, notifyTo };
 }

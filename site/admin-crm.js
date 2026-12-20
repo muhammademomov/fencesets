@@ -4,7 +4,8 @@
 const CRM_ST = [['status-new', 'New Request', 'New'], ['status-callback', 'Callback', 'Callback'], ['status-payment', 'Awaiting Payment', 'Awaiting payment'],
   ['status-delivery', 'Delivery', 'Delivery'], ['status-delivered', 'Delivered', 'Delivered'], ['status-cancelled', 'Cancelled', 'Cancelled']];
 const CRM_NAV = [['waiting', 'Waiting over 1 hour'], ['orders', 'All requests'], ...CRM_ST.slice(0, 5).map(([k, , t]) => [k, t]), ['contractors', 'Contractors'], ['crm', 'Invoices & email']];
-const OR = { filter: 'open', open: null, pay: 'all', days: 0, note: {}, seen: null };
+const OR = { filter: 'open', open: null, pay: 'all', days: 0, note: {}, seen: null, share: {}, del: {} };
+const SHARES = [['full', 'Full amount'], ['10', '10%'], ['20', '20%'], ['30', '30%'], ['50', '50%']];
 const HOUR = 36e5, DAY = 24 * HOUR;
 const stName = s => L((CRM_ST.find(x => x[1] === s) || [, , s])[2]);
 
@@ -73,22 +74,59 @@ function projectInfo(c) {
   return `<h4>${L('Project')}</h4><table class="tbl">${r.map(([k, v]) => `<tr><td class="mute">${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}</table>
     ${c.photos ? `<div class="o-ph">${c.photos.map(f => `<a href="/api/admin/order-photo/${esc(f)}" target="_blank" rel="noopener"><img src="/api/admin/order-photo/${esc(f)}" alt="${L('Yard photo')}" loading="lazy"></a>`).join('')}</div>` : ''}`;
 }
+/* A new request has its invoice almost ready: products and prices are there, the manager picks the prepayment and sends. */
+const draftLines = o => o.items.map(i => ({ name: i.name + (i.color ? ', ' + i.color : ''), qty: i.qty, price: i.unitPrice ?? '' }));
+const shareOf = (total, k) => k === 'full' ? 0 : Math.round(total * k) / 100;
+function quickInvoice(o) {
+  if (!o.items.length || o.subtotal == null) return `<p class="mute small">${L('There is no price yet. Open the invoice and enter the products and prices.')}</p><button class="btn sm" type="button" data-inv="${o.id}">${L('Make an invoice')}</button>`;
+  const k = OR.share[o.id] || '20';
+  return `<div class="qi"><label class="af">${L('Delivery, $')}<input type="number" min="0" step="0.01" placeholder="0" id="qDel" value="${esc(OR.del[o.id] || '')}"></label><p class="mute small">${L('Free up to 100 miles. Farther: enter the price.')}</p>
+   <b class="small">${L('Prepayment')}</b><div class="seg2">${SHARES.map(([v, t]) => `<button type="button" data-qs="${v}" aria-pressed="${v === k}">${L(t)}</button>`).join('')}</div>
+   <div class="isum" id="qSum"></div><div class="qk"><button class="btn sm" type="button" id="qSend">${L('Send the invoice')}</button><button class="btn sm ghost" type="button" data-inv="${o.id}">${L('Edit')}</button></div></div>`;
+}
+function bindQuick() {
+  const b = $('#qSend'); if (!b) return;
+  const o = orderOf(OR.open), total = () => Math.round((o.subtotal + (Number($('#qDel').value) || 0)) * 100) / 100, k = () => OR.share[o.id] || '20';
+  const sum = () => { $('#qSum').innerHTML = `<span>${L('Total')}: <b>${usd(total())}</b></span><span>${L('To pay now')}: <b>${usd(shareOf(total(), k()) || total())}</b></span>`; };
+  sum(); $('#qDel').oninput = e => { OR.del[o.id] = e.target.value; sum(); };
+  $$('[data-qs]').forEach(x => x.onclick = () => { OR.share[o.id] = x.dataset.qs; $$('[data-qs]').forEach(y => y.setAttribute('aria-pressed', y === x)); sum(); });
+  b.onclick = async () => {
+    b.disabled = true; const c = o.customer;
+    try { await afterInvoice(o.id, await api(`/api/admin/orders/${o.id}/invoice`, { method: 'POST', body: { lines: draftLines(o), delivery: Number($('#qDel').value) || 0, deposit: shareOf(total(), k()), address: c.zip ? 'ZIP ' + c.zip : '', send: !!D.customerMail } })); }
+    catch (x) { toast(L(x.message)); b.disabled = false; }
+  };
+}
+async function afterInvoice(id, r) { // sent by email: done; otherwise the manager sends the link by SMS or from Gmail
+  delete OR.share[id]; delete OR.del[id]; await refreshCounts(); OR.open = id;
+  if ($('#edm').open) $('#edm').close(); redraw();
+  if (r.mailed) toast(L('The invoice was sent to the customer.')); else { if (r.mailError) toast(L(r.mailError)); invoiceReady(orderOf(id)); }
+}
+function ask(title, text, yes, no) { // → 'yes', 'no' or null (closed)
+  return new Promise(done => {
+    const dm = $('#edm'); let a = null; dm.oninput = null;
+    dm.innerHTML = `<div class="m-h"><h3>${esc(title)}</h3></div><div class="m-b cf"><p>${esc(text)}</p><div class="qk"><button class="btn sm" type="button" data-a="yes">${esc(yes)}</button><button class="btn sm ghost" type="button" data-a="no">${esc(no)}</button><button class="btn sm ghost" type="button" data-a="">${L('Close')}</button></div></div>`;
+    $$('#edm [data-a]').forEach(b => b.onclick = () => { a = b.dataset.a || null; dm.close(); });
+    dm.addEventListener('close', () => done(a), { once: true }); dm.showModal();
+  });
+}
 const invUrl = o => `${location.origin}/invoice.html#${o.invoice.token}`;
 function orderDetail(o) {
   const c = o.customer, inv = o.invoice;
   return `<div class="odet"><div><h4>${L('Customer')}</h4><p>${esc(c.name)}${c.company ? ` · ${esc(c.company)}` : ''}<br>${esc(c.phone)}<br>${esc(c.email)}</p>${c.notes ? `<h4>${L('Message')}</h4><p style="white-space:pre-wrap">${esc(c.notes)}</p>` : ''}${projectInfo(c)}</div>
  <div><h4>${L('Items')}</h4>${o.items.length ? '' : `<p class="mute small">${L('No product selected — see the message.')}</p>`}<table class="tbl">${o.items.map(i => `<tr><td>${i.qty} ×</td><td>${esc(i.name)}<div class="small mute">${esc(i.sku)}${i.color ? ' · ' + esc(i.color) : ''}</div></td><td class="ta-r">${money(i.lineTotal)}</td></tr>`).join('')}<tr><td></td><td><b>${L('Subtotal')}</b></td><td class="ta-r"><b>${o.subtotal == null || !o.items.length ? L('To quote') : usd(o.subtotal)}</b></td></tr></table>
   <h4 style="margin-top:16px">${L('Invoice')}</h4>${inv ? `<p><b>${esc(inv.number)}</b> · ${usd(inv.total)}${inv.data.deposit && inv.data.deposit < inv.total ? `<br>${L('Prepayment')}: ${usd(inv.data.deposit)}` : ''}</p>
-  <div class="qk"><button class="btn sm" type="button" data-msg="sms" data-t="invoice" data-id="${o.id}">${L('Send by SMS')}</button><button class="btn sm" type="button" data-msg="email" data-t="invoice" data-id="${o.id}">${L('Send by email')}</button><a class="btn sm ghost" href="${esc(invUrl(o))}" target="_blank" rel="noopener">${L('Open')}</a><button class="btn sm ghost" type="button" data-copy="${esc(invUrl(o))}">${L('Copy link')}</button><button class="btn sm ghost" type="button" data-inv="${o.id}">${L('Make a new one')}</button></div>`
-  : `<button class="btn sm" type="button" data-inv="${o.id}">${L('Make an invoice')}</button>`}</div>
+  <div class="qk"><button class="btn sm" type="button" data-msg="sms" data-t="invoice" data-id="${o.id}">${L('Send by SMS')}</button><button class="btn sm" type="button" ${D.customerMail ? `data-resend="${o.id}"` : `data-msg="email" data-t="invoice" data-id="${o.id}"`}>${L('Send by email')}</button><a class="btn sm ghost" href="${esc(invUrl(o))}" target="_blank" rel="noopener">${L('Open')}</a><button class="btn sm ghost" type="button" data-copy="${esc(invUrl(o))}">${L('Copy link')}</button><button class="btn sm ghost" type="button" data-inv="${o.id}">${L('Make a new one')}</button></div>`
+  : quickInvoice(o)}</div>
  <div><h4>${L('Status')}</h4><div class="seg2">${D.statuses.map(s => `<button type="button" data-st="${esc(s)}" data-id="${o.id}" aria-pressed="${s === o.status}">${esc(stName(s))}</button>`).join('')}</div>
   <h4 style="margin-top:14px">${L('Payment')}</h4><div class="seg2">${[['unpaid', 'Not paid'], ['deposit', 'Prepaid'], ['paid', 'Paid in full']].map(([k, t]) => `<button type="button" class="p-${k}" data-pay="${k}" data-id="${o.id}" aria-pressed="${k === o.payment}">${L(t)}</button>`).join('')}</div>
   <h4 style="margin-top:14px">${L('Note')}</h4><textarea id="oNote" placeholder="${L('For the team only (e.g. asked to call on Friday)')}">${esc(OR.note[o.id] || '')}</textarea><button class="btn sm" type="button" id="saveNote" data-id="${o.id}" style="margin-top:8px">${L('Save note')}</button>
   <h4 style="margin-top:14px">${L('History')}</h4><ul class="hist">${[...o.events].reverse().map(e => `<li><span class="small mute">${when(e.at)} · ${esc(e.by || '')}</span><br>${e.status ? `<b>${esc(stName(e.status))}</b> ` : ''}<span style="white-space:pre-wrap">${esc(e.note || '')}</span></li>`).join('')}</ul></div></div>`;
 }
 const orderOf = id => D.orders.find(o => o.id === +id);
-async function act(fn, msg) { try { await fn(); if (msg) toast(L(msg)); await refreshCounts(); redraw(); return true; } catch (x) { toast(L(x.message)); return false; } }
+async function act(fn, msg) { try { const r = await fn(); if (r && r.mailError) toast(`${L('Saved, but the email was not sent')}: ${L(r.mailError)}`); else if (r && r.mailed) toast(L('Saved. The email was sent to the customer.')); else if (msg) toast(L(msg)); await refreshCounts(); redraw(); return true; } catch (x) { toast(L(x.message)); return false; } }
 function bindRows() {
+  bindQuick();
+  $$('[data-resend]').forEach(b => b.onclick = async () => { b.disabled = true; if (!await act(() => api(`/api/admin/orders/${b.dataset.resend}/send`, { method: 'POST', body: {} }), 'The invoice was sent to the customer.')) b.disabled = false; });
   $$('[data-o]').forEach(b => b.onclick = () => { OR.open = OR.open === +b.dataset.o ? null : +b.dataset.o; redraw(); });
   $$('[data-pf]').forEach(b => b.onclick = () => { OR.pay = b.dataset.pf; redraw(); });
   $$('[data-call]').forEach(a => a.onclick = () => { act(() => api(`/api/admin/orders/${a.dataset.call}/contact`, { method: 'POST', body: { via: 'call' } }), 'The call is in the history.'); });
@@ -96,12 +134,23 @@ function bindRows() {
   $$('[data-inv]').forEach(b => b.onclick = () => invoiceForm(orderOf(b.dataset.inv)));
   $$('#ed [data-copy]').forEach(b => b.onclick = () => copyText(b.dataset.copy));
   const patch = (id, body) => act(() => api('/api/admin/orders/' + id, { method: 'PATCH', body }), 'Order updated.');
-  $$('[data-st]').forEach(b => b.onclick = () => patch(b.dataset.id, { status: b.dataset.st }));
-  $$('[data-pay]').forEach(b => b.onclick = () => {
+  $$('[data-st]').forEach(b => b.onclick = async () => {
+    const o = orderOf(b.dataset.id), body = { status: b.dataset.st };
+    if (body.status === 'Delivered' && o.status !== 'Delivered' && D.customerMail && (o.invoice || o.payment === 'paid')) {
+      const a = await ask(L('The order is finished?'), L(o.payment === 'paid' ? 'The customer gets a thank-you email.' : 'The customer gets the invoice for the rest of the amount.'), L('Yes, send the email'), L('Only change the status'));
+      if (!a) return; body.tell = a === 'yes';
+    }
+    patch(o.id, body);
+  });
+  $$('[data-pay]').forEach(b => b.onclick = async () => {
     const o = orderOf(b.dataset.id), body = { payment: b.dataset.pay };
     if (body.payment === 'deposit') {
       const v = prompt(L('How much did the customer pay, $?'), o.paid_amount || (o.invoice && o.invoice.data.deposit) || ''); if (v == null) return;
       body.paid_amount = Number(String(v).replace(/[$,\s]/g, '')); if (!(body.paid_amount > 0)) return toast(L('Enter the amount as a number.'));
+    }
+    if (body.payment !== 'unpaid' && body.payment !== o.payment && D.customerMail) {
+      const a = await ask(L('The money has arrived?'), L('The customer gets a thank-you email.'), L('Yes, send the email'), L('Only mark as paid'));
+      if (!a) return; body.tell = a === 'yes';
     }
     patch(o.id, body);
   });
@@ -145,37 +194,38 @@ function composer(o, via, tpl) {
 /* ---------- invoice ---------- */
 function invoiceForm(o) {
   const dm = $('#edm'), old = o.invoice && o.invoice.data;
-  const lines = old ? clone(old.lines) : o.items.length ? o.items.map(i => ({ name: i.name + (i.color ? ', ' + i.color : ''), qty: i.qty, price: i.unitPrice ?? '' })) : [{ name: o.customer.style ? `${o.customer.style} fence` : '', qty: 1, price: '' }];
-  let share = old && old.deposit && old.deposit < old.total ? 'own' : 'full';
+  const lines = old ? clone(old.lines) : o.items.length ? draftLines(o) : [{ name: o.customer.style ? `${o.customer.style} fence` : '', qty: 1, price: '' }];
+  let share = old && old.deposit && old.deposit < old.total ? 'own' : old ? 'full' : OR.share[o.id] || '20';
   const line = l => `<div class="il"><input data-f="name" maxlength="200" value="${esc(l.name)}" placeholder="${L('Product or service')}" aria-label="${L('Product or service')}"><input data-f="qty" type="number" min="0" step="any" value="${esc(l.qty)}" aria-label="${L('Quantity')}"><input data-f="price" type="number" min="0" step="0.01" value="${esc(l.price)}" placeholder="$" aria-label="${L('Price')}"><button type="button" class="q-x" aria-label="${L('Delete')}">×</button></div>`;
   const inp = (id, t, v = '', type = 'number') => `<label class="af">${L(t)}<input id="${id}" type="${type}"${type === 'number' ? ' min="0" step="0.01" placeholder="0"' : ' maxlength="300"'} value="${esc(v || '')}"></label>`;
   dm.innerHTML = `<div class="m-h"><h3>${L('Invoice')}: ${esc(o.customer.name)}</h3><button class="btn sm ghost" type="button" id="iX">${L('Close')}</button></div><div class="m-b cf">
    ${D.payInfo ? '' : `<p class="warn small">${L('The invoice does not say how to pay yet. Add it in "Invoices & email".')}</p>`}${old ? `<p class="note small">${L('The earlier invoice stops working when you create a new one.')}</p>` : ''}
    <div class="il il-h"><span>${L('Product or service')}</span><span>${L('Quantity')}</span><span>${L('Price')}, $</span><span></span></div><div id="iL">${lines.map(line).join('')}</div><button class="btn sm ghost" type="button" id="iAdd">+ ${L('Add line')}</button>
-   <div class="row3">${inp('iDel', 'Delivery, $', old && old.delivery)}${inp('iDis', 'Discount, $', old && old.discount)}${inp('iTax', 'Tax, $', old && old.tax)}</div>
+   <div class="row3">${inp('iDel', 'Delivery, $', old ? old.delivery : OR.del[o.id])}${inp('iDis', 'Discount, $', old && old.discount)}${inp('iTax', 'Tax, $', old && old.tax)}</div>
    ${inp('iAdr', 'Delivery address', old ? old.to.address : o.customer.zip ? 'ZIP ' + o.customer.zip : '', 'text')}
-   <div><b class="small">${L('To pay now')}</b><div class="filters" style="margin-top:6px">${[['full', 'Full amount'], ['50', '50%'], ['30', '30%'], ['own', 'Own amount']].map(([k, t]) => `<button class="chip" type="button" data-sh="${k}" aria-pressed="${k === share}">${L(t)}</button>`).join('')}<input id="iDep" type="number" min="0" step="0.01" placeholder="$" aria-label="${L('Own amount')}" value="${esc(share === 'own' ? old.deposit : '')}"${share === 'own' ? '' : ' hidden'}></div></div>
+   <div><b class="small">${L('To pay now')}</b><div class="filters" style="margin-top:6px">${[...SHARES, ['own', 'Own amount']].map(([k, t]) => `<button class="chip" type="button" data-sh="${k}" aria-pressed="${k === share}">${L(t)}</button>`).join('')}<input id="iDep" type="number" min="0" step="0.01" placeholder="$" aria-label="${L('Own amount')}" value="${esc(share === 'own' ? old.deposit : '')}"${share === 'own' ? '' : ' hidden'}></div></div>
    <div class="row2">${inp('iDue', 'Pay before', old && old.due, 'date')}${inp('iNote', 'Note for the customer', old && old.note, 'text')}</div>
-   <div class="isum" id="iSum" aria-live="polite"></div><span class="err" id="iErr" role="alert"></span><button class="btn" type="button" id="iOk">${L('Create invoice')}</button></div>`;
+   <div class="isum" id="iSum" aria-live="polite"></div><span class="err" id="iErr" role="alert"></span><div class="qk">${D.customerMail ? `<button class="btn" type="button" data-ok="1">${L('Send the invoice')}</button>` : ''}<button class="btn${D.customerMail ? ' ghost' : ''}" type="button" data-ok="">${L(D.customerMail ? 'Only create' : 'Create invoice')}</button></div></div>`;
   const v = id => Number($(id).value) || 0, r2 = n => Math.round(n * 100) / 100;
   const read = () => $$('#iL .il').map(r => ({ name: r.querySelector('[data-f=name]').value.trim(), qty: r.querySelector('[data-f=qty]').value, price: r.querySelector('[data-f=price]').value }));
   const total = () => r2(read().reduce((a, l) => a + r2(l.qty * l.price), 0) + v('#iDel') - v('#iDis') + v('#iTax'));
-  const dep = () => share === 'full' ? 0 : share === 'own' ? v('#iDep') : r2(total() * share / 100);
+  const dep = () => share === 'own' ? v('#iDep') : shareOf(total(), share);
   const sum = () => { $('#iSum').innerHTML = `<span>${L('Total')}: <b>${usd(total())}</b></span><span>${L('To pay now')}: <b>${usd(dep() || total())}</b></span>`; };
   sum(); dm.oninput = sum; $('#iX').onclick = () => dm.close();
   $('#iAdd').onclick = () => { $('#iL').insertAdjacentHTML('beforeend', line({ name: '', qty: 1, price: '' })); sum(); };
   $('#iL').onclick = e => { if (e.target.closest('.q-x')) { e.target.closest('.il').remove(); sum(); } };
   $$('[data-sh]').forEach(b => b.onclick = () => { share = b.dataset.sh; $$('[data-sh]').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#iDep').hidden = share !== 'own'; if (share === 'own') $('#iDep').focus(); sum(); });
-  $('#iOk').onclick = async () => {
+  const oks = $$('[data-ok]'), lock = x => oks.forEach(b => { b.disabled = x; });
+  oks.forEach(b => b.onclick = async () => {
     const err = m => { $('#iErr').textContent = L(m); }, list = read(); err('');
     if (list.some(l => l.price === '')) return err('Enter a price in every line (0 if it is free).');
     if (share === 'own' && !(dep() > 0 && dep() <= total())) return err('The prepayment must be more than zero and not more than the total.');
-    $('#iOk').disabled = true;
+    lock(true);
     try {
-      await api(`/api/admin/orders/${o.id}/invoice`, { method: 'POST', body: { lines: list, delivery: v('#iDel'), discount: v('#iDis'), tax: v('#iTax'), deposit: dep(), address: $('#iAdr').value, due: $('#iDue').value, note: $('#iNote').value } });
-      await refreshCounts(); OR.open = o.id; dm.close(); redraw(); invoiceReady(orderOf(o.id));
-    } catch (x) { err(x.message); $('#iOk').disabled = false; }
-  };
+      const r = await api(`/api/admin/orders/${o.id}/invoice`, { method: 'POST', body: { lines: list, delivery: v('#iDel'), discount: v('#iDis'), tax: v('#iTax'), deposit: dep(), address: $('#iAdr').value, due: $('#iDue').value, note: $('#iNote').value, send: !!b.dataset.ok } });
+      await afterInvoice(o.id, r);
+    } catch (x) { err(x.message); lock(false); }
+  });
   if (!dm.open) dm.showModal();
 }
 function invoiceReady(o) {
@@ -212,16 +262,22 @@ const CRM_SECTIONS = {
     title: 'Invoices & email', sub: 'Where new requests are sent and how customers pay.', load: async () => { D.crm = await api('/api/admin/crm'); },
     draw() {
       const s = D.crm, dis = ME.owner ? '' : ' disabled';
-      return `<div class="panel cf" style="max-width:720px"><h3>${L('Email about new requests')}</h3><p class="${s.mail ? 'note' : 'warn'} small">${s.mail ? L('Email is connected.') : L('Email is not connected yet: the RESEND_API_KEY key is missing in Railway. Requests are saved here anyway.')}</p>
-        <label class="af">${L('Send to')}<input id="cE" type="email" maxlength="160" value="${esc(s.notify_email || s.notify_to)}"${dis}></label>
-        <h3>${L('How to pay')}</h3><p class="mute small">${L('Customers see this text on the invoice. For example: Zelle, check or bank transfer.')}</p><textarea id="cP" rows="5" maxlength="2000" aria-label="${L('How to pay')}"${dis}>${esc(s.pay_info)}</textarea>
-        ${ME.owner ? `<div class="qk"><button class="btn sm" type="button" id="cS">${L('Save')}</button><button class="btn sm ghost" type="button" id="cT"${s.mail ? '' : ' disabled'}>${L('Send a test email')}</button></div>` : `<p class="note small">${L('Only the owner can change this.')}</p>`}</div>`;
+      const step = (n, x) => `<li>${L(x)}</li>`;
+      return `<div class="panel cf" style="max-width:760px"><h3>${L('Email')}</h3><p class="${s.mail ? 'note' : 'warn'} small">${L(s.gmail ? 'Gmail is connected. Customers and you get emails by themselves.' : s.customerMail ? 'Email is connected.' : s.mail ? 'Only your own notifications work. Connect Gmail to write to customers.' : 'Gmail is not connected yet, so emails are not sent. Requests are saved here anyway.')}</p>
+        <label class="af">${L('Send new requests to')}<input id="cE" type="email" maxlength="160" value="${esc(s.notify_email || s.notify_to)}"${dis}></label>
+        ${ME.owner ? `<details class="gm"${s.gmail ? '' : ' open'}><summary>${L('How to connect Gmail')}</summary><ol>${step(1, 'Open script.google.com while signed in to the Gmail that should send the emails. Press "New project".')}${step(2, 'Delete everything there, paste the code below and save (Ctrl+S or ⌘S).')}${step(3, 'Press Deploy → New deployment → the gear → Web app.')}${step(4, 'Set "Execute as: Me" and "Who has access: Anyone". Press Deploy and allow access.')}${step(5, 'Copy the Web app URL, paste it below, save and send a test email.')}</ol>
+        <div class="qk"><button class="btn sm ghost" type="button" id="cG">${L('Copy the code')}</button><a class="btn sm ghost" href="https://script.google.com/home" target="_blank" rel="noopener">${L('Open script.google.com')}</a></div><textarea rows="5" readonly class="mono small" aria-label="${L('Copy the code')}">${esc(s.gmail_script)}</textarea><p class="mute small">${L('Do not show this code to anyone: it has your private key.')}</p></details>
+        <label class="af">${L('Web app URL')}<input id="cU" maxlength="400" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(s.gmail_url)}"></label>` : ''}
+        <h3>${L('Online payment')}</h3><p class="${s.online && !s.onlineTest ? 'note' : 'warn'} small">${L(s.onlineTest ? 'Stripe is in test mode: no real money is taken.' : s.online ? 'Stripe is connected. The invoice has a Pay button.' : 'Stripe is not connected yet: the STRIPE_SECRET_KEY key is missing in Railway. The invoice shows the text below instead of the Pay button.')}</p>
+        <h3>${L('Other ways to pay')}</h3><p class="mute small">${L('Customers see this text on the invoice. For example: Zelle, check or bank transfer.')}</p><textarea id="cP" rows="4" maxlength="2000" aria-label="${L('Other ways to pay')}"${dis}>${esc(s.pay_info)}</textarea>
+        ${ME.owner ? `<div class="qk"><button class="btn sm" type="button" id="cS">${L('Save')}</button><button class="btn sm ghost" type="button" id="cT">${L('Send a test email')}</button></div>` : `<p class="note small">${L('Only the owner can change this.')}</p>`}</div>`;
     },
     bind() {
       if (!ME.owner) return;
-      const save = async () => { D.crm = await api('/api/admin/crm', { method: 'PUT', body: { notify_email: $('#cE').value, pay_info: $('#cP').value } }); };
+      const save = async () => { D.crm = await api('/api/admin/crm', { method: 'PUT', body: { notify_email: $('#cE').value, pay_info: $('#cP').value, gmail_url: $('#cU').value.trim() } }); };
       $('#cS').onclick = async () => { try { await save(); toast(L('Saved.')); redraw(); } catch (x) { toast(L(x.message)); } };
-      $('#cT').onclick = async () => { try { await save(); const r = await api('/api/admin/crm/test', { method: 'POST', body: {} }); toast(`${L('Test email sent to')} ${r.to}`); } catch (x) { toast(L(x.message)); } };
+      $('#cT').onclick = async () => { try { await save(); const r = await api('/api/admin/crm/test', { method: 'POST', body: {} }); toast(`${L('Test email sent to')} ${r.to}`); redraw(); } catch (x) { toast(L(x.message)); } };
+      $('#cG').onclick = () => copyText(D.crm.gmail_script);
     },
   },
 };
@@ -241,4 +297,11 @@ Object.assign(ADMIN_RU, {
   'Invoice is ready': 'Инвойс готов', 'Send it to the customer': 'Отправьте клиенту', 'Customers who wait for our answer. The longest wait is first.': 'Клиенты, которые ждут нашего ответа. Сверху те, кто ждёт дольше всех.', 'Customers to call or write back to.': 'Клиенты, которым нужно перезвонить или написать.', 'Orders on the way. The mark shows if they are paid.': 'Заказы на доставке. Метка показывает, оплачен ли заказ.', 'The mark shows who still has to pay.': 'Метка показывает, кто ещё должен оплатить.',
   'Where new requests are sent and how customers pay.': 'Куда приходят новые заявки и как клиенты платят.', 'Email about new requests': 'Письма о новых заявках', 'Email is connected.': 'Почта подключена.', 'Email is not connected yet: the RESEND_API_KEY key is missing in Railway. Requests are saved here anyway.': 'Почта ещё не подключена: в Railway нет ключа RESEND_API_KEY. Заявки всё равно сохраняются здесь.', 'Send to': 'Куда отправлять', 'How to pay': 'Как оплатить',
   'Customers see this text on the invoice. For example: Zelle, check or bank transfer.': 'Этот текст клиент видит в инвойсе. Например: Zelle, чек или банковский перевод.', 'Send a test email': 'Отправить тестовое письмо', 'Test email sent to': 'Тестовое письмо отправлено на', 'Only the owner can change this.': 'Это может менять только владелец.', 'Saved.': 'Сохранено.', 'Please enter a valid email.': 'Введите правильный email.', 'Email is not connected yet.': 'Почта ещё не подключена.',
+  'There is no price yet. Open the invoice and enter the products and prices.': 'Цены пока нет. Откройте инвойс и впишите товары и цены.', 'Free up to 100 miles. Farther: enter the price.': 'До 100 миль бесплатно. Дальше: впишите цену.', 'Send the invoice': 'Отправить инвойс', 'Edit': 'Редактировать', 'Only create': 'Только создать',
+  'The invoice was sent to the customer.': 'Инвойс отправлен клиенту.', 'Saved, but the email was not sent': 'Сохранено, но письмо не отправлено', 'Saved. The email was sent to the customer.': 'Сохранено. Письмо отправлено клиенту.',
+  'The order is finished?': 'Заказ завершён?', 'The customer gets a thank-you email.': 'Клиент получит письмо с благодарностью.', 'The customer gets the invoice for the rest of the amount.': 'Клиент получит инвойс на остаток суммы.', 'Yes, send the email': 'Да, отправить письмо', 'Only change the status': 'Только сменить статус', 'The money has arrived?': 'Деньги пришли?', 'Only mark as paid': 'Только отметить оплату',
+  'Gmail is connected. Customers and you get emails by themselves.': 'Gmail подключён. Письма вам и клиентам уходят сами.', 'Only your own notifications work. Connect Gmail to write to customers.': 'Работают только уведомления вам. Чтобы писать клиентам, подключите Gmail.', 'Gmail is not connected yet, so emails are not sent. Requests are saved here anyway.': 'Gmail ещё не подключён, поэтому письма не уходят. Заявки всё равно сохраняются здесь.',
+  'Send new requests to': 'Куда присылать новые заявки', 'How to connect Gmail': 'Как подключить Gmail', 'Open script.google.com while signed in to the Gmail that should send the emails. Press "New project".': 'Войдите в тот Gmail, с которого должны уходить письма, и откройте script.google.com. Нажмите «Новый проект» (New project).', 'Delete everything there, paste the code below and save (Ctrl+S or ⌘S).': 'Удалите всё, что там есть, вставьте код ниже и сохраните (⌘S или Ctrl+S).', 'Press Deploy → New deployment → the gear → Web app.': 'Нажмите «Начать развертывание» (Deploy) → «Новое развертывание» (New deployment) → шестерёнку → «Веб-приложение» (Web app).', 'Set "Execute as: Me" and "Who has access: Anyone". Press Deploy and allow access.': 'Выберите запуск «От моего имени» (Me) и доступ «Все» (Anyone). Нажмите Deploy и разрешите доступ.', 'Copy the Web app URL, paste it below, save and send a test email.': 'Скопируйте URL веб-приложения, вставьте его ниже, сохраните и отправьте тестовое письмо.',
+  'Copy the code': 'Скопировать код', 'Open script.google.com': 'Открыть script.google.com', 'Do not show this code to anyone: it has your private key.': 'Никому не показывайте этот код: в нём ваш личный ключ.', 'Web app URL': 'URL веб-приложения', 'Online payment': 'Оплата онлайн', 'Stripe is in test mode: no real money is taken.': 'Stripe в тестовом режиме: настоящие деньги не списываются.', 'Stripe is connected. The invoice has a Pay button.': 'Stripe подключён. В инвойсе есть кнопка оплаты.', 'Stripe is not connected yet: the STRIPE_SECRET_KEY key is missing in Railway. The invoice shows the text below instead of the Pay button.': 'Stripe ещё не подключён: в Railway нет ключа STRIPE_SECRET_KEY. Вместо кнопки оплаты клиент видит в инвойсе текст ниже.', 'Other ways to pay': 'Другие способы оплаты',
+  'Gmail did not answer. Check the script: access must be "Anyone".': 'Gmail не ответил. Проверьте скрипт: доступ должен быть «Все» (Anyone).', 'Make an invoice first.': 'Сначала сделайте инвойс.', 'The customer email looks wrong.': 'Похоже, в email клиента ошибка.', 'This invoice is already paid.': 'Этот инвойс уже оплачен.', 'The Gmail link must look like https://script.google.com/macros/s/…/exec': 'Ссылка Gmail должна выглядеть так: https://script.google.com/macros/s/…/exec', 'Email to customers is not connected yet.': 'Письма клиентам ещё не подключены.',
 });

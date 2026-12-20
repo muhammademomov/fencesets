@@ -103,9 +103,9 @@ test('CRM: contact, payment marks, invoice with prepayment, secret link, replace
   assert.equal((await post('/email', { subject: 's', text: 't' })).status, 409, 'email is not connected in tests');
   for (const bad of [{ lines: [] }, { lines: [{ name: 'x', qty: 1, price: 0 }] }, { lines: [{ name: 'x', qty: 1, price: 10 }], deposit: 11 }, { lines: [{ name: 'x', qty: 1, price: 10 }], discount: 11 }, { lines: [{ name: 'x', qty: -1, price: 10 }] }]) assert.equal((await post('/invoice', bad)).status, 400);
   await a('/api/admin/crm', { method: 'PUT', body: { notify_email: '', pay_info: 'Pay by check' } });
-  let r = await post('/invoice', { lines: [{ name: 'Fence <b>', qty: 3, price: 100.1 }], delivery: 50, discount: 0.3, tax: 10, deposit: 180 });
+  let r = await post('/invoice', { lines: [{ name: 'Fence <b>', qty: 3, price: 100.1 }], delivery: 50, discount: 0.3, tax: 10, deposit: 180, due: '2030-01-31' });
   assert.equal(r.status, 200); assert.equal(r.data.total, 360); assert.equal((await get(id)).status, 'Awaiting Payment');
-  const t1 = r.data.token; let v = await c('/api/invoice/' + t1); assert.equal(v.status, 200); assert.equal(v.data.balance, 360); assert.equal(v.data.pay, 'Pay by check'); assert.ok(!JSON.stringify(v.data).includes('admin@'));
+  const t1 = r.data.token; let v = await c('/api/invoice/' + t1); assert.equal(v.status, 200); assert.equal(v.data.balance, 360); assert.equal(v.data.pay, 'Pay by check'); assert.equal(v.data.payBefore, '2030-01-31'); assert.ok(!JSON.stringify(v.data).includes('admin@'));
   assert.equal((await a(P1, { method: 'PATCH', body: { payment: 'deposit' } })).status, 400);
   assert.equal((await a(P1, { method: 'PATCH', body: { payment: 'deposit', paid_amount: 180 } })).status, 200); assert.equal((await c('/api/invoice/' + t1)).data.balance, 180);
   await a(P1, { method: 'PATCH', body: { status: 'Delivered' } }); o = await get(id); assert.equal(o.payment, 'deposit', 'the payment mark stays when the status changes');
@@ -137,6 +137,46 @@ test('CRM email: the notification goes to the chosen address with the customer a
     assert.deepEqual([sent.to[0], sent.reply_to, sent.subject], ['team@test.local', 'buyer@test.local', 'a b']);
     ok = false; await assert.rejects(crm.mail({ to: 'x@y.z', subject: 's', text: 't' }), /bad key/);
   } finally { globalThis.fetch = real; delete process.env.RESEND_API_KEY; }
+});
+
+test('whole way of a customer: thank-you, invoice, online prepayment, delivery, final invoice, payment', async () => {
+  const a = client(), c = client(), real = globalThis.fetch, mails = [], sessions = new Map(); let mailOk = true;
+  const until = async f => { for (let i = 0; i < 100; i++) { const v = await f(); if (v) return v; await new Promise(r => setTimeout(r, 10)); } assert.fail('timeout: ' + f); };
+  globalThis.fetch = async (u, o = {}) => {
+    u = String(u);
+    if (u.startsWith('https://script.google.com/')) { const m = JSON.parse(o.body); if (!mailOk) return new Response('<html>'); mails.push(m); return new Response('{"ok":true}'); }
+    if (u.startsWith('https://api.stripe.com/v1/checkout/sessions')) {
+      if (o.method === 'POST') { const f = Object.fromEntries(new URLSearchParams(o.body)), key = o.headers['Idempotency-Key'], x = [...sessions.values()].find(y => y.key === key) || { id: 'cs_' + (sessions.size + 1), key, f, url: 'https://checkout.stripe.com/c/pay/x', status: 'open', payment_status: 'unpaid', amount_total: +f['line_items[0][price_data][unit_amount]'] }; sessions.set(x.id, x); return new Response(JSON.stringify(x)); }
+      return new Response(JSON.stringify(sessions.get(u.split('/').pop())));
+    }
+    return real(u, o);
+  };
+  (await import('../server/server.mjs')).LIMIT.clear(); // the tests above used up the requests allowed in 10 minutes
+  process.env.STRIPE_SECRET_KEY = 'sk_test_x';
+  try {
+    await a('/api/auth/login', { method: 'POST', body: { email: 'admin@test.local', password: 'admin-pass-123' } });
+    const put = gmail_url => a('/api/admin/crm', { method: 'PUT', body: { notify_email: 'team@test.local', pay_info: '', gmail_url } });
+    assert.equal((await put('https://evil.example/macros/s/x/exec')).status, 400);
+    const set = (await put('https://script.google.com/macros/s/AbC-1/exec')).data; assert.ok(set.gmail && set.customerMail);
+    const { ref } = (await c('/api/orders', { method: 'POST', body: { customer: { ...customer, first_name: 'Ann <a href=http://x.y>', length_ft: 60 }, items: [{ sku: 'USG-LBP-6', qty: 10, color: 'Teak' }] } })).data; assert.ok(ref);
+    const thanks = await until(() => mails.find(m => m.to === customer.email)); assert.match(thanks.subject, /We received your request/); assert.match(thanks.text, /within 100 miles/); assert.ok(!/href=http:/.test(thanks.html) && !/http:\/\/x/.test(thanks.text)); assert.ok(set.gmail_script.includes(thanks.key));
+    assert.ok(await until(() => mails.find(m => m.to === 'team@test.local' && m.subject.startsWith('New request'))));
+    const find = async () => (await a('/api/admin/orders')).data.orders.find(o => o.ref === ref), id = (await find()).id, P1 = '/api/admin/orders/' + id;
+    const made = (await a(P1 + '/invoice', { method: 'POST', body: { lines: [{ name: 'Kit', qty: 10, price: 100 }], deposit: 200, send: true } })).data; assert.equal(made.mailed, true);
+    let last = mails.at(-1); assert.match(last.text, /Prepayment due now: \$200\.00/); assert.ok(last.text.includes('invoice.html#' + made.token)); assert.match(last.text, /60 ft/);
+    const inv = async q => (await c('/api/invoice/' + made.token + (q || ''))).data, pay = () => c(`/api/invoice/${made.token}/pay`, { method: 'POST', body: {} });
+    { const v = await inv(); assert.equal(v.due, 200); assert.equal(v.payBefore, ''); } assert.equal((await pay()).data.url, 'https://checkout.stripe.com/c/pay/x'); await pay(); assert.equal(sessions.size, 1, 'a second click opens the same payment');
+    let x = [...sessions.values()][0]; assert.equal(x.amount_total, 20000); assert.equal((await inv('?paid=1')).paid, 0, 'coming back without paying changes nothing');
+    Object.assign(x, { status: 'complete', payment_status: 'unpaid' }); assert.equal((await inv('?paid=1')).processing, true); assert.equal((await pay()).status, 409, 'no second payment while the bank works');
+    x.payment_status = 'paid'; await Promise.all([inv('?paid=1'), inv('?paid=1'), inv('?paid=1')]);
+    let o = await find(); assert.deepEqual([o.payment, o.paid_amount, o.status], ['deposit', 200, 'Delivery']); assert.equal(mails.filter(m => /prepayment!/.test(m.text)).length, 1, 'one thank-you');
+    const r = await a(P1, { method: 'PATCH', body: { status: 'Delivered', tell: true } }); assert.equal(r.data.mailed, true); assert.match(mails.at(-1).subject, /Final invoice/); assert.match(mails.at(-1).text, /Amount due: \$800\.00/);
+    await pay(); x = [...sessions.values()][1]; assert.equal(x.amount_total, 80000); Object.assign(x, { status: 'complete', payment_status: 'paid' }); assert.equal((await inv('?paid=1')).balance, 0);
+    o = await find(); assert.deepEqual([o.payment, o.paid_amount, o.status], ['paid', 1000, 'Delivered']); assert.ok(mails.some(m => /Stay with us/.test(m.text))); assert.equal((await pay()).status, 409);
+    mailOk = false; const f = await a(P1, { method: 'PATCH', body: { payment: 'paid', tell: true } }); assert.equal(f.status, 200); assert.equal(f.data.mailed, false, 'saved even when the letter fails'); mailOk = true;
+    const n = mails.length; for (let i = 0; i < 4; i++) await c('/api/orders', { method: 'POST', body: { customer: { ...customer, email: 'many@test.local', length_ft: 5 }, items: [] } });
+    await until(() => mails.filter(m => m.to === 'team@test.local').length >= 4); await new Promise(r => setTimeout(r, 30)); assert.ok(mails.slice(n).filter(m => m.to === 'many@test.local').length <= 3);
+  } finally { globalThis.fetch = real; delete process.env.STRIPE_SECRET_KEY; await a('/api/admin/crm', { method: 'PUT', body: { gmail_url: '' } }); }
 });
 
 test('static: serves site, blocks traversal and dotfiles', async () => {

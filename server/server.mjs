@@ -8,6 +8,7 @@
 //   RESEND_API_KEY                 optional: turns on email notifications via Resend
 //   NOTIFY_EMAIL                   optional: where they go (the address from Admin → Invoices & email comes first, the owner's email last)
 //   NOTIFY_FROM                    optional: sender on a domain confirmed in Resend; needed to email customers
+//   STRIPE_SECRET_KEY              optional: the "Pay" button on invoices (Stripe Checkout)
 //   COOKIE_SECURE=1                set when served over HTTPS
 //   HOST (default 127.0.0.1)       set HOST=0.0.0.0 on a hosting platform
 //   CATALOG_GZ_B64                 private price list for hosting (gzip+base64 of catalog/catalog.json)
@@ -109,7 +110,7 @@ CREATE TABLE IF NOT EXISTS content_history(id INTEGER PRIMARY KEY, key TEXT NOT 
 CREATE TABLE IF NOT EXISTS media(id INTEGER PRIMARY KEY, file TEXT UNIQUE NOT NULL, name TEXT, mime TEXT NOT NULL, size INTEGER NOT NULL, at TEXT NOT NULL, by TEXT);
 CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY, at TEXT NOT NULL, by TEXT, action TEXT NOT NULL, detail TEXT);`);
 const logActivity = (by, action, detail = '') => db.prepare('INSERT INTO activity(at,by,action,detail) VALUES(?,?,?,?)').run(new Date().toISOString(), by || null, action, String(detail).slice(0, 500));
-const CRM = createCrm(db, logActivity);
+const CRM = createCrm(db, logActivity, { base: BASE, site: () => getKey('site') });
 
 // ---------- editable content ----------
 // Every key is stored whole; a missing key means "use the default from site/content.js / site/catalog.js".
@@ -324,7 +325,7 @@ const allPrices = () => [...ITEMS.keys()].map(priceRow);
 const retailPrices = () => Object.fromEntries(allPrices().filter(r => r.retail != null).map(r => [r.sku, r.retail])); // what every visitor may see
 
 // ---------- helpers ----------
-const LIMIT = new Map();
+export const LIMIT = new Map();
 function rateLimited(ip, key, max = 20, windowMs = 10 * 60 * 1000) {
   const k = ip + '|' + key, t = Date.now(), a = (LIMIT.get(k) || []).filter(x => t - x < windowMs);
   a.push(t); LIMIT.set(k, a); return a.length > max;
@@ -478,6 +479,7 @@ async function api(req, res, url) {
        customer.length_ft && `Fence length: ${customer.length_ft} ft`, customer.style && `Style: ${customer.style}`, customer.photos && `Yard photos: ${customer.photos.length}`].filter(Boolean).map(x => x + '\n').join('') +
       `${customer.notes ? customer.notes + '\n' : ''}\n` +
       items.map(i => `${i.qty} × ${i.sku} ${i.name}${i.color ? ' — ' + i.color : ''}`).join('\n') + `\n\nSubtotal: ${subtotal == null ? 'to be quoted' : '$' + subtotal.toFixed(2)}\n\nOpen it in the admin panel: ${BASE}admin.html#status-new`, { type: 'order', ref }, customer.email);
+    CRM.confirm(Number(r.lastInsertRowid)).catch(e => console.error('confirmation failed:', e.message)); // "Thank you" to the customer
     return send(res, 201, { ref, status: 'New Request', subtotal, items });
   }
 
@@ -494,7 +496,9 @@ async function api(req, res, url) {
   }
 
   const inv = p.match(/^\/api\/invoice\/([a-f0-9]{40})$/);
-  if (inv && m === 'GET') { if (rateLimited(ip, 'invoice', 300)) return fail(res, 429, 'Too many requests. Please try again later.'); return send(res, 200, CRM.publicInvoice(inv[1])); }
+  if (inv && m === 'GET') { if (rateLimited(ip, 'invoice', 300)) return fail(res, 429, 'Too many requests. Please try again later.'); return send(res, 200, await CRM.publicInvoice(inv[1], url.searchParams.get('paid') === '1')); }
+  const pay = p.match(/^\/api\/invoice\/([a-f0-9]{40})\/pay$/);
+  if (pay && m === 'POST') { if (rateLimited(ip, 'pay', 60)) return fail(res, 429, 'Too many requests. Please try again later.'); await body(req); return send(res, 200, await CRM.startPayment(pay[1])); }
 
   if (p === '/api/my/orders' && m === 'GET') {
     if (!user) return fail(res, 401, 'Please sign in.');
@@ -748,6 +752,8 @@ export const server = http.createServer(async (req, res) => {
     console.error(e); fail(res, 500, 'Server error. Please try again.');
   }
 });
+
+setInterval(() => CRM.checkPayments().catch(e => console.error('payment check failed:', e.message)), 60000).unref();
 
 if (process.argv[1] === fileURLToPath(import.meta.url))
   server.listen(PORT, process.env.HOST || '127.0.0.1', () => console.log(`FenceSets running on http://localhost:${PORT}`));
