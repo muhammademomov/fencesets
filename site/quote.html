@@ -217,9 +217,9 @@ $('#req').onsubmit=async e=>{e.preventDefault();const er=$('#rErr');er.textConte
   const ls=lines(),r=await api('/api/orders',{method:'POST',body:{customer:{...c,zip:S.zip,install:S.install,timeline:S.when,length_ft:S.len===''?null:+S.len,style:S.style?'':S.unsure?'Not sure yet — help me choose':''},
    items:ls.map(l=>({sku:l.sku,qty:l.qty,color:l.color})),photos:S.photos}});
   track('quote_request',{ref:r.ref,sku:ls[0]&&ls[0].sku});
-  $('#wiz').hidden=true;$('#done').hidden=false;
-  $('#done').innerHTML=`<div class="card pad" style="max-width:720px"><div class="eyebrow">Request received</div><h2>Thank you, ${esc(c.first_name)}!</h2>
-   <p class="mute" style="margin-top:12px">Your reference is <b>${esc(r.ref)}</b>. We will call you at <b>${esc(c.phone)}</b> or write to <b>${esc(c.email)}</b> within 1 business day. ${md(T('quote.thanks'),true)}</p>
+  $('#wiz').hidden=true;$('#done').hidden=false;document.querySelectorAll('[data-t="quote.title"],[data-t="quote.intro"]').forEach(x=>{x.hidden=true});
+  $('#done').innerHTML=`<div class="card pad" style="max-width:720px"><div class="eyebrow">Request received</div><h1 style="font-size:clamp(32px,4vw,46px)">Thank you, ${esc(c.first_name)}!</h1>
+   <p class="mute" style="margin-top:12px">Your request number is <b>${esc(r.ref)}</b>. We will call you at <b>${esc(c.phone)}</b> or write to <b>${esc(c.email)}</b> within 1 business day. ${md(T('quote.thanks'),true)}</p>
    ${ls.length?`<div style="margin-top:16px">${ls.map(l=>`<div class="row"><span>${l.qty} × ${esc(l.name)}${l.color?' · '+esc(l.color):''}</span><span>${Prices.of(l.sku)?usd(Prices.of(l.sku).value*l.qty):''}</span></div>`).join('')}${total()!=null?`<div class="row total"><span>Estimate</span><span>≈ ${usd(total())}</span></div>`:''}</div>`:''}
    <div class="cta"><a class="btn ghost" href="index.html">Back to Home</a> <a class="btn ghost" href="work.html">See our work</a></div></div>`;
   scrollTo(0,0);

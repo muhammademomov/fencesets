@@ -359,8 +359,8 @@ const approvedContractor = u => u && u.role === 'contractor' && u.status === 'ap
 const isAdmin = u => u && (u.role === 'admin' || u.role === 'staff'); // team member: owner or staff
 const isOwner = u => u && u.role === 'admin';
 const teamUser = u => ({ id: u.id, role: u.role, email: u.email, name: [u.first_name, u.last_name].filter(Boolean).join(' '), status: u.status, created_at: u.created_at });
-function makeRef() { const d = new Date(), p = n => String(n).padStart(2, '0');
-  return `FS-${String(d.getFullYear()).slice(2)}${p(d.getMonth() + 1)}${p(d.getDate())}-${randomBytes(3).toString('hex').toUpperCase()}`; }
+// Short request number that is easy to say on the phone: FS-1001, FS-1002… Requests made before this keep their long number.
+const makeRef = () => `FS-${1001 + db.prepare('SELECT COALESCE(MAX(id),0) AS n FROM orders').get().n}`;
 
 async function notify(subject, text, data, replyTo) {
   try { if (process.env.NOTIFY_WEBHOOK_URL) await fetch(process.env.NOTIFY_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subject, text, ...data }) }); }

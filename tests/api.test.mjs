@@ -39,7 +39,7 @@ test('public site files contain no contractor prices', () => {
 test('DIY order request: saved as New Request, priced at retail (or unpriced), validated', async () => {
   const c = client();
   let r = await c('/api/orders', { method: 'POST', body: { customer, items: [{ sku: 'USG-LBP-6', qty: 10, color: 'Teak' }] } });
-  assert.equal(r.status, 201); assert.match(r.data.ref, /^FS-\d{6}-[0-9A-F]{6}$/); assert.equal(r.data.status, 'New Request');
+  assert.equal(r.status, 201); assert.match(r.data.ref, /^FS-1\d{3}$/); assert.equal(r.data.status, 'New Request');
   const rp = cat.retail?.['USG-LBP-6']; assert.equal(r.data.subtotal, rp != null ? Math.round(rp * 10 * 100) / 100 : null);
   r = await c('/api/orders', { method: 'POST', body: { customer, items: [{ sku: 'USG-LBP-6', qty: 1, color: 'Grey' }] } });
   assert.equal(r.status, 400, 'invented color rejected');
