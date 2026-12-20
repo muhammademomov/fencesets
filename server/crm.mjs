@@ -71,7 +71,7 @@ function doPost(e) {
     const options = { name: 'FenceSets' };
     if (d.html) options.htmlBody = d.html;
     if (d.replyTo) options.replyTo = d.replyTo;
-    GmailApp.sendEmail(d.to, d.subject, d.text, options);
+    MailApp.sendEmail(d.to, d.subject, d.text, options);
     return answer({ ok: true });
   } catch (err) { return answer({ error: String(err.message || err) }); }
 }
