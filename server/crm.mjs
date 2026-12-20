@@ -76,13 +76,24 @@ function doPost(e) {
   } catch (err) { return answer({ error: String(err.message || err) }); }
 }
 `;
+  // Google answered with a page instead of our script: say what exactly is wrong there.
+  function gmailPage(r, body) {
+    const page = body.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+    console.error('Gmail script:', r.status, page.slice(0, 300));
+    if (/doPost/.test(page)) bad('The deployed script is empty or old. Save the code in Google and make a new deployment.', 502);
+    if (/^https:\/\/accounts\.google\.com\//.test(r.url) || r.status === 401 || r.status === 403) bad('Google does not let the website in. In the deployment set "Who has access: Anyone".', 502);
+    if (r.status === 404) bad('Google does not find this script. Copy the Web app URL from the deployment again.', 502);
+    bad(`The email was not sent: Google ${r.status}. ${page.slice(0, 200)}`, 502);
+  }
   async function mail({ to, subject, text, html, replyTo }) {
     if (!mailOn()) bad('Email is not connected yet.', 409);
     subject = subject.replace(/[\r\n]+/g, ' ');
     if (gmailOn()) {
-      let d;
-      try { const r = await fetch(setting('gmail_url'), { method: 'POST', signal: AbortSignal.timeout(30000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: setting('gmail_secret'), to, subject, text, html, replyTo }) }); d = JSON.parse(await r.text()); }
-      catch { bad('Gmail did not answer. Check the script: access must be "Anyone".', 502); }
+      let r, body, d;
+      try { r = await fetch(setting('gmail_url'), { method: 'POST', signal: AbortSignal.timeout(30000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: setting('gmail_secret'), to, subject, text, html, replyTo }) }); body = await r.text(); }
+      catch (e) { console.error('Gmail script:', e.name, e.cause?.code || ''); bad('Google did not answer in 30 seconds. Please try again.', 502); }
+      try { d = JSON.parse(body); } catch { gmailPage(r, body); }
+      if (d?.error === 'wrong key') bad('The code in the Google script is not the code from this page. Copy the code again, save it there and make a new deployment.', 502);
       if (!d?.ok) bad(`The email was not sent: ${str(d?.error, 300) || 'Gmail error'}`, 502);
       return;
     }

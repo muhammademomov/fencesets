@@ -205,6 +205,21 @@ test('the owner edits letters, quick messages and the invoice page', async () =>
   } finally { globalThis.fetch = real; await a('/api/admin/crm', { method: 'PUT', body: { gmail_url: '' } }); }
 });
 
+test('a wrong Gmail connection says exactly what is wrong', async () => {
+  const a = client(), real = globalThis.fetch; let answer;
+  globalThis.fetch = async (u, o) => String(u).startsWith('https://script.google.com/') ? answer() : real(u, o);
+  const page = (status, text, url) => () => { const r = new Response(`<html><style>a{}</style><body><div>${text}</div></body></html>`, { status }); if (url) Object.defineProperty(r, 'url', { value: url }); return r; };
+  try {
+    await a('/api/auth/login', { method: 'POST', body: { email: 'admin@test.local', password: 'admin-pass-123' } });
+    await a('/api/admin/crm', { method: 'PUT', body: { notify_email: 'team@test.local', gmail_url: 'https://script.google.com/macros/s/AbC-1/exec' } });
+    for (const [f, want] of [[page(200, 'Script function not found: doPost'), /empty or old/], [page(200, 'Sign in', 'https://accounts.google.com/v3/signin'), /does not let/], [page(403, 'No'), /does not let/], [page(404, 'No'), /does not find/], [page(200, 'Strange thing'), /Google 200\. Strange thing/],
+      [() => new Response('{"error":"wrong key"}'), /not the code from this page/], [() => new Response('{"error":"Daily limit"}'), /Daily limit/], [() => { throw new TypeError('net'); }, /did not answer/]]) {
+      answer = f; const r = await a('/api/admin/crm/test', { method: 'POST', body: {} }); assert.equal(r.status, 502); assert.match(r.data.error, want);
+    }
+    answer = () => new Response('{"ok":true}'); assert.equal((await a('/api/admin/crm/test', { method: 'POST', body: {} })).data.to, 'team@test.local');
+  } finally { globalThis.fetch = real; await a('/api/admin/crm', { method: 'PUT', body: { gmail_url: '' } }); }
+});
+
 test('static: serves site, blocks traversal and dotfiles', async () => {
   assert.equal((await fetch(base + '/')).status, 200);
   assert.equal((await fetch(base + '/../catalog/catalog.json')).status, 404);

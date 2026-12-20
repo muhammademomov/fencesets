@@ -125,8 +125,9 @@ function clientPage(o) {
      ${(inv && inv.data.to.address) || c.zip ? `<li><div><b>${esc((inv && inv.data.to.address) || 'ZIP ' + c.zip)}</b><span class="mute small">${L('Delivery address')}</span></div></li>` : ''}</ul></section>
   </div>`;
 }
+const mailText = m => { const p = 'The email was not sent: '; return m.startsWith(p) ? `${L('The email was not sent')}: ${m.slice(p.length)}` : L(m); };
 const orderOf = id => D.orders.find(o => o.id === +id);
-async function act(fn, msg) { try { const r = await fn(); if (r && r.mailError) toast(`${L('Saved, but the email was not sent')}: ${L(r.mailError)}`); else if (r && r.mailed) toast(L('Saved. The email was sent to the customer.')); else if (msg) toast(L(msg)); await refreshCounts(); redraw(); return true; } catch (x) { toast(L(x.message)); return false; } }
+async function act(fn, msg) { try { const r = await fn(); if (r && r.mailError) toast(`${L('Saved, but the email was not sent')}: ${mailText(r.mailError)}`); else if (r && r.mailed) toast(L('Saved. The email was sent to the customer.')); else if (msg) toast(L(msg)); await refreshCounts(); redraw(); return true; } catch (x) { toast(L(x.message)); return false; } }
 function bindRows() {
   $$('[data-view]').forEach(b => b.onclick = e => { e.preventDefault(); invoiceView(orderOf(b.dataset.view)); });
   $$('[data-tab]').forEach(b => b.onclick = () => { OR.tab = b.dataset.tab; redraw(); });
@@ -244,7 +245,7 @@ function invoiceView(o) {
   const b = $('#rE'); if (b) b.onclick = async () => {
     b.disabled = true; let r; $('#rP').textContent = L('Sending…');
     try { r = await api(`/api/admin/orders/${o.id}/send`, { method: 'POST', body: {} }); } catch (x) { r = { mailError: x.message }; }
-    const bad = !!r.mailError; $('#rP').textContent = bad ? `${L('The email was not sent')}. ${L(r.mailError || '')}` : `✓ ${L('The invoice was sent to')} ${c.email}`;
+    const bad = !!r.mailError; $('#rP').textContent = bad ? mailText(r.mailError) : `✓ ${L('The invoice was sent to')} ${c.email}`;
     $('#rP').className = bad ? 'warn small' : 'note small'; b.textContent = L(bad ? 'Send by email' : 'Send again'); b.disabled = false; refreshCounts().catch(() => {});
   };
   if (!dm.open) dm.showModal(); dm.scrollTop = 0;
@@ -351,13 +352,17 @@ const CRM_SECTIONS = {
         <label class="af">${L('Web app URL')}<input id="cU" maxlength="400" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(s.gmail_url)}"></label>` : ''}
         <h3>${L('Online payment')}</h3><p class="${s.online && !s.onlineTest ? 'note' : 'warn'} small">${L(s.onlineTest ? 'Stripe is in test mode: no real money is taken.' : s.online ? 'Stripe is connected. The invoice has a Pay button.' : 'Stripe is not connected yet: the STRIPE_SECRET_KEY key is missing in Railway. The invoice shows the text below instead of the Pay button.')}</p>
         <h3>${L('Other ways to pay')}</h3><p class="mute small">${L('Customers see this text on the invoice. For example: Zelle, check or bank transfer.')}</p><textarea id="cP" rows="4" maxlength="2000" aria-label="${L('Other ways to pay')}"${dis}>${esc(s.pay_info)}</textarea>
-        ${ME.owner ? `<div class="qk"><button class="btn sm" type="button" id="cS">${L('Save')}</button><button class="btn sm ghost" type="button" id="cT">${L('Send a test email')}</button></div>` : `<p class="note small">${L('Only the owner can change this.')}</p>`}</div>`;
+        ${ME.owner ? `<div class="qk"><button class="btn sm" type="button" id="cS">${L('Save')}</button><button class="btn sm ghost" type="button" id="cT">${L('Send a test email')}</button></div><p class="small" id="cR" role="status" hidden></p>` : `<p class="note small">${L('Only the owner can change this.')}</p>`}</div>`;
     },
     bind() {
       if (!ME.owner) return;
       const save = async () => { D.crm = await api('/api/admin/crm', { method: 'PUT', body: { notify_email: $('#cE').value, pay_info: $('#cP').value, gmail_url: $('#cU').value.trim() } }); };
       $('#cS').onclick = async () => { try { await save(); toast(L('Saved.')); redraw(); } catch (x) { toast(L(x.message)); } };
-      $('#cT').onclick = async () => { try { await save(); const r = await api('/api/admin/crm/test', { method: 'POST', body: {} }); toast(`${L('Test email sent to')} ${r.to}`); redraw(); } catch (x) { toast(L(x.message)); } };
+      const say = (x, good) => { const p = $('#cR'); if (p) { p.hidden = false; p.className = (good ? 'note' : 'warn') + ' small'; p.textContent = x; } }; // stays on the screen
+      $('#cT').onclick = async e => {
+        const b = e.currentTarget; b.disabled = true; say(L('Sending…'), true);
+        try { await save(); const r = await api('/api/admin/crm/test', { method: 'POST', body: {} }); redraw(); say(`✓ ${L('Test email sent to')} ${r.to}. ${L('Look in the inbox and in Spam.')}`, true); } catch (x) { say(mailText(x.message)); b.disabled = false; }
+      };
       $('#cG').onclick = () => copyText(D.crm.gmail_script);
     },
   },
@@ -396,4 +401,6 @@ Object.assign(ADMIN_RU, {
   'Customer name': 'Имя клиента', 'Request number': 'Номер заявки', 'Our phone': 'Наш телефон', 'Invoice number': 'Номер инвойса', 'Balance after the prepayment': 'Остаток после предоплаты', 'Insert from the request': 'Вставить из заявки', 'Words in braces, like {name}, are replaced with the data of the customer. Customers are in the USA: write in English.': 'Слова в скобках, например {name}, заменяются данными клиента. Клиенты в США, поэтому пишите на английском.',
   'Return the standard text': 'Вернуть стандартный текст', 'The standard text is back. Press Save.': 'Стандартный текст возвращён. Нажмите «Сохранить».', 'This is how the customer sees it. The name and sums are invented.': 'Так это увидит клиент. Имя и суммы выдуманы.', 'The text about how to pay (Zelle, check, bank transfer) is in': 'Текст о том, как платить (Zelle, чек, перевод), находится в разделе',
   'This field cannot be empty.': 'Это поле не может быть пустым.', 'This text is too long.': 'Этот текст слишком длинный.', 'This word in braces does not work here:': 'Это слово в скобках здесь не работает:',
+  'Look in the inbox and in Spam.': 'Посмотрите во «Входящих» и в «Спаме».', 'Google did not answer in 30 seconds. Please try again.': 'Google не ответил за 30 секунд. Попробуйте ещё раз.', 'The code in the Google script is not the code from this page. Copy the code again, save it there and make a new deployment.': 'Код в скрипте Google не совпадает с кодом на этой странице. Скопируйте код заново, сохраните его там и сделайте новое развертывание.',
+  'The deployed script is empty or old. Save the code in Google and make a new deployment.': 'Развёрнут пустой или старый скрипт. Сохраните код в Google и сделайте новое развертывание.', 'Google does not let the website in. In the deployment set "Who has access: Anyone".': 'Google не пускает сайт. В развертывании выберите «У кого есть доступ»: «Все».', 'Google does not find this script. Copy the Web app URL from the deployment again.': 'Google не находит этот скрипт. Скопируйте URL веб-приложения из развертывания заново.',
 });
