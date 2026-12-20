@@ -220,6 +220,17 @@ test('a wrong Gmail connection says exactly what is wrong', async () => {
   } finally { globalThis.fetch = real; await a('/api/admin/crm', { method: 'PUT', body: { gmail_url: '' } }); }
 });
 
+test('the team fixes a wrong customer email', async () => {
+  const a = client();
+  await a('/api/auth/login', { method: 'POST', body: { email: 'admin@test.local', password: 'admin-pass-123' } });
+  const o = (await a('/api/admin/orders')).data.orders[0];
+  assert.equal((await a(`/api/admin/orders/${o.id}`, { method: 'PATCH', body: { email: 'not an email' } })).status, 400);
+  assert.equal((await a(`/api/admin/orders/${o.id}`, { method: 'PATCH', body: { email: ' Fixed.Person@Example.com ' } })).status, 200);
+  const n = (await a('/api/admin/orders')).data.orders.find(x => x.id === o.id);
+  assert.equal(n.customer.email, 'fixed.person@example.com'); assert.equal(n.customer.name, o.customer.name);
+  assert.ok(n.events.some(e => e.note === `Email changed: ${o.customer.email} → fixed.person@example.com`));
+});
+
 test('static: serves site, blocks traversal and dotfiles', async () => {
   assert.equal((await fetch(base + '/')).status, 200);
   assert.equal((await fetch(base + '/../catalog/catalog.json')).status, 404);

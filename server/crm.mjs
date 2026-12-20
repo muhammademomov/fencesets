@@ -281,6 +281,15 @@ function doPost(e) {
       db.prepare('UPDATE orders SET payment=?, paid_amount=?, status=?, updated_at=? WHERE id=?').run(payment, amount, next || cur, now(), o.id);
       event(o.id, next, payment === 'paid' ? 'Payment: paid in full' : payment === 'deposit' ? `Payment: prepayment received $${amount.toFixed(2)}` : 'Payment: not paid', by);
     }
+    const email = str(b.email, 200).toLowerCase();
+    if (b.email !== undefined) { // the team fixes a mistake in the customer's email
+      if (!isEmail(email)) bad('Please enter a valid email.');
+      const c = JSON.parse(o.customer), old = c.email || '';
+      if (email !== old.toLowerCase()) {
+        db.prepare('UPDATE orders SET customer=?, updated_at=? WHERE id=?').run(JSON.stringify({ ...c, email }), now(), o.id);
+        event(o.id, null, `Email changed: ${old || '—'} → ${email}`, by); logActivity(by, 'order.email', `${o.ref}: ${old} → ${email}`);
+      }
+    }
     if (status || note || payment) logActivity(by, 'order.update', `${o.ref}${status ? ' → ' + status : ''}${payment ? ' · ' + payment : ''}`);
   }
   // We wrote to or called the customer: the waiting time starts again, and a new request goes to "Callback".

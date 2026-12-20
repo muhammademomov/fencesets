@@ -121,7 +121,7 @@ function clientPage(o) {
    <section class="card cl-c"><h3>${L('Documents and photos')}</h3>${docs.length ? `<ul class="docs">${docs.join('')}</ul>` : ''}${photos.length ? `<div class="o-ph">${photos.map(f => `<a href="/api/admin/order-photo/${esc(f)}" target="_blank" rel="noopener"><img src="/api/admin/order-photo/${esc(f)}" alt="${L('Yard photo')}" loading="lazy"></a>`).join('')}</div>` : ''}${docs.length || photos.length ? '' : `<p class="mute small">${L('Nothing here yet. The invoice and yard photos will be here.')}</p>`}
     <h3 style="margin-top:20px">${L('Note')}</h3><textarea id="oNote" aria-label="${L('Note')}" placeholder="${L('For the team only (e.g. asked to call on Friday)')}">${esc(OR.note[o.id] || '')}</textarea><button class="btn sm" type="button" id="saveNote" data-id="${o.id}">${L('Save note')}</button></section>
    <section class="card cl-c"><h3>${L('Contacts')}</h3><ul class="docs"><li><div><b>${esc(c.phone)}</b><span class="mute small">${L('Phone')}</span></div><div class="qk"><a class="btn sm ghost" href="tel:${esc(telNum(c.phone))}" data-call="${o.id}">${L('Call')}</a><button class="btn sm ghost" type="button" data-msg="sms" data-id="${o.id}">${L('SMS')}</button><button class="btn sm ghost" type="button" data-copy="${esc(c.phone)}">${L('Copy')}</button></div></li>
-     <li><div><b>${esc(c.email)}</b><span class="mute small">${L('Email')}</span></div><div class="qk"><button class="btn sm ghost" type="button" data-msg="email" data-id="${o.id}">${L('Email')}</button><button class="btn sm ghost" type="button" data-copy="${esc(c.email)}">${L('Copy')}</button></div></li>
+     <li><div><b>${esc(c.email)}</b><span class="mute small">${L('Email')}</span></div><div class="qk"><button class="btn sm ghost" type="button" data-msg="email" data-id="${o.id}">${L('Email')}</button><button class="btn sm ghost" type="button" data-copy="${esc(c.email)}">${L('Copy')}</button><button class="btn sm ghost" type="button" data-fixmail="${o.id}">${L('Fix')}</button></div></li>
      ${(inv && inv.data.to.address) || c.zip ? `<li><div><b>${esc((inv && inv.data.to.address) || 'ZIP ' + c.zip)}</b><span class="mute small">${L('Delivery address')}</span></div></li>` : ''}</ul></section>
   </div>`;
 }
@@ -136,6 +136,12 @@ function bindRows() {
   $$('#ed [data-msg]').forEach(b => b.onclick = () => composer(orderOf(b.dataset.id), b.dataset.msg, b.dataset.t));
   $$('[data-inv]').forEach(b => b.onclick = () => invoiceForm(orderOf(b.dataset.inv)));
   $$('#ed [data-copy]').forEach(b => b.onclick = () => copyText(b.dataset.copy));
+  $$('#ed [data-fixmail]').forEach(b => b.onclick = () => {
+    const o = orderOf(b.dataset.fixmail), v = prompt(L('The correct email of the customer:'), o.customer.email || ''); if (v == null) return;
+    const email = v.trim(); if (!email || email.toLowerCase() === String(o.customer.email || '').toLowerCase()) return;
+    if (!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email)) return toast(L('Please enter a valid email.'));
+    act(() => api('/api/admin/orders/' + o.id, { method: 'PATCH', body: { email } }), 'The email is fixed. Letters will go to the new address.');
+  });
   const patch = (id, body) => act(() => api('/api/admin/orders/' + id, { method: 'PATCH', body }), 'Order updated.');
   $$('[data-st]').forEach(b => b.onclick = async () => {
     const o = orderOf(b.dataset.id), body = { status: b.dataset.st };
@@ -403,4 +409,5 @@ Object.assign(ADMIN_RU, {
   'This field cannot be empty.': 'Это поле не может быть пустым.', 'This text is too long.': 'Этот текст слишком длинный.', 'This word in braces does not work here:': 'Это слово в скобках здесь не работает:',
   'Look in the inbox and in Spam.': 'Посмотрите во «Входящих» и в «Спаме».', 'Google did not answer in 30 seconds. Please try again.': 'Google не ответил за 30 секунд. Попробуйте ещё раз.', 'The code in the Google script is not the code from this page. Copy the code again, save it there and make a new deployment.': 'Код в скрипте Google не совпадает с кодом на этой странице. Скопируйте код заново, сохраните его там и сделайте новое развертывание.',
   'The deployed script is empty or old. Save the code in Google and make a new deployment.': 'Развёрнут пустой или старый скрипт. Сохраните код в Google и сделайте новое развертывание.', 'Google does not let the website in. In the deployment set "Who has access: Anyone".': 'Google не пускает сайт. В развертывании выберите «У кого есть доступ»: «Все».', 'Google does not find this script. Copy the Web app URL from the deployment again.': 'Google не находит этот скрипт. Скопируйте URL веб-приложения из развертывания заново.',
+  'Fix': 'Исправить', 'The correct email of the customer:': 'Правильный email клиента:', 'The email is fixed. Letters will go to the new address.': 'Email исправлен. Письма будут уходить на новый адрес.',
 });
