@@ -3,8 +3,8 @@
 'use strict';
 const CRM_ST = [['status-new', 'New Request', 'New'], ['status-callback', 'Callback', 'Callback'], ['status-payment', 'Awaiting Payment', 'Awaiting payment'],
   ['status-delivery', 'Delivery', 'Delivery'], ['status-delivered', 'Delivered', 'Delivered'], ['status-cancelled', 'Cancelled', 'Cancelled']];
-const CRM_NAV = [['waiting', 'Waiting over 1 hour'], ['orders', 'All requests'], ...CRM_ST.slice(0, 5).map(([k, , t]) => [k, t]), ['contractors', 'Contractors'], ['crm', 'Invoices & email']];
-const OR = { filter: 'open', open: null, pay: 'all', days: 0, note: {}, seen: null, tab: 'items', from: 'orders' };
+const CRM_NAV = [['waiting', 'Waiting over 1 hour'], ['orders', 'All requests'], ...CRM_ST.slice(0, 5).map(([k, , t]) => [k, t]), ['contractors', 'Contractors'], ['crm', 'Invoices & email'], ['texts', 'Message texts']];
+const OR = { filter: 'open', open: null, pay: 'all', days: 0, note: {}, seen: null, tab: 'items', from: 'orders', text: 'confirm', draft: {} };
 const SHARES = [['full', 'Full amount'], ['10', '10%'], ['20', '20%'], ['30', '30%'], ['50', '50%']];
 const HOUR = 36e5, DAY = 24 * HOUR;
 const stName = s => L((CRM_ST.find(x => x[1] === s) || [, , s])[2]);
@@ -30,7 +30,7 @@ function showCounts() {
 async function refreshCounts() {
   try {
     const [o, c] = await Promise.all([api('/api/admin/orders'), api('/api/admin/contractors')]);
-    D.orders = o.orders; D.statuses = o.statuses; D.customerMail = o.customerMail; D.payInfo = o.payInfo; D.contractors = c.contractors;
+    D.orders = o.orders; D.statuses = o.statuses; D.customerMail = o.customerMail; D.payInfo = o.payInfo; D.quick = o.quick; D.contractors = c.contractors;
     const fresh = OR.seen ? o.orders.filter(x => !OR.seen.has(x.id)) : []; OR.seen = new Set(o.orders.map(x => x.id));
     if (fresh.length) toast(`${L('New request from the website')}: ${fresh[0].customer.name}`);
     showCounts();
@@ -162,20 +162,20 @@ function bindRows() {
 async function copyText(t) { try { await navigator.clipboard.writeText(t); toast(L('Copied.')); } catch (e) { prompt(L('Copy:'), t); } }
 
 /* ---------- quick SMS and email ---------- */
-const MSG = {
-  hello: ['First message', o => `we received your request ${o.ref}${o.customer.length_ft ? ` for ${o.customer.length_ft} ft of fence` : ''}. When is a good time to talk about it?`],
-  missed: ['No answer yet', () => `we tried to reach you about your fence request. Are you still interested? You can reply here or call us at ${CONTENT.site.phone}.`],
-  invoice: ['Invoice', o => `here is your invoice ${o.invoice.number}. Total: ${usd(o.invoice.total)}.${o.invoice.data.deposit && o.invoice.data.deposit < o.invoice.total ? ` Prepayment: ${usd(o.invoice.data.deposit)}.` : ''}\n${invUrl(o)}`, o => o.invoice],
-  pay: ['Payment reminder', o => `a friendly reminder about invoice ${o.invoice.number}. You can see it here:\n${invUrl(o)}\nLet us know if you have any questions.`, o => o.invoice],
-  delivery: ['Delivery', o => `your order ${o.ref} is ready for delivery. What day works best for you?`],
+const MSG = { // the texts are edited in "Message texts"
+  hello: ['First message'], missed: ['No answer yet'], invoice: ['Invoice', o => o.invoice], pay: ['Payment reminder', o => o.invoice], delivery: ['Delivery'],
 };
+function quickText(k, o) {
+  const c = o.customer, i = o.invoice, w = { name: c.first_name || c.name, request: o.ref, phone: CONTENT.site.phone, ...(i ? { invoice: i.number, total: usd(i.total), due: usd(o.due), link: invUrl(o) } : {}) };
+  return D.quick[k].replace(/\{(\w+)\}/g, (all, x) => Object.hasOwn(w, x) ? w[x] : all);
+}
 function composer(o, via, tpl) {
-  const dm = $('#edm'), first = o.customer.first_name || o.customer.name, mail = via === 'email';
+  const dm = $('#edm'), mail = via === 'email';
   let t = tpl || (o.status === 'New Request' ? 'hello' : o.status === 'Callback' ? 'missed' : o.status === 'Awaiting Payment' && o.invoice ? 'pay' : ['Delivery', 'Delivered'].includes(o.status) ? 'delivery' : 'hello');
-  const text = k => `Hi ${first}, this is FenceSets: ${MSG[k][1](o)}`;
+  const text = k => quickText(k, o);
   const subj = k => k === 'invoice' || k === 'pay' ? `FenceSets invoice ${o.invoice.number}` : `Your fence request ${o.ref}`;
   dm.innerHTML = `<div class="m-h"><h3>${mail ? L('Email') : L('SMS')}: ${esc(o.customer.name)}</h3><button class="btn sm ghost" type="button" id="mX">${L('Close')}</button></div><div class="m-b cf">
-   <p class="mute small">${esc(mail ? o.customer.email : o.customer.phone)}</p><div class="filters">${Object.entries(MSG).filter(([, m]) => !m[2] || m[2](o)).map(([k, m]) => `<button class="chip" type="button" data-tp="${k}" aria-pressed="${k === t}">${L(m[0])}</button>`).join('')}</div>
+   <p class="mute small">${esc(mail ? o.customer.email : o.customer.phone)}</p><div class="filters">${Object.entries(MSG).filter(([, m]) => !m[1] || m[1](o)).map(([k, m]) => `<button class="chip" type="button" data-tp="${k}" aria-pressed="${k === t}">${L(m[0])}</button>`).join('')}</div>
    ${mail ? `<label class="af">${L('Subject')}<input id="mS" maxlength="200" value="${esc(subj(t))}"></label>` : ''}<label class="af">${L('Message')}<textarea id="mT" rows="7" maxlength="4000">${esc(text(t))}</textarea></label>
    <div class="qk">${mail ? (D.customerMail ? `<button class="btn sm" type="button" id="mSend">${L('Send')}</button>` : `<a class="btn sm" id="mG" target="_blank" rel="noopener">${L('Open in Gmail')}</a><a class="btn sm ghost" id="mA">${L('Open in the mail app')}</a>`) : `<a class="btn sm" id="mA">${L('Open in Messages')}</a>`}<button class="btn sm ghost" type="button" id="mC">${L('Copy text')}</button></div>
    ${mail && D.customerMail ? '' : `<p class="mute small">${L('Your app opens with the text ready. Press Send there.')}</p>`}</div>`;
@@ -232,7 +232,7 @@ function invoiceForm(o) {
 }
 function invoiceView(o) {
   const dm = $('#edm'), c = o.customer, e = encodeURIComponent, inv = o.invoice; dm.oninput = null;
-  const text = `Hi ${c.first_name || c.name}, this is FenceSets: ${MSG.invoice[1](o)}`, subject = `FenceSets invoice ${inv.number}`;
+  const text = quickText('invoice', o), subject = `FenceSets invoice ${inv.number}`;
   dm.innerHTML = `<div class="m-h"><h3>${L('Invoice')} ${esc(inv.number)}</h3><button class="btn sm ghost" type="button" id="rX">${L('Close')}</button></div>
    <iframe class="iv" title="${L('Invoice')} ${esc(inv.number)}" src="/invoice.html?preview=1#${esc(inv.token)}"></iframe>
    <div class="iv-f"><p class="small" id="rP" role="status">${D.customerMail ? `${L('The invoice goes to')}: <b>${esc(c.email)}</b>` : `${L('Gmail is not connected, so the email does not go by itself: Gmail opens with the text ready, press Send there.')} <a href="#crm">${L('Connect Gmail')}</a>`}</p>
@@ -251,7 +251,64 @@ function invoiceView(o) {
 }
 
 /* ---------- sections of the panel ---------- */
+/* ---------- message texts ---------- */
+const TXT = { // id: [name, when the customer gets it]
+  confirm: ['Request received', 'Goes by itself right after the request.'], invoice_part: ['Invoice with a prepayment', 'Goes when you send an invoice with a prepayment.'], invoice_full: ['Invoice for the full amount', 'Goes when you send an invoice without a prepayment.'],
+  deposit: ['Thank you for the prepayment', 'Goes when you mark the prepayment.'], balance: ['Invoice for the rest', 'Goes after delivery, when a part is still to be paid.'], paid: ['Thank you for the payment', 'Goes when everything is delivered and paid.'], paid_early: ['Paid in full before delivery', 'Goes when the customer paid everything before delivery.'],
+  hello: ['First message', 'A ready text for the SMS and Email buttons.'], missed: ['No answer yet', 'A ready text for the SMS and Email buttons.'], invoice: ['Invoice link', 'A ready text for sending the invoice link.'], pay: ['Payment reminder', 'A ready text for the SMS and Email buttons.'], delivery: ['Delivery day', 'A ready text for the SMS and Email buttons.'],
+  page: ['Invoice page', 'Texts on the invoice itself. They change on all invoices at once.'],
+};
+const TXT_G = [['email', 'Emails to customers'], ['quick', 'Quick SMS and email'], ['invoice', 'Invoice']];
+const TXT_F = { subject: 'Email subject', title: 'Heading', text: 'Text', button: 'Button', after: 'Text under the table', final: 'Heading of the final invoice', payTitle: 'Heading above the ways to pay', noPay: 'When the ways to pay are not filled in', mention: 'Line under the ways to pay', thanks: 'When everything is paid', terms: 'Text at the bottom (warranty, returns and other terms)' };
+const TXT_V = { name: 'Customer name', request: 'Request number', phone: 'Our phone', invoice: 'Invoice number', total: 'Total', due: 'To pay now', paid: 'Paid', balance: 'Balance after the prepayment', link: 'Invoice link' };
+const TXT_LONG = ['text', 'after', 'noPay', 'mention', 'thanks', 'terms'];
+const textNow = () => D.texts.find(t => t.id === OR.text);
+const textChanged = t => { const d = OR.draft[t.id]; return !!d && Object.keys(d).some(k => d[k] !== t.fields[k]); };
+let exampleNo = 0, exampleT;
+async function showExample() {
+  const t = textNow(), box = $('#tEx'), n = ++exampleNo; if (!t || !box) return;
+  try {
+    const r = await api('/api/admin/texts/example', { method: 'POST', body: { id: t.id, fields: { ...t.fields, ...OR.draft[t.id] } } });
+    if (n !== exampleNo || !$('#tEx')) return;
+    $('#tErr').textContent = '';
+    if (r.html) {
+      box.innerHTML = `<p class="small"><span class="mute">${L('Email subject')}:</span> <b>${esc(r.subject)}</b></p><iframe title="${L('Example')}" sandbox="allow-same-origin"></iframe>`;
+      const f = box.querySelector('iframe'); f.onload = () => { f.style.height = f.contentDocument.documentElement.offsetHeight + 'px'; }; f.srcdoc = '<!DOCTYPE html><body style="margin:0">' + r.html;
+    } else box.innerHTML = t.group === 'quick' ? `<div class="tx-sms">${esc(r.texts.text)}</div>` : facts(Object.keys(t.fields).map(k => [TXT_F[k], esc(r.texts[k] || '—')]));
+  } catch (x) { if (n === exampleNo && $('#tErr')) $('#tErr').textContent = textError(x.message); }
+}
+const textError = m => { const i = m.indexOf(' {'); return i < 0 ? L(m) : `${L(m.slice(0, i))}${m.slice(i)}`; };
+
 const CRM_SECTIONS = {
+  texts: {
+    title: 'Message texts', sub: 'What customers read in emails, SMS and invoices.', load: async () => { D.texts = (await api('/api/admin/texts')).texts; },
+    draw() {
+      const t = textNow(), v = { ...t.fields, ...OR.draft[t.id] }, dis = ME.owner ? '' : ' disabled';
+      return `<div class="tx"><nav class="panel tx-l">${TXT_G.map(([g, n]) => `<b class="small mute">${L(n)}</b>${D.texts.filter(x => x.group === g).map(x => `<button type="button" data-tx="${x.id}" aria-pressed="${x.id === t.id}">${L(TXT[x.id][0])}${textChanged(x) ? ' <i>•</i>' : ''}</button>`).join('')}`).join('')}</nav>
+       <div class="panel cf tx-e"><div><h3>${L(TXT[t.id][0])}</h3><p class="mute small">${L(TXT[t.id][1])}</p></div>
+        ${t.group === 'invoice' ? `<p class="note small">${L('The text about how to pay (Zelle, check, bank transfer) is in')} <a href="#crm">${L('Invoices & email')}</a>.</p>` : ''}
+        ${Object.keys(t.fields).map(k => `<label class="af">${L(TXT_F[k])}${TXT_LONG.includes(k) ? `<textarea data-tf="${k}" rows="${k === 'text' ? 6 : k === 'after' ? 6 : 3}" maxlength="3000"${dis}>${esc(v[k])}</textarea>` : `<input data-tf="${k}" maxlength="200" value="${esc(v[k])}"${dis}>`}</label>`).join('')}
+        ${ME.owner ? `<div><b class="small">${L('Insert from the request')}</b><div class="filters" style="margin-top:6px">${t.vars.map(k => `<button class="chip" type="button" data-tv="${k}">${L(TXT_V[k])}</button>`).join('')}</div><p class="mute small">${L('Words in braces, like {name}, are replaced with the data of the customer. Customers are in the USA: write in English.')}</p></div>
+        <span class="err" id="tErr" role="alert"></span><div class="qk"><button class="btn" type="button" id="tS">${L('Save')}</button><button class="btn ghost" type="button" id="tR">${L('Return the standard text')}</button></div>` : `<span class="err" id="tErr" role="alert"></span><p class="note small">${L('Only the owner can change this.')}</p>`}</div>
+       <div class="panel tx-p"><h3>${L('Example')}</h3><p class="mute small">${L('This is how the customer sees it. The name and sums are invented.')}</p><div id="tEx"></div></div></div>`;
+    },
+    bind() {
+      let last = $('[data-tf=text]') || $('[data-tf]'); last.setSelectionRange(last.value.length, last.value.length);
+      const t = textNow(), keep = () => { OR.draft[t.id] = Object.fromEntries($$('[data-tf]').map(x => [x.dataset.tf, x.value])); clearTimeout(exampleT); exampleT = setTimeout(showExample, 350); };
+      $$('[data-tf]').forEach(x => { x.onfocus = () => { last = x; }; x.oninput = () => { last = x; keep(); }; });
+      $$('[data-tv]').forEach(b => b.onmousedown = e => e.preventDefault()); // the cursor stays in the field
+      $$('[data-tv]').forEach(b => b.onclick = () => { const on = document.activeElement; if (on && on.dataset.tf) last = on; last.focus(); last.setRangeText(`{${b.dataset.tv}}`, last.selectionStart, last.selectionEnd, 'end'); keep(); });
+      $$('[data-tx]').forEach(b => b.onclick = () => { clearTimeout(exampleT); OR.text = b.dataset.tx; redraw(); if (innerWidth <= 760) $('.tx-e').scrollIntoView(); });
+      showExample(); if (!ME.owner) return;
+      const s = $('#tS');
+      s.onclick = async () => {
+        s.disabled = true;
+        try { D.texts = (await api('/api/admin/texts', { method: 'PUT', body: { id: t.id, fields: { ...t.fields, ...OR.draft[t.id] } } })).texts; delete OR.draft[t.id]; toast(L('Saved.')); if (cur === 'texts') redraw(); }
+        catch (x) { $('#tErr').textContent = textError(x.message); s.disabled = false; }
+      };
+      $('#tR').onclick = () => { OR.draft[t.id] = { ...t.standard }; redraw(); toast(L('The standard text is back. Press Save.')); };
+    },
+  },
   client: {
     title: 'Customer', load: () => refreshCounts(),
     draw() {
@@ -331,4 +388,12 @@ Object.assign(ADMIN_RU, {
   'Items and invoice': 'Товары и инвойс', 'Requests of the customer': 'Заявки клиента', 'Product': 'Товар', 'Color': 'Цвет', 'Documents and photos': 'Документы и фото', 'Nothing here yet. The invoice and yard photos will be here.': 'Пока пусто. Здесь будут инвойс и фото двора.', 'Contacts': 'Контакты', 'Phone': 'Телефон', 'Copy': 'Копировать', 'Order': 'Заказ', 'Left to pay': 'Осталось оплатить', 'Not yet': 'Ещё не было', 'This request was not found.': 'Заявка не найдена.', 'Customer': 'Клиент',
   'Open the invoice': 'Открыть инвойс', 'Products and prices are already filled in. Check them, add the prepayment and create the invoice.': 'Товары и цены уже заполнены. Проверьте, укажите предоплату и создайте инвойс.', 'Delivery is free up to 100 miles. Farther: enter the price.': 'Доставка до 100 миль бесплатно. Дальше: впишите цену.',
   'The invoice goes to': 'Инвойс уйдёт на почту', 'Gmail is not connected, so the email does not go by itself: Gmail opens with the text ready, press Send there.': 'Gmail не подключён, поэтому письмо само не уходит: откроется Gmail с готовым текстом, нажмите там «Отправить».', 'Connect Gmail': 'Подключить Gmail', 'Sending…': 'Отправляем…', 'The email was not sent': 'Письмо не отправлено', 'The invoice was sent to': 'Инвойс отправлен на', 'Send again': 'Отправить ещё раз',
+  'Message texts': 'Тексты сообщений', 'What customers read in emails, SMS and invoices.': 'Что клиенты читают в письмах, SMS и инвойсах.', 'Emails to customers': 'Письма клиентам', 'Quick SMS and email': 'Быстрые SMS и email', 'Example': 'Пример',
+  'Request received': 'Заявка получена', 'Goes by itself right after the request.': 'Уходит само сразу после заявки.', 'Invoice with a prepayment': 'Инвойс с предоплатой', 'Goes when you send an invoice with a prepayment.': 'Уходит, когда вы отправляете инвойс с предоплатой.', 'Invoice for the full amount': 'Инвойс на всю сумму', 'Goes when you send an invoice without a prepayment.': 'Уходит, когда вы отправляете инвойс без предоплаты.',
+  'Thank you for the prepayment': 'Спасибо за предоплату', 'Goes when you mark the prepayment.': 'Уходит, когда вы отмечаете предоплату.', 'Invoice for the rest': 'Инвойс на остаток', 'Goes after delivery, when a part is still to be paid.': 'Уходит после доставки, если осталось доплатить.', 'Thank you for the payment': 'Спасибо за оплату', 'Goes when everything is delivered and paid.': 'Уходит, когда всё доставлено и оплачено.', 'Paid in full before delivery': 'Оплачено всё до доставки', 'Goes when the customer paid everything before delivery.': 'Уходит, когда клиент оплатил всё ещё до доставки.',
+  'A ready text for the SMS and Email buttons.': 'Готовый текст для кнопок SMS и Email.', 'Invoice link': 'Ссылка на инвойс', 'A ready text for sending the invoice link.': 'Готовый текст, чтобы отправить ссылку на инвойс.', 'Delivery day': 'День доставки', 'Invoice page': 'Страница инвойса', 'Texts on the invoice itself. They change on all invoices at once.': 'Тексты в самом инвойсе. Меняются сразу во всех инвойсах.',
+  'Email subject': 'Тема письма', 'Heading': 'Заголовок', 'Text': 'Текст', 'Button': 'Кнопка', 'Text under the table': 'Текст под таблицей', 'Heading of the final invoice': 'Заголовок инвойса на остаток', 'Heading above the ways to pay': 'Заголовок над способами оплаты', 'When the ways to pay are not filled in': 'Если способы оплаты не заполнены', 'Line under the ways to pay': 'Строка под способами оплаты', 'When everything is paid': 'Когда всё оплачено', 'Text at the bottom (warranty, returns and other terms)': 'Текст внизу (гарантия, возврат и другие условия)',
+  'Customer name': 'Имя клиента', 'Request number': 'Номер заявки', 'Our phone': 'Наш телефон', 'Invoice number': 'Номер инвойса', 'Balance after the prepayment': 'Остаток после предоплаты', 'Insert from the request': 'Вставить из заявки', 'Words in braces, like {name}, are replaced with the data of the customer. Customers are in the USA: write in English.': 'Слова в скобках, например {name}, заменяются данными клиента. Клиенты в США, поэтому пишите на английском.',
+  'Return the standard text': 'Вернуть стандартный текст', 'The standard text is back. Press Save.': 'Стандартный текст возвращён. Нажмите «Сохранить».', 'This is how the customer sees it. The name and sums are invented.': 'Так это увидит клиент. Имя и суммы выдуманы.', 'The text about how to pay (Zelle, check, bank transfer) is in': 'Текст о том, как платить (Zelle, чек, перевод), находится в разделе',
+  'This field cannot be empty.': 'Это поле не может быть пустым.', 'This text is too long.': 'Этот текст слишком длинный.', 'This word in braces does not work here:': 'Это слово в скобках здесь не работает:',
 });

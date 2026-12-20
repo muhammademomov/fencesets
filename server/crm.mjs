@@ -1,6 +1,7 @@
 // CRM: request statuses, payment marks, contacts with customers, invoices and email. Used by server.mjs.
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
+import { TEXTS, checkText, fill } from './texts.mjs';
 
 export const STATUSES = ['New Request', 'Callback', 'Awaiting Payment', 'Delivery', 'Delivered', 'Cancelled'];
 export const PAYMENTS = ['unpaid', 'deposit', 'paid'];
@@ -14,13 +15,12 @@ const cents = n => Math.round(n * 100) / 100;
 const usd = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const GMAIL_URL = /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/;
-export const DELIVERY_TERMS = 'Delivery is free within 100 miles of Jeffersontown, KY. Over 100 miles, delivery is paid by the customer, and we tell you the cost first.';
 
 // One letter, as plain text and as a simple page with a button.
 export function letter({ title, text = [], rows = [], button, after = [], site }) {
   const foot = [site.phone, site.email].filter(Boolean).join(' · ');
   const plain = [title, ...text, rows.map(([k, v]) => `${k}: ${v}`).join('\n'), button && `${button[0]}: ${button[1]}`, ...after, `FenceSets\n${foot}`].filter(Boolean).join('\n\n');
-  const p = x => `<p style="margin:0 0 14px;font-size:16px;line-height:1.5">${esc(x)}</p>`;
+  const p = x => `<p style="margin:0 0 14px;font-size:16px;line-height:1.5">${esc(x).replace(/\n/g, '<br>')}</p>`;
   const html = `<div style="background:#f6f7f5;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#1c2220"><div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e2e7e4;border-radius:14px;padding:28px">
 <p style="margin:0 0 18px;font-size:20px;font-weight:bold;color:#1f6b4f">FenceSets</p><h1 style="margin:0 0 14px;font-size:23px;line-height:1.3">${esc(title)}</h1>${text.map(p).join('')}
 ${rows.length ? `<table style="width:100%;border-collapse:collapse;margin:4px 0 18px;font-size:15px">${rows.map(([k, v, big]) => `<tr><td style="padding:9px 0;border-bottom:1px solid #e2e7e4;color:#5d6964">${esc(k)}</td><td style="padding:9px 0;border-bottom:1px solid #e2e7e4;text-align:right${big ? ';font-weight:bold;font-size:18px' : ''}">${esc(v)}</td></tr>`).join('')}</table>` : ''}
@@ -96,28 +96,42 @@ function doPost(e) {
   const invLink = i => `${base}invoice.html#${i.token}`;
   const feet = c => c.length_ft ? [['Fence length', `${c.length_ft} ft`]] : [];
   // The name comes from a public form: only letters, so nobody can put a link or an ad into our letter.
-  const hi = c => { const n = String(c.first_name || c.name || '').replace(/[^\p{L}\p{M}' -]/gu, '').trim().slice(0, 40); return n ? `Hi ${n},` : 'Hello,'; };
-  const LETTERS = {
-    confirm: (o, c, items) => ({ subject: `We received your request ${o.ref}`, title: 'Thank you for choosing FenceSets!', text: [hi(c), 'We received your request. Our manager will call you to check the details and confirm the order.'],
-      rows: [['Request', o.ref], ...items.map(i => [`${i.qty} × ${i.name}${i.color ? ', ' + i.color : ''}`, i.lineTotal == null ? 'to be quoted' : usd(i.lineTotal)]), ...feet(c), ['Estimated total', items.length && o.subtotal != null ? usd(o.subtotal) : 'We will tell you when we call', true]],
-      after: ['The total does not include tax, or delivery over 100 miles.', DELIVERY_TERMS, 'You do not need to pay anything now.'] }),
-    invoice: (o, c, items, inv, m) => ({ subject: m.part ? `Prepayment invoice ${inv.number}` : `Invoice ${inv.number}`, title: m.part ? 'Your invoice for the prepayment' : 'Your invoice', text: [hi(c), m.part ? 'Your order is confirmed. To start, please make the prepayment.' : 'Your order is confirmed. Here is your invoice.'],
-      rows: [['Invoice', inv.number], ...feet(c), ['Order total', usd(m.total)], ...(m.paid ? [['Paid', usd(m.paid)]] : []), [m.part ? 'Prepayment due now' : 'Amount due', usd(m.due), true], ...(m.part ? [['Balance after delivery', usd(cents(m.total - m.deposit))]] : [])], button: [payOn() ? 'View and pay' : 'View the invoice', invLink(inv)] }),
-    deposit: (o, c, items, inv, m) => ({ subject: `Thank you for your prepayment, ${o.ref}`, title: 'Thank you for your prepayment!', text: [hi(c), 'We received your payment and are preparing your order for delivery. We will contact you about the delivery day.'],
-      rows: [['Request', o.ref], ['Received', usd(m.paid)], ...(inv ? [['Order total', usd(m.total)], ['Balance after delivery', usd(m.balance)]] : [])] }),
-    balance: (o, c, items, inv, m) => ({ subject: `Final invoice ${inv.number}`, title: 'Your order is complete', text: [hi(c), 'Thank you! Your fence is delivered and the work is finished. Here is the invoice for the rest of the amount.'],
-      rows: [['Invoice', inv.number], ['Order total', usd(m.total)], ['Paid', usd(m.paid)], ['Amount due', usd(m.due), true]], button: [payOn() ? 'View and pay' : 'View the invoice', invLink(inv)] }),
-    paid: (o, c) => o.status === 'Delivered'
-      ? { subject: `Thank you for your payment, ${o.ref}`, title: 'Thank you for choosing FenceSets!', text: [hi(c), 'Your order is paid in full. We hope you enjoy your new fence. Stay with us: we are always happy to help with your next project.'] }
-      : { subject: `Thank you for your payment, ${o.ref}`, title: 'Thank you for your payment!', text: [hi(c), 'Your order is paid in full. We are preparing it for delivery and will contact you about the delivery day.'] },
+  const nameOf = c => String(c.first_name || c.name || '').replace(/[^\p{L}\p{M}' -]/gu, '').trim().slice(0, 40) || 'there';
+  // Texts: the owner's version from the admin panel, or the standard one from texts.mjs.
+  const ownTexts = () => { try { return JSON.parse(setting('texts') || '{}'); } catch { return {}; } };
+  const textOf = id => ({ ...TEXTS[id].fields, ...(ownTexts()[id] || {}) });
+  const words = ({ o, c, inv, m }) => ({ name: nameOf(c), request: o.ref, phone: site().phone || '', invoice: inv?.number || '', link: inv ? invLink(inv) : '', total: inv ? usd(m.total) : o.subtotal == null ? 'to be quoted' : usd(o.subtotal),
+    paid: usd(m.paid || 0), due: usd(m.due || 0), balance: usd(m.part ? cents(m.total - m.deposit) : m.balance || 0) });
+  const paras = x => x.split(/\n{2,}/).map(y => y.trim()).filter(Boolean);
+  const ROWS = { // the table in each letter
+    confirm: ({ o, c, items }) => [['Request', o.ref], ...items.map(i => [`${i.qty} × ${i.name}${i.color ? ', ' + i.color : ''}`, i.lineTotal == null ? 'to be quoted' : usd(i.lineTotal)]), ...feet(c), ['Estimated total', items.length && o.subtotal != null ? usd(o.subtotal) : 'We will tell you when we call', true]],
+    invoice_part: ({ c, inv, m }) => [['Invoice', inv.number], ...feet(c), ['Order total', usd(m.total)], ...(m.paid ? [['Paid', usd(m.paid)]] : []), ['Prepayment due now', usd(m.due), true], ['Balance after delivery', usd(cents(m.total - m.deposit))]],
+    invoice_full: ({ c, inv, m }) => [['Invoice', inv.number], ...feet(c), ['Order total', usd(m.total)], ...(m.paid ? [['Paid', usd(m.paid)]] : []), ['Amount due', usd(m.due), true]],
+    deposit: ({ o, inv, m }) => [['Request', o.ref], ['Received', usd(m.paid)], ...(inv ? [['Order total', usd(m.total)], ['Balance after delivery', usd(m.balance)]] : [])],
+    balance: ({ inv, m }) => [['Invoice', inv.number], ['Order total', usd(m.total)], ['Paid', usd(m.paid)], ['Amount due', usd(m.due), true]],
   };
+  function compose(id, x, f = textOf(id)) { // one letter: { subject, text, html }
+    const w = words(x), button = f.button && x.inv ? [payOn() && f.button === TEXTS[id].fields.button ? 'View and pay' : fill(f.button, w), invLink(x.inv)] : null;
+    const split = y => paras(fill(y || '', w));
+    return { subject: fill(f.subject, w), ...letter({ title: fill(f.title, w), text: split(f.text), rows: ROWS[id]?.(x) || [], button, after: split(f.after), site: site() }) };
+  }
+  const letterId = (kind, o, m) => kind === 'invoice' ? (m.part ? 'invoice_part' : 'invoice_full') : kind === 'paid' && o.status !== 'Delivered' ? 'paid_early' : kind;
+  function example(id, f) { // what the text looks like for an invented customer
+    const total = 4000, deposit = 800, paid = { paid: total, deposit, balance: deposit, paid_early: total }[id] || 0, part = id === 'invoice_part', inv = { number: 'INV-1024', token: '0'.repeat(40) };
+    const x = { o: { ref: 'FS-1024', subtotal: total, status: 'Delivered' }, c: { first_name: 'Emma', length_ft: 100 }, items: [{ qty: 17, name: "Heritage Privacy Fence Kit (6' H × 6' W)", color: 'Coffee', lineTotal: total }], m: { total, deposit, paid, part, balance: total - paid, due: part ? deposit : total - paid } };
+    if (id === 'balance') x.m = { ...x.m, paid: deposit, balance: total - deposit, due: total - deposit };
+    if (TEXTS[id].group !== 'email' || f.button || id === 'deposit') x.inv = inv;
+    if (TEXTS[id].group === 'email') { const l = compose(id, x, f); return { subject: l.subject, html: l.html }; }
+    const w = { ...words(x), due: usd(deposit) }; return { texts: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, fill(v, w)])) };
+  }
+  const listTexts = () => ({ texts: Object.entries(TEXTS).map(([id, t]) => ({ id, group: t.group, vars: t.vars, standard: t.fields, fields: textOf(id) })) });
   async function tell(id, kind, by) { // sends one of the letters above and writes it in the history
     const o = order(id), c = JSON.parse(o.customer), inv = lastInvoice(id);
     if (!customerMailOn()) bad('Email to customers is not connected yet.', 409);
     if (!isEmail(c.email)) bad('The customer email looks wrong.');
     if (['invoice', 'balance'].includes(kind) && !inv) bad('Make an invoice first.');
-    const s = site(), l = LETTERS[kind](o, c, JSON.parse(o.items), inv, inv ? moneyOf(o, inv.data) : { paid: o.paid_amount || 0 });
-    await mail({ to: c.email, subject: l.subject, ...letter({ ...l, site: s }), replyTo: s.email });
+    const m = inv ? moneyOf(o, inv.data) : { paid: o.paid_amount || 0 }, l = compose(letterId(kind, o, m), { o, c, items: JSON.parse(o.items), inv, m });
+    await mail({ to: c.email, ...l, replyTo: site().email });
     event(id, null, `Email sent: ${l.subject}`, by);
   }
   const tryTell = async (id, kind, by) => { // the payment or status is saved even when the letter fails
@@ -231,17 +245,17 @@ function doPost(e) {
   async function publicInvoice(token, justPaid) {
     const id = db.prepare('SELECT order_id FROM invoices WHERE token=?').get(token)?.order_id;
     if (id && justPaid) await checkPayments(id, true);
-    const r = db.prepare('SELECT i.*, o.payment, o.paid_amount, o.status, o.customer FROM invoices i JOIN orders o ON o.id=i.order_id WHERE i.token=?').get(token);
+    const r = db.prepare('SELECT i.*, o.ref, o.payment, o.paid_amount, o.status, o.customer FROM invoices i JOIN orders o ON o.id=i.order_id WHERE i.token=?').get(token);
     if (!r) bad('This invoice was not found. Please check the link or contact us.', 404);
     if (r.replaced) return { replaced: true, number: r.number };
-    const d = JSON.parse(r.data);
-    return { number: r.number, date: r.created_at, ...d, payBefore: d.due, pay: d.pay || setting('pay_info'), ...moneyOf(r, d), feet: JSON.parse(r.customer).length_ft || null, delivered: r.status === 'Delivered', cancelled: r.status === 'Cancelled',
+    const d = JSON.parse(r.data), w = words({ o: r, c: JSON.parse(r.customer), inv: r, m: moneyOf(r, d) });
+    return { texts: Object.fromEntries(Object.entries(textOf('page')).map(([k, v]) => [k, fill(v, w)])), number: r.number, date: r.created_at, ...d, payBefore: d.due, pay: d.pay || setting('pay_info'), ...moneyOf(r, d), feet: JSON.parse(r.customer).length_ft || null, delivered: r.status === 'Delivered', cancelled: r.status === 'Cancelled',
       online: payOn(), test: payTest(), processing: !!db.prepare("SELECT 1 FROM pay_sessions WHERE order_id=? AND state='processing'").get(r.order_id) };
   }
 
   function listOrders() {
-    return db.prepare('SELECT * FROM orders ORDER BY id DESC LIMIT 2000').all().map(o => ({ ...o, customer: JSON.parse(o.customer), items: JSON.parse(o.items), invoice: lastInvoice(o.id),
-      events: db.prepare('SELECT status,note,by,at FROM order_events WHERE order_id=? ORDER BY id').all(o.id) }));
+    return db.prepare('SELECT * FROM orders ORDER BY id DESC LIMIT 2000').all().map(o => { const invoice = lastInvoice(o.id); return { ...o, customer: JSON.parse(o.customer), items: JSON.parse(o.items), invoice, due: invoice ? moneyOf(o, invoice.data).due : null,
+      events: db.prepare('SELECT status,note,by,at FROM order_events WHERE order_id=? ORDER BY id').all(o.id) }; });
   }
 
   function update(o, b, by) {
@@ -270,7 +284,17 @@ function doPost(e) {
 
   // ---------- /api/admin/… ---------- returns undefined when the address is not ours
   async function admin({ p, m, body, user, owner, replyTo }) {
-    if (p === '/api/admin/orders' && m === 'GET') return { statuses: STATUSES, customerMail: customerMailOn(), payInfo: !!setting('pay_info') || payOn(), orders: listOrders() };
+    if (p === '/api/admin/orders' && m === 'GET') return { statuses: STATUSES, customerMail: customerMailOn(), payInfo: !!setting('pay_info') || payOn(), quick: Object.fromEntries(Object.keys(TEXTS).filter(k => TEXTS[k].group === 'quick').map(k => [k, textOf(k).text])), orders: listOrders() };
+    if (p === '/api/admin/texts' && m === 'GET') return listTexts();
+    if ((p === '/api/admin/texts' && m === 'PUT') || (p === '/api/admin/texts/example' && m === 'POST')) {
+      const save = m === 'PUT'; if (save && !owner) bad('Only the owner can change this.', 403);
+      const b = await body(), id = str(b.id, 40); if (!Object.hasOwn(TEXTS, id)) bad('This text was not found.', 404);
+      const r = checkText(id, b.fields); if (r.error) bad(r.word ? `${r.error} ${r.word}` : r.error);
+      if (!save) return example(id, r.fields);
+      const all = ownTexts(), mine = Object.fromEntries(Object.entries(r.fields).filter(([k, v]) => v !== TEXTS[id].fields[k])); // only what differs from the standard text
+      if (Object.keys(mine).length) all[id] = mine; else delete all[id];
+      put('texts', JSON.stringify(all)); logActivity(user.email, 'crm.text', id); return listTexts();
+    }
     if (p === '/api/admin/crm' && m === 'GET') return settings(owner);
     if (p === '/api/admin/crm' && m === 'PUT') {
       if (!owner) bad('Only the owner can change this.', 403);

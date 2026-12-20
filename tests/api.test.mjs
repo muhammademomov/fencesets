@@ -179,6 +179,32 @@ test('whole way of a customer: thank-you, invoice, online prepayment, delivery, 
   } finally { globalThis.fetch = real; delete process.env.STRIPE_SECRET_KEY; await a('/api/admin/crm', { method: 'PUT', body: { gmail_url: '' } }); }
 });
 
+test('the owner edits letters, quick messages and the invoice page', async () => {
+  const a = client(), c = client(), real = globalThis.fetch, mails = [];
+  (await import('../server/server.mjs')).LIMIT.clear();
+  globalThis.fetch = async (u, o = {}) => { if (!String(u).startsWith('https://script.google.com/')) return real(u, o); mails.push(JSON.parse(o.body)); return new Response('{"ok":true}'); };
+  const put = (id, fields) => a('/api/admin/texts', { method: 'PUT', body: { id, fields } });
+  try {
+    assert.equal((await c('/api/admin/texts')).status, 401);
+    await a('/api/auth/login', { method: 'POST', body: { email: 'admin@test.local', password: 'admin-pass-123' } });
+    await a('/api/admin/crm', { method: 'PUT', body: { gmail_url: 'https://script.google.com/macros/s/AbC-1/exec' } });
+    const list = (await a('/api/admin/texts')).data.texts, get = id => list.find(t => t.id === id).fields;
+    for (const t of list) { const r = await a('/api/admin/texts/example', { method: 'POST', body: { id: t.id, fields: t.fields } }); assert.equal(r.status, 200, t.id); assert.ok(!/\{\w+\}|undefined|NaN/.test(JSON.stringify(r.data)), t.id + ': every word in braces is filled in'); }
+    assert.equal((await put('confirm', { ...get('confirm'), text: 'Hi {nmae}' })).status, 400); assert.equal((await put('confirm', { ...get('confirm'), text: '{link}' })).status, 400, 'no invoice yet');
+    assert.equal((await put('confirm', { ...get('confirm'), subject: ' ' })).status, 400); assert.equal((await put('__proto__', {})).status, 404);
+    assert.equal((await put('confirm', { ...get('confirm'), subject: 'Got it, {name}: {request}', text: 'Line one\nLine two <b>\n\nCall {phone}', after: '' })).status, 200);
+    assert.equal((await put('hello', { text: 'Howdy {name}' })).status, 200); assert.equal((await put('page', { ...get('page'), title: 'Bill', mention: 'Write {invoice}', terms: 'Warranty: ask us.' })).status, 200);
+    const { ref } = (await c('/api/orders', { method: 'POST', body: { customer: { ...customer, first_name: 'Ann{total}', email: 'texts@test.local', length_ft: 60 }, items: [{ sku: 'USG-LBP-6', qty: 2, color: 'Teak' }] } })).data;
+    let x; for (let i = 0; i < 100 && !(x = mails.find(m => m.to === 'texts@test.local')); i++) await new Promise(r => setTimeout(r, 10));
+    assert.equal(x.subject, `Got it, Anntotal: ${ref}`); assert.match(x.html, /Line one<br>Line two &lt;b&gt;/); assert.ok(!/within 100 miles/.test(x.text));
+    const all = (await a('/api/admin/orders')).data, id = all.orders.find(o => o.ref === ref).id; assert.equal(all.quick.hello, 'Howdy {name}');
+    const inv = (await a(`/api/admin/orders/${id}/invoice`, { method: 'POST', body: { lines: [{ name: 'Kit', qty: 1, price: 100 }], deposit: 20 } })).data, v = (await c('/api/invoice/' + inv.token)).data;
+    assert.deepEqual([v.texts.title, v.texts.mention, v.texts.terms], ['Bill', 'Write ' + inv.number, 'Warranty: ask us.']); assert.equal((await a('/api/admin/orders')).data.orders.find(o => o.id === id).due, 20);
+    for (const k of ['confirm', 'hello', 'page']) await put(k, list.find(t => t.id === k).standard);
+    assert.deepEqual((await a('/api/admin/texts')).data.texts, list, 'the standard texts are back');
+  } finally { globalThis.fetch = real; await a('/api/admin/crm', { method: 'PUT', body: { gmail_url: '' } }); }
+});
+
 test('static: serves site, blocks traversal and dotfiles', async () => {
   assert.equal((await fetch(base + '/')).status, 200);
   assert.equal((await fetch(base + '/../catalog/catalog.json')).status, 404);
