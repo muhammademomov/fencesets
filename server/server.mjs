@@ -462,6 +462,7 @@ async function api(req, res, url) {
     const zip = str(c.zip, 10), len = Number(c.length_ft);
     if (zip && !/^\d{5}(-\d{4})?$/.test(zip)) return fail(res, 400, 'Please enter a 5-digit ZIP code.');
     if (zip) customer.zip = zip;
+    const address = [str(c.street, 120), str(c.city, 80), str(c.state, 30)].filter(Boolean).join(', '); if (address) customer.address = address; // delivery address, optional
     if (INSTALL[c.install]) customer.install = c.install;
     if (TIMELINE[c.timeline]) customer.timeline = c.timeline;
     if (c.length_ft != null && c.length_ft !== '') { if (!(len > 0 && len <= 100000)) return fail(res, 400, 'Please enter a fence length in feet.'); customer.length_ft = Math.round(len * 10) / 10; }
@@ -495,7 +496,7 @@ async function api(req, res, url) {
     db.prepare('INSERT INTO order_events(order_id,status,note,by,at) VALUES(?,?,?,?,?)').run(r.lastInsertRowid, 'New Request', 'Submitted on website', customer.email, t);
     notify(`New request: ${customer.name}${customer.zip ? ', ZIP ' + customer.zip : ''}${customer.length_ft ? ', ' + customer.length_ft + ' ft' : ''} (${ref})`,
       `${customer.name} · ${customer.phone} · ${customer.email}\n` +
-      [customer.zip && `ZIP: ${customer.zip}`, customer.install && `Installation: ${INSTALL[customer.install]}`, customer.timeline && `When: ${TIMELINE[customer.timeline]}`,
+      [customer.zip && `ZIP: ${customer.zip}`, customer.address && `Delivery address: ${customer.address}`, customer.install && `Installation: ${INSTALL[customer.install]}`, customer.timeline && `When: ${TIMELINE[customer.timeline]}`,
        customer.length_ft && `Fence length: ${customer.length_ft} ft${customer.sides ? ` (${customer.sides.join(' + ')})` : ''}`, customer.corners && `90° corners: ${customer.corners}`, customer.mode && `Calculator: ${customer.mode}`,
        customer.zip && `Delivery: ${{ free: 'free, within 100 miles', quoted: 'over 100 miles, needs a price', unknown: 'check the distance' }[deliveryTo(customer.zip.slice(0, 5)).status]}`, customer.style && `Style: ${customer.style}`, customer.photos && `Yard photos: ${customer.photos.length}`].filter(Boolean).map(x => x + '\n').join('') +
       `${customer.notes ? customer.notes + '\n' : ''}\n` +

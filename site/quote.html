@@ -24,6 +24,7 @@
 .qst b{display:block;font-size:13.5px;padding:8px 10px 0;line-height:1.25}.qst span{display:block;font-size:12px;color:var(--mute);padding:0 10px 9px}
 .qst button[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
 .qst .unsure{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;min-height:100%;background:var(--bg);padding:14px}.qst .unsure b{padding:0;font-size:24px}
+.qadr{display:grid;grid-template-columns:2fr 1fr;gap:10px;max-width:520px}.qadr .wide{grid-column:1/-1}
 .qlen{display:flex;align-items:center;gap:10px;max-width:260px}.qlen input{font-size:18px;font-weight:700}.qlen span{font-weight:700;color:var(--mute)}
 .qnav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:24px;flex-wrap:wrap}.qnav .err{flex-basis:100%}
 .qph{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -79,7 +80,7 @@ $('#ph').textContent=CONFIG.phone;$('#ph').href='tel:'+CONFIG.tel;$('#em').textC
 const W=sectionWidth();
 const INSTALL=[['diy','I\'ll install it myself','DIY: our kits are made for it'],['installer','I need an installer','We can suggest a local pro'],['contractor','I\'m a contractor','Ask about contractor prices']];
 const WHEN=[['asap','As soon as possible'],['month','Within a month'],['quarter','In 1–3 months'],['research','Just researching']];
-const S={step:1,style:'',unsure:false,h:6,color:'',len:'',gates:{},inf:{},extra:null,zip:'',install:'',when:'',mode:'',corners:0,sides:[],calc:false,photos:[],c:{first_name:'',last_name:'',phone:'',email:'',notes:''}};
+const S={step:1,style:'',unsure:false,h:6,color:'',len:'',gates:{},inf:{},extra:null,zip:'',adr:{street:'',city:'',state:''},install:'',when:'',mode:'',corners:0,sides:[],calc:false,photos:[],c:{first_name:'',last_name:'',phone:'',email:'',notes:''}};
 const q=new URLSearchParams(location.search),it=q.get('sku')?ITEM(q.get('sku')):null,QTY=Math.max(1,Math.min(9999,parseInt(q.get('qty'))||1));
 if(COLOR(q.get('color')))S.color=q.get('color');
 if(q.get('note'))S.c.notes=q.get('note');
@@ -150,6 +151,9 @@ function step1(){
 function step2(){
  return `<h2>Delivery</h2><p class="small mute">Delivery is free within 100 miles of Jeffersontown, KY. If you are farther away, you pay for delivery and we tell you the cost first.</p>
  <div class="lbl">ZIP code of the property</div><label class="qlen"><input id="zip" inputmode="numeric" autocomplete="postal-code" maxlength="10" placeholder="e.g. 22030" value="${esc(S.zip)}" aria-label="ZIP code"></label>
+ <div class="lbl">Delivery address <span class="small mute" style="font-weight:500">(optional)</span></div>
+ <div class="qadr"><label class="f wide">Street and house number<input name="street" autocomplete="address-line1" maxlength="120" placeholder="e.g. 125 Main St" value="${esc(S.adr.street)}"></label><label class="f">City<input name="city" autocomplete="address-level2" maxlength="80" value="${esc(S.adr.city)}"></label><label class="f">State<input name="state" autocomplete="address-level1" maxlength="30" placeholder="e.g. KY" value="${esc(S.adr.state)}"></label></div>
+ <p class="small mute" style="margin-top:6px">With the full address we can check the delivery distance exactly. You can also give it later.</p>
  <div class="lbl">Who will install the fence?</div>${seg('ins',INSTALL,S.install)}
  ${S.install==='contractor'?`<p class="note small" style="margin-top:10px">Installing for clients? Our <a href="contractors.html">Contractor Program</a> has contractor prices.</p>`:''}
  <div class="lbl">When do you need it?</div>${seg('when',WHEN,S.when)}
@@ -203,6 +207,7 @@ $('#req').addEventListener('input',e=>{
  const t=e.target;
  if(t.id==='len'){S.len=t.value.trim();S.sides=[];drawEst()}
  if(t.id==='zip'){S.zip=t.value.trim();drawEst();zipCheck()}
+ if(t.name in S.adr)S.adr[t.name]=t.value;
  if(t.name in S.c)S.c[t.name]=t.value;
 });
 $('#req').addEventListener('change',async e=>{
@@ -220,7 +225,7 @@ $('#req').onsubmit=async e=>{e.preventDefault();const er=$('#rErr');er.textConte
  if(!/^\S+@\S+\.\S+$/.test(c.email)){er.textContent='Please enter a valid email.';return}
  const btn=$('#send');btn.disabled=true;btn.textContent='Sending…';
  try{
-  const ls=lines(),r=await api('/api/orders',{method:'POST',body:{customer:{...c,zip:S.zip,install:S.install,timeline:S.when,length_ft:S.len===''?null:+S.len,...(S.calc?{mode:S.mode,corners:S.corners,sides:S.sides}:{}),style:S.style?'':S.unsure?'Not sure yet — help me choose':''},
+  const ls=lines(),r=await api('/api/orders',{method:'POST',body:{customer:{...c,zip:S.zip,...S.adr,install:S.install,timeline:S.when,length_ft:S.len===''?null:+S.len,...(S.calc?{mode:S.mode,corners:S.corners,sides:S.sides}:{}),style:S.style?'':S.unsure?'Not sure yet — help me choose':''},
    items:ls.map(l=>({sku:l.sku,qty:l.qty,color:l.color})),photos:S.photos}});
   track('quote_request',{ref:r.ref,sku:ls[0]&&ls[0].sku});
   if(S.calc){track('calc_quote_submitted',{style:S.style,height:VAR()?VAR().height:null,kits:sections(),over_100_miles:Delivery.far(S.zip)});Spec.clear()}

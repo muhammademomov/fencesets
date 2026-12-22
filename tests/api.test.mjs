@@ -247,6 +247,8 @@ test('fence calculator: sections are rounded up, the list reaches the request', 
   const saved = async ref => (await a('/api/admin/orders')).data.orders.find(o => o.ref === ref).customer;
   let r = await send({ mode: 'homeowner', corners: 2, sides: [40, 60] }); assert.equal(r.status, 201);
   let s = await saved(r.data.ref); assert.deepEqual([s.mode, s.corners, s.sides], ['homeowner', 2, [40, 60]]);
+  assert.equal(s.address, undefined);
+  r = await send({ street: ' 125 Main St ', city: 'Louisville', state: 'KY' }); assert.equal((await saved(r.data.ref)).address, '125 Main St, Louisville, KY');
   r = await send({ mode: '<b>', corners: -1, sides: ['<img>', 5] }); s = await saved(r.data.ref); assert.deepEqual([s.mode, s.corners, s.sides], [undefined, undefined, undefined]);
 });
 

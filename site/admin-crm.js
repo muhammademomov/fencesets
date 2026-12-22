@@ -15,6 +15,10 @@ const stName = s => L((CRM_ST.find(x => x[1] === s) || [, , s])[2]);
 const waitMs = o => ['New Request', 'Callback'].includes(o.status) ? Date.now() - new Date(o.contact_at || o.created_at) : 0;
 const isWaiting = o => waitMs(o) >= (o.contact_at ? DAY : HOUR);
 const waiting = days => (D.orders || []).filter(o => days ? waitMs(o) >= days * DAY : isWaiting(o)).sort((a, b) => waitMs(b) - waitMs(a));
+// Where to deliver: the full address when the customer gave it, else the ZIP. The map shows the road from our warehouse.
+const shipTo = c => c.address ? [c.address, c.zip].filter(Boolean).join(' ') : c.zip ? 'ZIP ' + c.zip : '';
+const mapUrl = to => 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent('1746 Watterson Trail, Jeffersontown, KY 40299') + '&destination=' + encodeURIComponent(to.replace(/^ZIP (\d{5}).*/, '$1, USA'));
+
 function ago(ms) {
   const d = Math.floor(ms / DAY), h = Math.floor(ms / HOUR);
   return d ? `${d} ${L('d')}` : h ? `${h} ${L('h')}` : `${Math.max(1, Math.floor(ms / 6e4))} ${L('min')}`;
@@ -108,10 +112,10 @@ function clientPage(o) {
     history: () => `<ul class="hist">${[...o.events].reverse().map(e => `<li><span class="small mute">${when(e.at)} · ${esc(e.by || '')}</span><br>${e.status ? `<b>${esc(stName(e.status))}</b> ` : ''}<span style="white-space:pre-wrap">${esc(e.note || '')}</span></li>`).join('')}</ul>`,
   };
   const docs = [inv && `<li><a href="${esc(invUrl(o))}" data-view="${o.id}">${L('Invoice')} ${esc(inv.number)}</a><span class="mute small">${when(inv.created_at)}</span>${payBadge(o)}</li>`].filter(Boolean);
-  const photos = c.photos || [];
+  const photos = c.photos || [], adr = (inv && inv.data.to.address) || shipTo(c);
   return `<div class="cl">
    <section class="card cl-c"><div class="cl-t"><span class="ava" aria-hidden="true">${esc(ini)}</span><div><h2>${esc(name)}</h2><div class="cr-s">${o.type === 'contractor' ? `<span class="badge">${L('Contractor')}</span>` : ''}${payBadge(o)}${isWaiting(o) ? `<span class="wait">${L('Waiting')} ${ago(waitMs(o))}</span>` : ''}</div></div>${quick(o)}</div>
-    ${facts([['Company', esc(c.company)], ['Style', esc(c.style)], ['Fence length', c.length_ft && `${esc(c.length_ft)} ft${c.sides ? ` (${c.sides.map(esc).join(' + ')})` : ''}`], ['90° corners', c.corners], ['Calculated as', c.mode && L(c.mode === 'contractor' ? 'Contractor' : 'Homeowner')], ['ZIP code', esc(c.zip)], ['Installation', c.install && L(INSTALL_L[c.install])], ['When', c.timeline && L(TIMELINE_L[c.timeline])], ['Received', when(o.created_at)], ['Last contact', o.contact_at ? when(o.contact_at) : L('Not yet')]])}
+    ${facts([['Company', esc(c.company)], ['Style', esc(c.style)], ['Fence length', c.length_ft && `${esc(c.length_ft)} ft${c.sides ? ` (${c.sides.map(esc).join(' + ')})` : ''}`], ['90° corners', c.corners], ['Calculated as', c.mode && L(c.mode === 'contractor' ? 'Contractor' : 'Homeowner')], ['ZIP code', esc(c.zip)], ['Delivery address', esc(c.address)], ['Installation', c.install && L(INSTALL_L[c.install])], ['When', c.timeline && L(TIMELINE_L[c.timeline])], ['Received', when(o.created_at)], ['Last contact', o.contact_at ? when(o.contact_at) : L('Not yet')]])}
     ${c.notes ? `<h3>${L('Message')}</h3><p class="cl-m">${esc(c.notes)}</p>` : ''}</section>
    <section class="card cl-c"><h3>${L('Order')} <span class="mute">${esc(o.ref)}</span></h3>
     <div class="cl-n"><div><span>${L('Total')}</span><b>${total == null ? L('To quote') : usd(total)}</b></div><div><span>${L('Paid')}</span><b>${usd(paid || 0)}</b></div><div><span>${L('Left to pay')}</span><b>${total == null ? '—' : usd(Math.max(0, total - (paid || 0)))}</b></div></div>
@@ -122,7 +126,7 @@ function clientPage(o) {
     <h3 style="margin-top:20px">${L('Note')}</h3><textarea id="oNote" aria-label="${L('Note')}" placeholder="${L('For the team only (e.g. asked to call on Friday)')}">${esc(OR.note[o.id] || '')}</textarea><button class="btn sm" type="button" id="saveNote" data-id="${o.id}">${L('Save note')}</button></section>
    <section class="card cl-c"><h3>${L('Contacts')}</h3><ul class="docs"><li><div><b>${esc(c.phone)}</b><span class="mute small">${L('Phone')}</span></div><div class="qk"><a class="btn sm ghost" href="tel:${esc(telNum(c.phone))}" data-call="${o.id}">${L('Call')}</a><button class="btn sm ghost" type="button" data-msg="sms" data-id="${o.id}">${L('SMS')}</button><button class="btn sm ghost" type="button" data-copy="${esc(c.phone)}">${L('Copy')}</button></div></li>
      <li><div><b>${esc(c.email)}</b><span class="mute small">${L('Email')}</span></div><div class="qk"><button class="btn sm ghost" type="button" data-msg="email" data-id="${o.id}">${L('Email')}</button><button class="btn sm ghost" type="button" data-copy="${esc(c.email)}">${L('Copy')}</button><button class="btn sm ghost" type="button" data-fixmail="${o.id}">${L('Fix')}</button></div></li>
-     ${(inv && inv.data.to.address) || c.zip ? `<li><div><b>${esc((inv && inv.data.to.address) || 'ZIP ' + c.zip)}</b><span class="mute small">${L('Delivery address')}</span></div></li>` : ''}</ul></section>
+     ${adr ? `<li><div><b>${esc(adr)}</b><span class="mute small">${L('Delivery address')}</span></div><div class="qk"><a class="btn sm ghost" href="${esc(mapUrl(adr))}" target="_blank" rel="noopener noreferrer">${L('Open the map')}</a><button class="btn sm ghost" type="button" data-copy="${esc(adr)}">${L('Copy')}</button></div></li>` : ''}</ul></section>
   </div>`;
 }
 const mailText = m => { const p = 'The email was not sent: '; return m.startsWith(p) ? `${L('The email was not sent')}: ${m.slice(p.length)}` : L(m); };
@@ -211,7 +215,7 @@ function invoiceForm(o) {
    ${D.payInfo ? '' : `<p class="warn small">${L('The invoice does not say how to pay yet. Add it in "Invoices & email".')}</p>`}${old ? `<p class="note small">${L('The earlier invoice stops working when you create a new one.')}</p>` : ''}
    <div class="il il-h"><span>${L('Product or service')}</span><span>${L('Quantity')}</span><span>${L('Price')}, $</span><span></span></div><div id="iL">${lines.map(line).join('')}</div><button class="btn sm ghost" type="button" id="iAdd">+ ${L('Add line')}</button>
    <div class="row3">${inp('iDel', 'Delivery, $', old && old.delivery)}${inp('iDis', 'Discount, $', old && old.discount)}${inp('iTax', 'Tax, $', old && old.tax)}</div><p class="mute small">${L('Delivery is free up to 100 miles. Farther: enter the price.')}</p>
-   ${inp('iAdr', 'Delivery address', old ? old.to.address : o.customer.zip ? 'ZIP ' + o.customer.zip : '', 'text')}
+   ${inp('iAdr', 'Delivery address', old ? old.to.address : shipTo(o.customer), 'text')}
    <div><b class="small">${L('Prepayment')}</b><div class="filters" style="margin-top:6px">${[...SHARES, ['own', 'Own amount']].map(([k, t]) => `<button class="chip" type="button" data-sh="${k}" aria-pressed="${k === share}">${L(t)}</button>`).join('')}<input id="iDep" type="number" min="0" step="0.01" placeholder="$" aria-label="${L('Own amount')}" value="${esc(share === 'own' ? old.deposit : '')}"${share === 'own' ? '' : ' hidden'}></div></div>
    <div class="row2">${inp('iDue', 'Pay before', old && old.due, 'date')}${inp('iNote', 'Note for the customer', old && old.note, 'text')}</div>
    <div class="isum" id="iSum" aria-live="polite"></div><span class="err" id="iErr" role="alert"></span><button class="btn" type="button" id="iOk">${L('Create invoice')}</button></div>`;
@@ -410,5 +414,5 @@ Object.assign(ADMIN_RU, {
   'Look in the inbox and in Spam.': 'Посмотрите во «Входящих» и в «Спаме».', 'Google did not answer in 30 seconds. Please try again.': 'Google не ответил за 30 секунд. Попробуйте ещё раз.', 'The code in the Google script is not the code from this page. Copy the code again, save it there and make a new deployment.': 'Код в скрипте Google не совпадает с кодом на этой странице. Скопируйте код заново, сохраните его там и сделайте новое развертывание.',
   'The deployed script is empty or old. Save the code in Google and make a new deployment.': 'Развёрнут пустой или старый скрипт. Сохраните код в Google и сделайте новое развертывание.', 'Google does not let the website in. In the deployment set "Who has access: Anyone".': 'Google не пускает сайт. В развертывании выберите «У кого есть доступ»: «Все».', 'Google does not find this script. Copy the Web app URL from the deployment again.': 'Google не находит этот скрипт. Скопируйте URL веб-приложения из развертывания заново.',
   'Fix': 'Исправить', 'The correct email of the customer:': 'Правильный email клиента:', 'The email is fixed. Letters will go to the new address.': 'Email исправлен. Письма будут уходить на новый адрес.',
-  '90° corners': 'Углы 90°', 'Calculated as': 'Считал как', 'Homeowner': 'Домовладелец',
+  'Open the map': 'Открыть на карте', '90° corners': 'Углы 90°', 'Calculated as': 'Считал как', 'Homeowner': 'Домовладелец',
 });
