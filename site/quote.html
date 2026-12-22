@@ -112,7 +112,7 @@ function total(){const ls=lines();if(!ls.length)return null;let t=0;for(const l 
 
 /* ---------- the estimate card ---------- */
 function drawEst(){
- const s=ST(),v=VAR(),ls=lines(),t=total(),img=(v&&v.photo)||(s&&s.photo)||'',dl=Delivery.of(S.zip);
+ const s=ST(),v=VAR(),ls=lines(),t=total(),img=(v&&v.photo)||(s&&s.photo)||'',dl=Delivery.of(S.zip,adrLine());
  let h=`<h3>Your estimate</h3>${img?`<img class="ph" src="${src(img)}" alt="">`:''}`;
  if(!ls.length)h+=`<p class="small mute">Choose a style and enter your fence length — the estimate appears here.</p>`;
  else{
@@ -148,12 +148,18 @@ function step1(){
  ${S.extra?(()=>{const x=ITEM(S.extra.sku);return `<div class="lbl">Also in your request</div><div class="qg"><div class="g on"><img src="${src(x.img)}" alt=""><div><b>${esc(x.name)}</b><small>${esc(x.detail||'')}</small></div><div class="qty"><button type="button" data-x="-1" aria-label="Fewer">−</button><input type="number" value="${S.extra.qty}" readonly aria-label="Quantity"><button type="button" data-x="1" aria-label="More">+</button></div></div></div>`})():''}
  ${nav(false,`<button type="button" class="btn" data-next>Next: delivery →</button>`)}`;
 }
+// The address is ready to check when it has a street with a house number.
+const adrLine=()=>/\d/.test(S.adr.street)?[S.adr.street,S.adr.city,S.adr.state].map(x=>x.trim()).filter(Boolean).join(', '):'';
+const adrNote=()=>{const a=adrLine(),d=a&&Delivery.of(S.zip,a);
+ if(!d||!d.by)return 'With the full address we can check the delivery distance exactly. You can also give it later.';
+ if(d.by!=='address')return 'We could not find this address in this ZIP code, so the distance is based on the ZIP code. Our team checks it with you.';
+ return `About ${d.miles} mile${d.miles===1?'':'s'} from our warehouse in a straight line. `+(d.status==='free'?'Delivery is free.':'You pay for delivery, and we tell you the cost before you pay.')};
 function step2(){
  return `<h2>Delivery</h2><p class="small mute">Delivery is free within 100 miles of Jeffersontown, KY. If you are farther away, you pay for delivery and we tell you the cost first.</p>
  <div class="lbl">ZIP code of the property</div><label class="qlen"><input id="zip" inputmode="numeric" autocomplete="postal-code" maxlength="10" placeholder="e.g. 22030" value="${esc(S.zip)}" aria-label="ZIP code"></label>
  <div class="lbl">Delivery address <span class="small mute" style="font-weight:500">(optional)</span></div>
  <div class="qadr"><label class="f wide">Street and house number<input name="street" autocomplete="address-line1" maxlength="120" placeholder="e.g. 125 Main St" value="${esc(S.adr.street)}"></label><label class="f">City<input name="city" autocomplete="address-level2" maxlength="80" value="${esc(S.adr.city)}"></label><label class="f">State<input name="state" autocomplete="address-level1" maxlength="30" placeholder="e.g. KY" value="${esc(S.adr.state)}"></label></div>
- <p class="small mute" style="margin-top:6px">With the full address we can check the delivery distance exactly. You can also give it later.</p>
+ <p class="small mute" id="adrNote" role="status" style="margin-top:6px">${adrNote()}</p>
  <div class="lbl">Who will install the fence?</div>${seg('ins',INSTALL,S.install)}
  ${S.install==='contractor'?`<p class="note small" style="margin-top:10px">Installing for clients? Our <a href="contractors.html">Contractor Program</a> has contractor prices.</p>`:''}
  <div class="lbl">When do you need it?</div>${seg('when',WHEN,S.when)}
@@ -189,6 +195,7 @@ function check(){
  return true;
 }
 const zipCheck=()=>Delivery.check(S.zip).then(d=>{if(d)drawEst()});
+const adrCheck=()=>Delivery.checkAddress(S.zip,adrLine()).then(()=>{drawEst();const n=$('#adrNote');if(n)n.textContent=adrNote()});
 const go=n=>{S.step=n;draw(true);track('quote_step',{step:n})};
 $('#req').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -212,6 +219,7 @@ $('#req').addEventListener('input',e=>{
 });
 $('#req').addEventListener('change',async e=>{
  const t=e.target;
+ if(t.id==='zip'||t.name in S.adr)return adrCheck();
  if(t.name==='qcolor'){S.color=t.value;return draw()}
  if(t.dataset.inf){S.inf[t.dataset.inf]=t.value;return draw()}
  if(t.id==='ph'){for(const f of [...t.files].slice(0,3-S.photos.length)){try{S.photos.push(await shrink(f))}catch{$('#rErr').textContent='This photo could not be read. Try a JPG or PNG.'}}draw()}
@@ -228,7 +236,7 @@ $('#req').onsubmit=async e=>{e.preventDefault();const er=$('#rErr');er.textConte
   const ls=lines(),r=await api('/api/orders',{method:'POST',body:{customer:{...c,zip:S.zip,...S.adr,install:S.install,timeline:S.when,length_ft:S.len===''?null:+S.len,...(S.calc?{mode:S.mode,corners:S.corners,sides:S.sides}:{}),style:S.style?'':S.unsure?'Not sure yet — help me choose':''},
    items:ls.map(l=>({sku:l.sku,qty:l.qty,color:l.color})),photos:S.photos}});
   track('quote_request',{ref:r.ref,sku:ls[0]&&ls[0].sku});
-  if(S.calc){track('calc_quote_submitted',{style:S.style,height:VAR()?VAR().height:null,kits:sections(),over_100_miles:Delivery.far(S.zip)});Spec.clear()}
+  if(S.calc){track('calc_quote_submitted',{style:S.style,height:VAR()?VAR().height:null,kits:sections(),over_100_miles:Delivery.far(S.zip,adrLine())});Spec.clear()}
   $('#wiz').hidden=true;$('#done').hidden=false;document.querySelectorAll('[data-t="quote.title"],[data-t="quote.intro"]').forEach(x=>{x.hidden=true});
   $('#done').innerHTML=`<div class="card pad" style="max-width:720px"><div class="eyebrow">Request received</div><h1 style="font-size:clamp(32px,4vw,46px)">Thank you, ${esc(c.first_name)}!</h1>
    <p class="mute" style="margin-top:12px">Your request number is <b>${esc(r.ref)}</b>. We will call you at <b>${esc(c.phone)}</b> or write to <b>${esc(c.email)}</b> within 1 business day. ${md(T('quote.thanks'),true)}</p>

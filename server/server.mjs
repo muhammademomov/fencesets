@@ -13,6 +13,7 @@
 //   HOST (default 127.0.0.1)       set HOST=0.0.0.0 on a hosting platform
 //   CATALOG_GZ_B64                 private price list for hosting (gzip+base64 of catalog/catalog.json)
 //   SITE_URL (default https://www.fencesets.com)  the address search engines should show
+//   GEOCODER_URL                   optional: another address for the US Census address search (used in tests)
 //   UPLOADS_DIR (default next to the database)  photos/videos uploaded in the admin panel
 import http from 'node:http';
 import { readFileSync, existsSync, statSync, createReadStream, createWriteStream, mkdirSync, unlinkSync } from 'node:fs';
@@ -398,6 +399,30 @@ const ZIPS = JSON.parse(readFileSync(join(ROOT, 'server/zips.json'), 'utf8')); l
 const KNOWN_ZIPS = new Set(ZIPS.known.split(',').map(x => lastZip += parseInt(x, 36)));
 const deliveryTo = zip => Object.hasOwn(ZIPS.near, zip) ? { status: 'free', miles: ZIPS.near[zip] } : { status: KNOWN_ZIPS.has(Number(zip)) ? 'quoted' : 'unknown' };
 
+const rad = x => x * Math.PI / 180;
+const milesFromHome = (lat, lon) => { const [a, b] = ZIPS.home, h = Math.sin(rad(lat - a) / 2) ** 2 + Math.cos(rad(a)) * Math.cos(rad(lat)) * Math.sin(rad(lon - b) / 2) ** 2; return 3958.8 * 2 * Math.asin(Math.sqrt(h)); };
+const GEOCODER = process.env.GEOCODER_URL || 'https://geocoding.geo.census.gov/geocoder/locations/onelineaddress', GEO = new Map(); // free service of the US Census Bureau, no key; gets the address only, never the name or phone
+async function geocode(line, zip) { // → exact miles, or null when the address was not found in this ZIP
+  const k = line.toLowerCase() + '|' + zip; if (GEO.has(k)) return GEO.get(k);
+  if (rateLimited('all', 'geocode', 300)) return null;
+  try {
+    const r = await fetch(`${GEOCODER}?${new URLSearchParams({ address: line, benchmark: 'Public_AR_Current', format: 'json' })}`, { signal: AbortSignal.timeout(5000) });
+    if (!r.ok) return null;
+    const hit = ((await r.json()).result?.addressMatches || []).find(x => x.addressComponents?.zip === zip), lat = Number(hit?.coordinates?.y), lon = Number(hit?.coordinates?.x);
+    const miles = hit && Number.isFinite(lat) && Number.isFinite(lon) ? milesFromHome(lat, lon) : null;
+    if (GEO.size > 2000) GEO.clear(); GEO.set(k, miles); return miles;
+  } catch { return null; }
+}
+// By the full address when it can be found, else by the center of the ZIP code.
+async function deliveryFor(address, zip) {
+  if (address && /\d/.test(address) && zip) {
+    let miles = await geocode(`${address}, ${zip}`, zip);
+    if (miles == null && address.includes(',')) miles = await geocode(`${address.split(',')[0]}, ${zip}`, zip); // a wrong city name should not matter
+    if (miles != null) return miles <= 100 ? { status: 'free', miles: Math.max(1, Math.round(miles)), by: 'address' } : { status: 'quoted', miles: Math.ceil(miles), by: 'address' };
+  }
+  return { ...deliveryTo(zip), by: 'zip' };
+}
+
 // ---------- API ----------
 async function api(req, res, url) {
   const p = url.pathname, m = req.method, ip = req.socket.remoteAddress || '';
@@ -414,6 +439,11 @@ async function api(req, res, url) {
   if (p === '/api/delivery' && m === 'GET') {
     const zip = url.searchParams.get('zip') || ''; if (!/^\d{5}$/.test(zip)) return fail(res, 400, 'Please enter a 5-digit ZIP code.');
     return send(res, 200, { zip, ...deliveryTo(zip) });
+  }
+
+  if (p === '/api/delivery' && m === 'POST') { // full address: in the body, so it stays out of addresses and logs
+    const b = await body(req), zip = str(b.zip, 10).slice(0, 5); if (!/^\d{5}$/.test(zip)) return fail(res, 400, 'Please enter a 5-digit ZIP code.');
+    return send(res, 200, { zip, ...await deliveryFor(str(b.address, 240), zip) });
   }
 
   if (p === '/api/auth/me' && m === 'GET') return send(res, 200, { user: publicUser(user) });
@@ -463,6 +493,7 @@ async function api(req, res, url) {
     if (zip && !/^\d{5}(-\d{4})?$/.test(zip)) return fail(res, 400, 'Please enter a 5-digit ZIP code.');
     if (zip) customer.zip = zip;
     const address = [str(c.street, 120), str(c.city, 80), str(c.state, 30)].filter(Boolean).join(', '); if (address) customer.address = address; // delivery address, optional
+    if (zip) { const d = await deliveryFor(address, zip.slice(0, 5)); customer.delivery = d.status; customer.miles_by = d.by; if (d.miles) customer.miles = d.miles; }
     if (INSTALL[c.install]) customer.install = c.install;
     if (TIMELINE[c.timeline]) customer.timeline = c.timeline;
     if (c.length_ft != null && c.length_ft !== '') { if (!(len > 0 && len <= 100000)) return fail(res, 400, 'Please enter a fence length in feet.'); customer.length_ft = Math.round(len * 10) / 10; }
@@ -498,7 +529,7 @@ async function api(req, res, url) {
       `${customer.name} · ${customer.phone} · ${customer.email}\n` +
       [customer.zip && `ZIP: ${customer.zip}`, customer.address && `Delivery address: ${customer.address}`, customer.install && `Installation: ${INSTALL[customer.install]}`, customer.timeline && `When: ${TIMELINE[customer.timeline]}`,
        customer.length_ft && `Fence length: ${customer.length_ft} ft${customer.sides ? ` (${customer.sides.join(' + ')})` : ''}`, customer.corners && `90° corners: ${customer.corners}`, customer.mode && `Calculator: ${customer.mode}`,
-       customer.zip && `Delivery: ${{ free: 'free, within 100 miles', quoted: 'over 100 miles, needs a price', unknown: 'check the distance' }[deliveryTo(customer.zip.slice(0, 5)).status]}`, customer.style && `Style: ${customer.style}`, customer.photos && `Yard photos: ${customer.photos.length}`].filter(Boolean).map(x => x + '\n').join('') +
+       customer.zip && `Delivery: ${{ free: 'free, within 100 miles', quoted: 'over 100 miles, needs a price', unknown: 'check the distance' }[customer.delivery]}${customer.miles ? ` (about ${customer.miles} miles in a straight line, by ${customer.miles_by === 'address' ? 'the full address' : 'ZIP code only'})` : ''}`, customer.style && `Style: ${customer.style}`, customer.photos && `Yard photos: ${customer.photos.length}`].filter(Boolean).map(x => x + '\n').join('') +
       `${customer.notes ? customer.notes + '\n' : ''}\n` +
       items.map(i => `${i.qty} × ${i.sku} ${i.name}${i.color ? ' — ' + i.color : ''}`).join('\n') + `\n\nSubtotal: ${subtotal == null ? 'to be quoted' : '$' + subtotal.toFixed(2)}\n\nOpen it in the admin panel: ${BASE}admin.html#client-${r.lastInsertRowid}`, { type: 'order', ref }, customer.email);
     CRM.confirm(Number(r.lastInsertRowid)).catch(e => console.error('confirmation failed:', e.message)); // "Thank you" to the customer

@@ -17,6 +17,12 @@ const isWaiting = o => waitMs(o) >= (o.contact_at ? DAY : HOUR);
 const waiting = days => (D.orders || []).filter(o => days ? waitMs(o) >= days * DAY : isWaiting(o)).sort((a, b) => waitMs(b) - waitMs(a));
 // Where to deliver: the full address when the customer gave it, else the ZIP. The map shows the road from our warehouse.
 const shipTo = c => c.address ? [c.address, c.zip].filter(Boolean).join(' ') : c.zip ? 'ZIP ' + c.zip : '';
+const distText = d => { const how = L(d.by === 'address' ? 'by the full address' : 'by ZIP code only'), mi = d.miles ? `${L('about')} ${d.miles} ${L('miles in a straight line')}, ` : '';
+  return d.status === 'free' ? `${L('Free delivery')}: ${mi}${how}` : d.status === 'quoted' ? `${L('Over 100 miles, the customer pays for delivery')}: ${mi}${how}` : L('ZIP code not found, check the map'); };
+async function checkDist(to) {
+  const zip = (to.match(/\b(\d{5})(-\d{4})?\s*$/) || [])[1]; if (!zip) return L('Add the ZIP code at the end of the address.');
+  try { return distText(await api('/api/delivery', { method: 'POST', body: { zip, address: to.replace(/[\s,]*\d{5}(-\d{4})?\s*$/, '').replace(/^ZIP$/, '') } })); } catch (e) { return e.message; }
+}
 const mapUrl = to => 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent('1746 Watterson Trail, Jeffersontown, KY 40299') + '&destination=' + encodeURIComponent(to.replace(/^ZIP (\d{5}).*/, '$1, USA'));
 
 function ago(ms) {
@@ -115,7 +121,7 @@ function clientPage(o) {
   const photos = c.photos || [], adr = (inv && inv.data.to.address) || shipTo(c);
   return `<div class="cl">
    <section class="card cl-c"><div class="cl-t"><span class="ava" aria-hidden="true">${esc(ini)}</span><div><h2>${esc(name)}</h2><div class="cr-s">${o.type === 'contractor' ? `<span class="badge">${L('Contractor')}</span>` : ''}${payBadge(o)}${isWaiting(o) ? `<span class="wait">${L('Waiting')} ${ago(waitMs(o))}</span>` : ''}</div></div>${quick(o)}</div>
-    ${facts([['Company', esc(c.company)], ['Style', esc(c.style)], ['Fence length', c.length_ft && `${esc(c.length_ft)} ft${c.sides ? ` (${c.sides.map(esc).join(' + ')})` : ''}`], ['90° corners', c.corners], ['Calculated as', c.mode && L(c.mode === 'contractor' ? 'Contractor' : 'Homeowner')], ['ZIP code', esc(c.zip)], ['Delivery address', esc(c.address)], ['Installation', c.install && L(INSTALL_L[c.install])], ['When', c.timeline && L(TIMELINE_L[c.timeline])], ['Received', when(o.created_at)], ['Last contact', o.contact_at ? when(o.contact_at) : L('Not yet')]])}
+    ${facts([['Company', esc(c.company)], ['Style', esc(c.style)], ['Fence length', c.length_ft && `${esc(c.length_ft)} ft${c.sides ? ` (${c.sides.map(esc).join(' + ')})` : ''}`], ['90° corners', c.corners], ['Calculated as', c.mode && L(c.mode === 'contractor' ? 'Contractor' : 'Homeowner')], ['ZIP code', esc(c.zip)], ['Delivery address', esc(c.address)], ['Distance', c.delivery && distText({ status: c.delivery, miles: c.miles, by: c.miles_by })], ['Installation', c.install && L(INSTALL_L[c.install])], ['When', c.timeline && L(TIMELINE_L[c.timeline])], ['Received', when(o.created_at)], ['Last contact', o.contact_at ? when(o.contact_at) : L('Not yet')]])}
     ${c.notes ? `<h3>${L('Message')}</h3><p class="cl-m">${esc(c.notes)}</p>` : ''}</section>
    <section class="card cl-c"><h3>${L('Order')} <span class="mute">${esc(o.ref)}</span></h3>
     <div class="cl-n"><div><span>${L('Total')}</span><b>${total == null ? L('To quote') : usd(total)}</b></div><div><span>${L('Paid')}</span><b>${usd(paid || 0)}</b></div><div><span>${L('Left to pay')}</span><b>${total == null ? '—' : usd(Math.max(0, total - (paid || 0)))}</b></div></div>
@@ -126,7 +132,7 @@ function clientPage(o) {
     <h3 style="margin-top:20px">${L('Note')}</h3><textarea id="oNote" aria-label="${L('Note')}" placeholder="${L('For the team only (e.g. asked to call on Friday)')}">${esc(OR.note[o.id] || '')}</textarea><button class="btn sm" type="button" id="saveNote" data-id="${o.id}">${L('Save note')}</button></section>
    <section class="card cl-c"><h3>${L('Contacts')}</h3><ul class="docs"><li><div><b>${esc(c.phone)}</b><span class="mute small">${L('Phone')}</span></div><div class="qk"><a class="btn sm ghost" href="tel:${esc(telNum(c.phone))}" data-call="${o.id}">${L('Call')}</a><button class="btn sm ghost" type="button" data-msg="sms" data-id="${o.id}">${L('SMS')}</button><button class="btn sm ghost" type="button" data-copy="${esc(c.phone)}">${L('Copy')}</button></div></li>
      <li><div><b>${esc(c.email)}</b><span class="mute small">${L('Email')}</span></div><div class="qk"><button class="btn sm ghost" type="button" data-msg="email" data-id="${o.id}">${L('Email')}</button><button class="btn sm ghost" type="button" data-copy="${esc(c.email)}">${L('Copy')}</button><button class="btn sm ghost" type="button" data-fixmail="${o.id}">${L('Fix')}</button></div></li>
-     ${adr ? `<li><div><b>${esc(adr)}</b><span class="mute small">${L('Delivery address')}</span></div><div class="qk"><a class="btn sm ghost" href="${esc(mapUrl(adr))}" target="_blank" rel="noopener noreferrer">${L('Open the map')}</a><button class="btn sm ghost" type="button" data-copy="${esc(adr)}">${L('Copy')}</button></div></li>` : ''}</ul></section>
+     ${adr ? `<li><div><b>${esc(adr)}</b><span class="mute small">${L('Delivery address')}</span><span class="small" id="distOut" role="status" style="display:block"></span></div><div class="qk"><a class="btn sm ghost" href="${esc(mapUrl(adr))}" target="_blank" rel="noopener noreferrer">${L('Open the map')}</a><button class="btn sm ghost" type="button" data-dist="${esc(adr)}">${L('Check 100 miles')}</button><button class="btn sm ghost" type="button" data-copy="${esc(adr)}">${L('Copy')}</button></div></li>` : ''}</ul></section>
   </div>`;
 }
 const mailText = m => { const p = 'The email was not sent: '; return m.startsWith(p) ? `${L('The email was not sent')}: ${m.slice(p.length)}` : L(m); };
@@ -139,6 +145,7 @@ function bindRows() {
   $$('[data-call]').forEach(a => a.onclick = () => { act(() => api(`/api/admin/orders/${a.dataset.call}/contact`, { method: 'POST', body: { via: 'call' } }), 'The call is in the history.'); });
   $$('#ed [data-msg]').forEach(b => b.onclick = () => composer(orderOf(b.dataset.id), b.dataset.msg, b.dataset.t));
   $$('[data-inv]').forEach(b => b.onclick = () => invoiceForm(orderOf(b.dataset.inv)));
+  const dist = $('#ed [data-dist]'); if (dist) dist.onclick = async () => { const out = $('#distOut'); dist.disabled = true; out.textContent = L('Checking…'); out.textContent = await checkDist(dist.dataset.dist); dist.disabled = false; };
   $$('#ed [data-copy]').forEach(b => b.onclick = () => copyText(b.dataset.copy));
   $$('#ed [data-fixmail]').forEach(b => b.onclick = () => {
     const o = orderOf(b.dataset.fixmail), v = prompt(L('The correct email of the customer:'), o.customer.email || ''); if (v == null) return;
@@ -215,7 +222,7 @@ function invoiceForm(o) {
    ${D.payInfo ? '' : `<p class="warn small">${L('The invoice does not say how to pay yet. Add it in "Invoices & email".')}</p>`}${old ? `<p class="note small">${L('The earlier invoice stops working when you create a new one.')}</p>` : ''}
    <div class="il il-h"><span>${L('Product or service')}</span><span>${L('Quantity')}</span><span>${L('Price')}, $</span><span></span></div><div id="iL">${lines.map(line).join('')}</div><button class="btn sm ghost" type="button" id="iAdd">+ ${L('Add line')}</button>
    <div class="row3">${inp('iDel', 'Delivery, $', old && old.delivery)}${inp('iDis', 'Discount, $', old && old.discount)}${inp('iTax', 'Tax, $', old && old.tax)}</div><p class="mute small">${L('Delivery is free up to 100 miles. Farther: enter the price.')}</p>
-   ${inp('iAdr', 'Delivery address', old ? old.to.address : shipTo(o.customer), 'text')}
+   ${inp('iAdr', 'Delivery address', old ? old.to.address : shipTo(o.customer), 'text')}<p class="small" id="iDist" role="status" style="margin:-6px 0 12px"></p>
    <div><b class="small">${L('Prepayment')}</b><div class="filters" style="margin-top:6px">${[...SHARES, ['own', 'Own amount']].map(([k, t]) => `<button class="chip" type="button" data-sh="${k}" aria-pressed="${k === share}">${L(t)}</button>`).join('')}<input id="iDep" type="number" min="0" step="0.01" placeholder="$" aria-label="${L('Own amount')}" value="${esc(share === 'own' ? old.deposit : '')}"${share === 'own' ? '' : ' hidden'}></div></div>
    <div class="row2">${inp('iDue', 'Pay before', old && old.due, 'date')}${inp('iNote', 'Note for the customer', old && old.note, 'text')}</div>
    <div class="isum" id="iSum" aria-live="polite"></div><span class="err" id="iErr" role="alert"></span><button class="btn" type="button" id="iOk">${L('Create invoice')}</button></div>`;
@@ -224,6 +231,7 @@ function invoiceForm(o) {
   const total = () => r2(read().reduce((a, l) => a + r2(l.qty * l.price), 0) + v('#iDel') - v('#iDis') + v('#iTax'));
   const dep = () => share === 'own' ? v('#iDep') : shareOf(total(), share);
   const sum = () => { $('#iSum').innerHTML = `<span>${L('Total')}: <b>${usd(total())}</b></span><span>${L('To pay now')}: <b>${usd(dep() || total())}</b></span>`; };
+  $('#iAdr').onchange = async () => { const to = $('#iAdr').value.trim(), out = $('#iDist'); out.textContent = to ? L('Checking…') : ''; if (to) { const x = await checkDist(to); if ($('#iAdr') && $('#iAdr').value.trim() === to) out.textContent = x; } }; if ($('#iAdr').value) $('#iAdr').onchange();
   sum(); dm.oninput = sum; $('#iX').onclick = () => dm.close();
   $('#iAdd').onclick = () => { $('#iL').insertAdjacentHTML('beforeend', line({ name: '', qty: 1, price: '' })); sum(); };
   $('#iL').onclick = e => { if (e.target.closest('.q-x')) { e.target.closest('.il').remove(); sum(); } };
@@ -414,5 +422,6 @@ Object.assign(ADMIN_RU, {
   'Look in the inbox and in Spam.': 'Посмотрите во «Входящих» и в «Спаме».', 'Google did not answer in 30 seconds. Please try again.': 'Google не ответил за 30 секунд. Попробуйте ещё раз.', 'The code in the Google script is not the code from this page. Copy the code again, save it there and make a new deployment.': 'Код в скрипте Google не совпадает с кодом на этой странице. Скопируйте код заново, сохраните его там и сделайте новое развертывание.',
   'The deployed script is empty or old. Save the code in Google and make a new deployment.': 'Развёрнут пустой или старый скрипт. Сохраните код в Google и сделайте новое развертывание.', 'Google does not let the website in. In the deployment set "Who has access: Anyone".': 'Google не пускает сайт. В развертывании выберите «У кого есть доступ»: «Все».', 'Google does not find this script. Copy the Web app URL from the deployment again.': 'Google не находит этот скрипт. Скопируйте URL веб-приложения из развертывания заново.',
   'Fix': 'Исправить', 'The correct email of the customer:': 'Правильный email клиента:', 'The email is fixed. Letters will go to the new address.': 'Email исправлен. Письма будут уходить на новый адрес.',
-  'Open the map': 'Открыть на карте', '90° corners': 'Углы 90°', 'Calculated as': 'Считал как', 'Homeowner': 'Домовладелец',
+  'Open the map': 'Открыть на карте', 'Distance': 'Расстояние', 'Check 100 miles': 'Проверить 100 миль', 'Checking…': 'Проверяю…', 'about': 'около', 'miles in a straight line': 'миль по прямой', 'by the full address': 'по полному адресу', 'by ZIP code only': 'только по ZIP',
+  'Free delivery': 'Доставка бесплатно', 'Over 100 miles, the customer pays for delivery': 'Больше 100 миль, доставку платит клиент', 'ZIP code not found, check the map': 'ZIP не найден, проверьте по карте', 'Add the ZIP code at the end of the address.': 'Добавьте ZIP в конец адреса.', '90° corners': 'Углы 90°', 'Calculated as': 'Считал как', 'Homeowner': 'Домовладелец',
 });

@@ -67,8 +67,15 @@ const Delivery = {
     if (!this.seen[z]) try { this.seen[z] = await api('/api/delivery?zip=' + z); } catch (e) { return null; }
     return this.seen[z];
   },
-  of(zip) { return this.seen[String(zip || '').slice(0, 5)] || null; },
-  far(zip) { const d = this.of(zip); return d && d.status !== 'unknown' ? d.status === 'quoted' : null; }, // over 100 miles? null = not known
+  // the same by the full address; the answer has by: 'address' or, when the address was not found, by: 'zip'
+  key: (zip, adr) => adr + '|' + String(zip || '').slice(0, 5),
+  async checkAddress(zip, adr) {
+    if (!adr || !/^\d{5}/.test(zip || '')) return null; const k = this.key(zip, adr);
+    if (!this.seen[k]) try { this.seen[k] = await api('/api/delivery', { method: 'POST', body: { zip, address: adr } }); } catch (e) { return null; }
+    return this.seen[k];
+  },
+  of(zip, adr) { return (adr && this.seen[this.key(zip, adr)]) || this.seen[String(zip || '').slice(0, 5)] || null; },
+  far(zip, adr) { const d = this.of(zip, adr); return d && d.status !== 'unknown' ? d.status === 'quoted' : null; }, // over 100 miles? null = not known
 };
 
 /* ---------- content helpers ---------- */

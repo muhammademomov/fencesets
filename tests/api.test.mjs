@@ -7,6 +7,11 @@ import { join } from 'node:path';
 
 process.env.DB_PATH = join(mkdtempSync(join(tmpdir(), 'fs-')), 'test.db');
 process.env.ADMIN_EMAIL = 'admin@test.local'; process.env.ADMIN_PASSWORD = 'admin-pass-123';
+// A pretend address search: "Near" streets are in Louisville, "Far" ones in Indianapolis, everything else is not found.
+const geoAsked = [], geo = (await import('node:http')).createServer((q, r) => {
+  const a = new URL(q.url, 'http://x').searchParams.get('address'); geoAsked.push(a); const at = /Near/.test(a) ? [38.2543, -85.7604] : /Far/.test(a) ? [39.7672, -86.1618] : null;
+  r.end(JSON.stringify({ result: { addressMatches: at ? [{ coordinates: { y: at[0], x: at[1] }, addressComponents: { zip: a.slice(-5) } }] : [] } }));
+}); await new Promise(r => geo.listen(0, '127.0.0.1', r)); process.env.GEOCODER_URL = `http://127.0.0.1:${geo.address().port}/`; after(() => geo.close());
 const { server } = await import('../server/server.mjs');
 const cat = JSON.parse(readFileSync(new URL('../catalog/catalog.json', import.meta.url)));
 // Prices are read from the private catalog file so none are written in this public repo.
@@ -236,6 +241,17 @@ test('delivery by ZIP: free within 100 miles, quoted farther away, unknown ZIPs 
   assert.equal((await at('40299')).status, 'free'); assert.equal((await at('45202')).status, 'free'); assert.ok((await at('40502')).miles > 50);
   for (const z of ['22030', '37201', '90001']) { const d = await at(z); assert.equal(d.status, 'quoted'); assert.equal(d.miles, undefined); }
   assert.equal((await at('00000')).status, 'unknown'); for (const z of ['', '4029', 'abcde', '402990']) assert.equal((await c('/api/delivery?zip=' + z)).status, 400);
+});
+
+test('delivery by the full address: exact miles; an address that is not found falls back to the ZIP', async () => {
+  const c = client(), a = client(); await a('/api/auth/login', { method: 'POST', body: { email: 'admin@test.local', password: 'admin-pass-123' } });
+  const at = async (address, zip) => (await c('/api/delivery', { method: 'POST', body: { address, zip } })).data;
+  let d = await at('1 Near St, Louisville, KY', '40202'); assert.deepEqual([d.status, d.miles, d.by], ['free', 11, 'address']);
+  d = await at('1 Far St, Indianapolis, IN', '46204'); assert.equal(d.status, 'quoted'); assert.equal(d.by, 'address'); assert.ok(d.miles > 105 && d.miles < 120);
+  assert.equal((await at('9 Lost Rd, Louisville, KY', '40202')).by, 'zip'); assert.equal((await at('', '40202')).by, 'zip'); assert.equal((await c('/api/delivery', { method: 'POST', body: { address: '1 Near St' } })).status, 400);
+  const r = await c('/api/orders', { method: 'POST', body: { customer: { ...customer, zip: '46204', street: '1 Far St', city: 'Indianapolis', state: 'IN' }, items: [{ sku: 'USG-LBP-6', qty: 2, color: 'Teak' }] } });
+  const s = (await a('/api/admin/orders')).data.orders.find(o => o.ref === r.data.ref).customer; assert.deepEqual([s.delivery, s.miles_by, s.miles], ['quoted', 'address', d.miles]);
+  assert.ok(!geoAsked.some(x => /Buyer|555|@/.test(x))); // only the address leaves the server
 });
 
 test('fence calculator: sections are rounded up, the list reaches the request', async () => {
