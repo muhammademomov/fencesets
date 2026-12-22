@@ -231,6 +231,25 @@ test('the team fixes a wrong customer email', async () => {
   assert.ok(n.events.some(e => e.note === `Email changed: ${o.customer.email} → fixed.person@example.com`));
 });
 
+test('delivery by ZIP: free within 100 miles, quoted farther away, unknown ZIPs are not promised anything', async () => {
+  const c = client(), at = async z => (await c('/api/delivery?zip=' + z)).data;
+  assert.equal((await at('40299')).status, 'free'); assert.equal((await at('45202')).status, 'free'); assert.ok((await at('40502')).miles > 50);
+  for (const z of ['22030', '37201', '90001']) { const d = await at(z); assert.equal(d.status, 'quoted'); assert.equal(d.miles, undefined); }
+  assert.equal((await at('00000')).status, 'unknown'); for (const z of ['', '4029', 'abcde', '402990']) assert.equal((await c('/api/delivery?zip=' + z)).status, 400);
+});
+
+test('fence calculator: sections are rounded up, the list reaches the request', async () => {
+  const vm = await import('node:vm'), code = readFileSync(new URL('../site/common.js', import.meta.url), 'utf8').match(/const sectionWidth[\s\S]*?const kitsFor.*\n/)[0];
+  const kits = (ft, extraPercent = 0) => vm.runInNewContext(code + `;kitsFor(${ft})`, { CONTENT: { calculator: { sectionWidth: 6, extraPercent } } });
+  assert.deepEqual([0, 6, 7, 12, 60.5, 100, 2000].map(x => kits(x)), [0, 1, 2, 2, 11, 17, 334]); assert.equal(kits(60, 10), 11);
+  const c = client(), a = client(); await a('/api/auth/login', { method: 'POST', body: { email: 'admin@test.local', password: 'admin-pass-123' } });
+  const send = x => c('/api/orders', { method: 'POST', body: { customer: { ...customer, zip: '40299', length_ft: 100, ...x }, items: [{ sku: 'USG-LBP-6', qty: 17, color: 'Teak' }, { sku: 'USG-G4-CP', qty: 1, color: 'Teak' }] } });
+  const saved = async ref => (await a('/api/admin/orders')).data.orders.find(o => o.ref === ref).customer;
+  let r = await send({ mode: 'homeowner', corners: 2, sides: [40, 60] }); assert.equal(r.status, 201);
+  let s = await saved(r.data.ref); assert.deepEqual([s.mode, s.corners, s.sides], ['homeowner', 2, [40, 60]]);
+  r = await send({ mode: '<b>', corners: -1, sides: ['<img>', 5] }); s = await saved(r.data.ref); assert.deepEqual([s.mode, s.corners, s.sides], [undefined, undefined, undefined]);
+});
+
 test('static: serves site, blocks traversal and dotfiles', async () => {
   assert.equal((await fetch(base + '/')).status, 200);
   assert.equal((await fetch(base + '/../catalog/catalog.json')).status, 404);

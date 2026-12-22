@@ -169,9 +169,9 @@ const lowest = s => {
 const styleChips = cat => [['all', 'All styles'], ...CATALOG.categories.filter(c => CATALOG.styles.some(s => s.category === c.id)).map(c => [c.id, c.name])].map(([k, t]) => `<button class="chip" type="button" data-c="${k}" aria-pressed="${k === cat}">${esc(t)}</button>`).join('');
 const styleCards = (b, cat) => CATALOG.styles.filter(s => cat === 'all' || s.category === cat).map(s => {
   const low = lowest(s);
-  return `<a class="card pcard" href="product.html?style=${s.id}"><img src="${src(s.photo)}" alt="${esc(s.name)} composite fence" loading="lazy"><div class="b">
+  return `<div class="card pcard"><a class="pc" href="product.html?style=${s.id}"><img src="${src(s.photo)}" alt="${esc(s.name)} composite fence" loading="lazy"><div class="b">
        <div class="meta">${esc((CATEGORY(s.category) || {}).name || '')} · ${b.showSkus ? s.variants.map(v => v.sku).join(' · ') : s.variants.map(v => v.height + "'").join(' · ') + ' H'}</div><h3>${esc(s.name)}</h3><p>${esc(s.description)}</p>
-       ${b.showPrice ? `${dots()}<div class="price">${low ? `${usd(low.value)}<small>${low.height}' tall × 6' section kit${low.more ? ' · more heights inside' : ''}</small>` : `<span class="price-q">${esc(T('price.quote'))}</span><small>${esc(T('price.quoteHint'))}</small>`}</div>` : ''}</div></a>`;
+       ${b.showPrice ? `${dots()}<div class="price">${low ? `${usd(low.value)}<small>${low.height}' tall × 6' section kit${low.more ? ' · more heights inside' : ''}</small>` : `<span class="price-q">${esc(T('price.quote'))}</span><small>${esc(T('price.quoteHint'))}</small>`}</div>` : ''}</div></a><a class="btn sm ghost calc-l" href="calculator.html?style=${s.id}" aria-label="Calculate a fence in ${esc(s.name)}">Calculate this style</a></div>`;
 }).join('');
 BLOCK.products = b => sec(b, `<div class="wrap">${head(b)}
  ${b.filters ? `<div class="filters" role="group" aria-label="Filter by category" data-filters>${styleChips('all')}</div>` : ''}
@@ -204,6 +204,30 @@ BLOCK.prices = b => sec(b, `<div class="wrap">${head(b)}
  ${b.note ? `<p class="small mute" style="margin-top:14px">${md(b.note, true)}</p>` : ''}
 </div>`);
 BLOCK_INIT.prices = el => Prices.load().then(() => { el.querySelector('[data-plist]').innerHTML = priceCards(); el.querySelector('[data-gate]').innerHTML = gateLow(); });
+
+// Short fence calculator: the answers go to the full calculator page.
+BLOCK.calculator = b => sec(b, `<div class="wrap"><div class="card pad">${head(b)}
+ <form class="cw" data-cw novalidate>
+  <label class="f">Fence length, ft<input name="len" type="number" inputmode="decimal" min="6" max="2000" step="any" placeholder="e.g. 100"></label>
+  <label class="f">Height<select name="height"></select></label>
+  <label class="f">Style<select name="style">${styleOptions()}</select></label>
+  <label class="f">Board color<select name="color"><option value="">Choose</option>${CATALOG.colors.map(c => `<option>${esc(c.name)}</option>`).join('')}</select></label>
+  <label class="f">ZIP code<input name="zip" inputmode="numeric" autocomplete="postal-code" maxlength="5" placeholder="e.g. 40299"></label>
+  <button class="btn" type="submit">${esc(b.button || 'Calculate')}</button><span class="err" role="alert"></span>
+ </form></div></div>`);
+BLOCK_INIT.calculator = el => {
+  const f = el.querySelector('[data-cw]'), er = f.querySelector('.err'), E = f.elements;
+  const heights = () => { const old = +E.height.value || 6; E.height.innerHTML = STYLE(E.style.value).variants.map(v => `<option value="${v.height}"${v.height === old ? ' selected' : ''}>${v.height}' tall</option>`).join(''); };
+  heights(); E.style.onchange = heights;
+  f.addEventListener('input', () => { if (!f.dataset.on) { f.dataset.on = 1; track('calc_started', { place: 'home' }); } });
+  f.onsubmit = e => {
+    e.preventDefault(); er.textContent = ''; const len = Number(E.len.value), zip = E.zip.value.trim();
+    if (!(len >= 6 && len <= 2000)) { er.textContent = 'Enter a fence length from 6 to 2000 feet.'; E.len.focus(); return; }
+    if (zip && !/^\d{5}$/.test(zip)) { er.textContent = 'Enter a 5-digit ZIP code.'; E.zip.focus(); return; }
+    Spec.save({ style: E.style.value, height: +E.height.value, color: E.color.value, length_ft: len, zip });
+    location.href = 'calculator.html';
+  };
+};
 
 // Side-by-side: a typical plain plastic fence and a FenceSets kit.
 const VINYL = `<svg viewBox="0 0 400 300" role="img" aria-label="Drawing of a plain white plastic fence"><rect width="400" height="300" fill="#dfe7ee"/><rect y="230" width="400" height="70" fill="#b9c7a5"/>

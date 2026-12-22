@@ -25,11 +25,6 @@
 .qst button[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
 .qst .unsure{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;min-height:100%;background:var(--bg);padding:14px}.qst .unsure b{padding:0;font-size:24px}
 .qlen{display:flex;align-items:center;gap:10px;max-width:260px}.qlen input{font-size:18px;font-weight:700}.qlen span{font-weight:700;color:var(--mute)}
-.qg{display:grid;gap:10px}
-.qg .g{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px}
-.qg img{width:64px;height:64px;object-fit:cover;border-radius:9px;background:#eef1ef}.qg b{display:block;font-size:14.5px}.qg small{color:var(--mute)}
-.qg select{margin-top:6px;width:auto;max-width:100%;padding:6px 8px;font-size:13px;min-height:0}
-.qg .g.on{border-color:var(--acc);background:var(--soft)}
 .qnav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:24px;flex-wrap:wrap}.qnav .err{flex-basis:100%}
 .qph{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .qph figure{position:relative;margin:0}.qph img{width:84px;height:84px;object-fit:cover;border-radius:10px;display:block}
@@ -45,7 +40,7 @@
 .qmini{display:none}
 @media(max-width:900px){.qw{grid-template-columns:1fr}.qaside{position:static}
  .qmini{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--soft);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:14px}.qmini b{font-size:17px;color:var(--acc)}}
-@media(max-width:560px){.qcard{padding:20px}.qsteps button{font-size:12px;gap:6px}.qsteps i{width:24px;height:24px}.qst{grid-template-columns:repeat(2,minmax(0,1fr))}.qg .g{grid-template-columns:52px minmax(0,1fr)}.qg img{width:52px;height:52px}.qg .qty{grid-column:1/-1;justify-self:end}}
+@media(max-width:560px){.qcard{padding:20px}.qsteps button{font-size:12px;gap:6px}.qsteps i{width:24px;height:24px}.qst{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -81,10 +76,10 @@
 <script>
 renderChrome('quote');
 $('#ph').textContent=CONFIG.phone;$('#ph').href='tel:'+CONFIG.tel;$('#em').textContent=CONFIG.email;$('#em').href='mailto:'+CONFIG.email;
-const CC=CONTENT.calculator||{},W=+CC.sectionWidth||6,EXTRA=+CC.extraPercent||0;
+const W=sectionWidth();
 const INSTALL=[['diy','I\'ll install it myself','DIY: our kits are made for it'],['installer','I need an installer','We can suggest a local pro'],['contractor','I\'m a contractor','Ask about contractor prices']];
 const WHEN=[['asap','As soon as possible'],['month','Within a month'],['quarter','In 1–3 months'],['research','Just researching']];
-const S={step:1,style:'',unsure:false,h:6,color:'',len:'',gates:{},inf:{},extra:null,zip:'',install:'',when:'',photos:[],c:{first_name:'',last_name:'',phone:'',email:'',notes:''}};
+const S={step:1,style:'',unsure:false,h:6,color:'',len:'',gates:{},inf:{},extra:null,zip:'',install:'',when:'',mode:'',corners:0,sides:[],calc:false,photos:[],c:{first_name:'',last_name:'',phone:'',email:'',notes:''}};
 const q=new URLSearchParams(location.search),it=q.get('sku')?ITEM(q.get('sku')):null,QTY=Math.max(1,Math.min(9999,parseInt(q.get('qty'))||1));
 if(COLOR(q.get('color')))S.color=q.get('color');
 if(q.get('note'))S.c.notes=q.get('note');
@@ -93,27 +88,36 @@ if(STYLE(q.get('style')))S.style=q.get('style');
 if(it&&it.kind==='kit'){const s=CATALOG.styles.find(s=>s.variants.some(v=>v.sku===it.sku)),v=s.variants.find(v=>v.sku===it.sku);S.style=s.id;S.h=v.height;S.len=lm?String(Math.round(+lm[1]+(+lm[2]||0)/12)):String(QTY*W)}
 else if(it&&it.kind==='gate'){const g=CATALOG.gates.kits.find(g=>g.options.some(o=>o.sku===it.sku));S.gates[g.id]=QTY;S.inf[g.id]=g.options.find(o=>o.sku===it.sku).infill}
 else if(it)S.extra={sku:it.sku,qty:QTY};
+const sp=q.get('from')==='calculator'?Spec.load():null;
+if(sp){ // the list from the fence calculator
+ S.calc=true;if(STYLE(sp.style))S.style=sp.style;S.h=+sp.height||6;if(COLOR(sp.color))S.color=sp.color;if(sp.length_ft>0)S.len=String(sp.length_ft);
+ for(const x of sp.gates||[]){const g=GATE(x.id);if(g&&x.qty>0){S.gates[g.id]=Math.min(99,x.qty);S.inf[g.id]=x.infill}}
+ S.corners=Math.max(0,Math.min(99,parseInt(sp.corners)||0));S.sides=Array.isArray(sp.sides)&&sp.sides.length>1?sp.sides:[];S.zip=sp.zip||'';S.mode=sp.mode==='contractor'?'contractor':'homeowner';if(S.mode==='contractor')S.install='contractor';
+}
+// A contractor sees contractor prices (after sign-in) or "on request", never the retail price.
+const PRC=sku=>{const p=Prices.of(sku);return S.mode==='contractor'&&p&&p.kind!=='contractor'?null:p};
 const ST=()=>STYLE(S.style),VAR=()=>{const s=ST();return s&&(s.variants.find(v=>v.height===S.h)||s.variants.find(v=>v.height===6)||s.variants[s.variants.length-1])};
 const OPT=g=>g.options.find(o=>o.infill===S.inf[g.id])||g.options.find(o=>o.infill==='composite')||g.options[0];
-const sections=()=>{const L=+S.len;return S.style&&L>0?Math.ceil(L*(1+EXTRA/100)/W):0};
+const sections=()=>S.style?kitsFor(+S.len):0;
 const needColor=()=>!!S.style||CATALOG.gates.kits.some(g=>S.gates[g.id]&&OPT(g).infill==='composite')||(S.extra&&ITEM(S.extra.sku).colorRequired);
 function lines(){
  const out=[],v=VAR(),n=sections();
- if(v&&n)out.push({sku:v.sku,qty:n,name:`${ST().name} kit, ${v.height}' tall`,sub:`${n} sections × 6 ft`,color:S.color});
+ if(v&&n)out.push({sku:v.sku,qty:n,name:`${ST().name} kit, ${v.height}' tall`,sub:`${n} sections × ${W} ft`,color:S.color});
  for(const g of CATALOG.gates.kits)if(S.gates[g.id]){const o=OPT(g);out.push({sku:o.sku,qty:S.gates[g.id],name:g.name,sub:INFILL(o.infill).name,color:ITEM(o.sku).colorRequired?S.color:null})}
  if(S.extra){const x=ITEM(S.extra.sku);out.push({sku:x.sku,qty:S.extra.qty,name:x.name,sub:x.detail,color:x.colorRequired?S.color:null})}
  return out;
 }
-function total(){const ls=lines();if(!ls.length)return null;let t=0;for(const l of ls){const p=Prices.of(l.sku);if(!p)return null;t+=p.value*l.qty}return t}
+function total(){const ls=lines();if(!ls.length)return null;let t=0;for(const l of ls){const p=PRC(l.sku);if(!p)return null;t+=p.value*l.qty}return t}
 
 /* ---------- the estimate card ---------- */
 function drawEst(){
- const s=ST(),v=VAR(),ls=lines(),t=total(),img=(v&&v.photo)||(s&&s.photo)||'';
+ const s=ST(),v=VAR(),ls=lines(),t=total(),img=(v&&v.photo)||(s&&s.photo)||'',dl=Delivery.of(S.zip);
  let h=`<h3>Your estimate</h3>${img?`<img class="ph" src="${src(img)}" alt="">`:''}`;
  if(!ls.length)h+=`<p class="small mute">Choose a style and enter your fence length — the estimate appears here.</p>`;
  else{
-  h+=ls.map(l=>{const p=Prices.of(l.sku);return `<div class="row"><span>${l.qty} × ${esc(l.name)}<br><small>${esc(l.sub||'')}${l.color?' · '+esc(l.color):''}</small></span><span>${p?usd(p.value*l.qty):'on request'}</span></div>`}).join('');
-  h+=`<div class="row"><span>Delivery${S.zip?` to ${esc(S.zip)}`:''}</span><span>free within 100 miles</span></div>`;
+  h+=ls.map(l=>{const p=PRC(l.sku);return `<div class="row"><span>${l.qty} × ${esc(l.name)}<br><small>${esc(l.sub||'')}${l.color?' · '+esc(l.color):''}</small></span><span>${p?usd(p.value*l.qty):'on request'}</span></div>`}).join('');
+  h+=`<div class="row"><span>Delivery${S.zip?` to ${esc(S.zip)}`:''}</span><span>${dl?dl.status==='free'?'free (within 100 miles)':'quoted before payment':'free within 100 miles'}</span></div>`;
+  if(S.corners)h+=`<div class="row"><span>90° corners</span><span>${S.corners} · checked with you</span></div>`;
   h+=t!=null?`<div style="margin-top:12px"><div class="small mute">Estimated kits total</div><div class="big">≈ ${usd(t)}</div></div>`:`<p class="small mute" style="margin-top:10px">Our team confirms the price.</p>`;
   h+=`<p class="small mute" style="margin:10px 0 0">Estimate only. Over 100 miles from Jeffersontown, KY, you pay for delivery. We confirm that cost and tax before you pay. Posts for ends, corners and gates are checked with you.</p>`;
  }
@@ -130,13 +134,14 @@ const nav=(back,next)=>`<div class="qnav">${back?`<button type="button" class="b
 function step1(){
  const s=ST();
  return `<h2>Your fence</h2><p class="small mute">Pick what you like. A best guess is fine — we check everything with you.</p>
+ ${S.calc?`<p class="note small">Filled in from the fence calculator${S.sides.length?`: sides ${S.sides.map(x=>esc(x)+' ft').join(' + ')}`:''}${S.corners?`${S.sides.length?', ':': '}${S.corners} corner${S.corners>1?'s':''}`:''}. <a href="calculator.html">Change it in the calculator</a></p>`:''}
  <div class="lbl">1. Style</div><div class="qst">${CATALOG.styles.map(x=>`<button type="button" data-style="${x.id}" aria-pressed="${x.id===S.style}"><img src="${src(x.photo)}" alt="" loading="lazy"><b>${esc(x.name)}</b><span>${esc((CATEGORY(x.category)||{}).name||'')}</span></button>`).join('')}
   <button type="button" class="unsure" data-style="" aria-pressed="${S.unsure&&!S.style}"><b>?</b><span>Not sure yet — help me choose</span></button></div>
- ${s?`<div class="lbl">2. Height</div><div class="seg">${s.variants.map(v=>`<button type="button" class="opt" data-h="${v.height}" aria-pressed="${v.height===VAR().height}"><b>${v.height}' tall</b><span>${Prices.of(v.sku)?usd(Prices.of(v.sku).value)+' / section':'6 ft wide section'}</span></button>`).join('')}</div>`:''}
+ ${s?`<div class="lbl">2. Height</div><div class="seg">${s.variants.map(v=>`<button type="button" class="opt" data-h="${v.height}" aria-pressed="${v.height===VAR().height}"><b>${v.height}' tall</b><span>${PRC(v.sku)?usd(PRC(v.sku).value)+' / section':'6 ft wide section'}</span></button>`).join('')}</div>`:''}
  <div class="lbl">${s?3:2}. Board color <span class="small mute" style="font-weight:500">${S.color||''}</span></div>${swatches(S.color,'qcolor')}
- <div class="lbl">${s?4:3}. Total fence length</div><label class="qlen"><input id="len" type="number" inputmode="numeric" min="1" max="100000" placeholder="e.g. 120" value="${esc(S.len)}" aria-label="Fence length in feet"><span>feet</span></label>
+ <div class="lbl">${s?4:3}. Total fence length</div><label class="qlen"><input id="len" type="number" inputmode="numeric" min="1" max="100000" step="any" placeholder="e.g. 120" value="${esc(S.len)}" aria-label="Fence length in feet"><span>feet</span></label>
  <p class="small mute" style="margin-top:6px">Not measured yet? Give your best guess. <a href="calculator.html">Fence calculator</a></p>
- <div class="lbl">${s?5:4}. Gates <span class="small mute" style="font-weight:500">(optional)</span></div><div class="qg">${CATALOG.gates.kits.map(g=>{const n=S.gates[g.id]||0,o=OPT(g);return `<div class="g${n?' on':''}"><img src="${src(g.photo)}" alt="" loading="lazy"><div><b>${esc(g.name)}</b><small>${esc(g.size||'')}${Prices.of(o.sku)?' · '+usd(Prices.of(o.sku).value):''}</small>
+ <div class="lbl">${s?5:4}. Gates <span class="small mute" style="font-weight:500">(optional)</span></div><div class="qg">${CATALOG.gates.kits.map(g=>{const n=S.gates[g.id]||0,o=OPT(g);return `<div class="g${n?' on':''}"><img src="${src(g.photo)}" alt="" loading="lazy"><div><b>${esc(g.name)}</b><small>${esc(g.size||'')}${PRC(o.sku)?' · '+usd(PRC(o.sku).value):''}</small>
   ${g.options.length>1?`<div><select data-inf="${g.id}" aria-label="${esc(g.name)} infill">${g.options.map(x=>`<option value="${x.infill}"${x.infill===o.infill?' selected':''}>${esc(INFILL(x.infill).name)}</option>`).join('')}</select></div>`:''}</div>
   <div class="qty"><button type="button" data-g="${g.id}" data-d="-1" aria-label="Fewer">−</button><input type="number" value="${n}" readonly aria-label="${esc(g.name)} quantity"><button type="button" data-g="${g.id}" data-d="1" aria-label="More">+</button></div></div>`}).join('')}</div>
  ${S.extra?(()=>{const x=ITEM(S.extra.sku);return `<div class="lbl">Also in your request</div><div class="qg"><div class="g on"><img src="${src(x.img)}" alt=""><div><b>${esc(x.name)}</b><small>${esc(x.detail||'')}</small></div><div class="qty"><button type="button" data-x="-1" aria-label="Fewer">−</button><input type="number" value="${S.extra.qty}" readonly aria-label="Quantity"><button type="button" data-x="1" aria-label="More">+</button></div></div></div>`})():''}
@@ -179,6 +184,7 @@ function check(){
  }
  return true;
 }
+const zipCheck=()=>Delivery.check(S.zip).then(d=>{if(d)drawEst()});
 const go=n=>{S.step=n;draw(true);track('quote_step',{step:n})};
 $('#req').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -186,7 +192,7 @@ $('#req').addEventListener('click',e=>{
  if(b.dataset.h){S.h=+b.dataset.h;return draw()}
  if(b.dataset.g){const id=b.dataset.g;S.gates[id]=Math.max(0,Math.min(99,(S.gates[id]||0)+(+b.dataset.d)));return draw()}
  if(b.dataset.x){S.extra.qty=Math.max(1,Math.min(9999,S.extra.qty+(+b.dataset.x)));return draw()}
- if(b.dataset.ins){S.install=b.dataset.ins;return draw()}
+ if(b.dataset.ins){S.install=b.dataset.ins;if(S.install!=='contractor'&&S.mode==='contractor')S.mode='homeowner';return draw()}
  if(b.dataset.when){S.when=b.dataset.when;return draw()}
  if(b.dataset.rm){S.photos.splice(+b.dataset.rm,1);return draw()}
  if(b.dataset.go)return go(+b.dataset.go);
@@ -195,8 +201,8 @@ $('#req').addEventListener('click',e=>{
 $('#steps').addEventListener('click',e=>{const b=e.target.closest('[data-step]');if(b&&!b.disabled)go(+b.dataset.step)});
 $('#req').addEventListener('input',e=>{
  const t=e.target;
- if(t.id==='len'){S.len=t.value.trim();drawEst()}
- if(t.id==='zip'){S.zip=t.value.trim();drawEst()}
+ if(t.id==='len'){S.len=t.value.trim();S.sides=[];drawEst()}
+ if(t.id==='zip'){S.zip=t.value.trim();drawEst();zipCheck()}
  if(t.name in S.c)S.c[t.name]=t.value;
 });
 $('#req').addEventListener('change',async e=>{
@@ -214,19 +220,20 @@ $('#req').onsubmit=async e=>{e.preventDefault();const er=$('#rErr');er.textConte
  if(!/^\S+@\S+\.\S+$/.test(c.email)){er.textContent='Please enter a valid email.';return}
  const btn=$('#send');btn.disabled=true;btn.textContent='Sending…';
  try{
-  const ls=lines(),r=await api('/api/orders',{method:'POST',body:{customer:{...c,zip:S.zip,install:S.install,timeline:S.when,length_ft:S.len===''?null:+S.len,style:S.style?'':S.unsure?'Not sure yet — help me choose':''},
+  const ls=lines(),r=await api('/api/orders',{method:'POST',body:{customer:{...c,zip:S.zip,install:S.install,timeline:S.when,length_ft:S.len===''?null:+S.len,...(S.calc?{mode:S.mode,corners:S.corners,sides:S.sides}:{}),style:S.style?'':S.unsure?'Not sure yet — help me choose':''},
    items:ls.map(l=>({sku:l.sku,qty:l.qty,color:l.color})),photos:S.photos}});
   track('quote_request',{ref:r.ref,sku:ls[0]&&ls[0].sku});
+  if(S.calc){track('calc_quote_submitted',{style:S.style,height:VAR()?VAR().height:null,kits:sections(),over_100_miles:Delivery.far(S.zip)});Spec.clear()}
   $('#wiz').hidden=true;$('#done').hidden=false;document.querySelectorAll('[data-t="quote.title"],[data-t="quote.intro"]').forEach(x=>{x.hidden=true});
   $('#done').innerHTML=`<div class="card pad" style="max-width:720px"><div class="eyebrow">Request received</div><h1 style="font-size:clamp(32px,4vw,46px)">Thank you, ${esc(c.first_name)}!</h1>
    <p class="mute" style="margin-top:12px">Your request number is <b>${esc(r.ref)}</b>. We will call you at <b>${esc(c.phone)}</b> or write to <b>${esc(c.email)}</b> within 1 business day. ${md(T('quote.thanks'),true)}</p>
-   ${ls.length?`<div style="margin-top:16px">${ls.map(l=>`<div class="row"><span>${l.qty} × ${esc(l.name)}${l.color?' · '+esc(l.color):''}</span><span>${Prices.of(l.sku)?usd(Prices.of(l.sku).value*l.qty):''}</span></div>`).join('')}${total()!=null?`<div class="row total"><span>Estimate</span><span>≈ ${usd(total())}</span></div>`:''}</div>`:''}
+   ${ls.length?`<div style="margin-top:16px">${ls.map(l=>`<div class="row"><span>${l.qty} × ${esc(l.name)}${l.color?' · '+esc(l.color):''}</span><span>${PRC(l.sku)?usd(PRC(l.sku).value*l.qty):''}</span></div>`).join('')}${total()!=null?`<div class="row total"><span>Estimate</span><span>≈ ${usd(total())}</span></div>`:''}</div>`:''}
    <div class="cta"><a class="btn ghost" href="index.html">Back to Home</a> <a class="btn ghost" href="work.html">See our work</a></div></div>`;
   scrollTo(0,0);
  }catch(x){er.innerHTML=x.status===400?esc(x.message):`We could not send your request online. Please call <a href="tel:${CONFIG.tel}">${CONFIG.phone}</a> or email <a href="mailto:${CONFIG.email}">${CONFIG.email}</a>.`}
  finally{if(btn.isConnected){btn.disabled=false;btn.textContent='Get my quote'}}
 };
-draw();Prices.load().then(()=>draw());
+draw();Prices.load().then(()=>draw());zipCheck();
 </script>
 </body>
 </html>

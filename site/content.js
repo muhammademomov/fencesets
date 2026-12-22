@@ -261,6 +261,15 @@ const CONTENT = {
      "note": "Free delivery within 100 miles of Jeffersontown, KY. Over 100 miles, delivery is paid by the customer and quoted before you pay."
     },
     {
+     "type": "calculator",
+     "eyebrow": "Fence calculator",
+     "title": "How Much Fence Do You Need?",
+     "text": "Enter your length and see how many 6-foot sections you need and what the materials cost.",
+     "linkLabel": "Open the full calculator →",
+     "linkHref": "calculator.html",
+     "button": "Calculate"
+    },
+    {
      "type": "compare",
      "background": true,
      "eyebrow": "See the difference",
@@ -451,7 +460,8 @@ const CONTENT = {
      ]
     }
    ],
-   "rev": 2
+   "rev": 2,
+   "calcRev": 1
   },
   "diy": {
    "title": "DIY Fence Kits — Composite Fence You Install Yourself | FenceSets",
@@ -888,13 +898,9 @@ const CONTENT = {
   "sectionWidth": 6,
   "extraPercent": 0,
   "title": "Fence Calculator",
-  "intro": "Each kit is one complete section, 6 feet wide. Enter your fence length and we estimate the number of kits.",
-  "straightLabel": "One straight run",
-  "straightHint": "No corners, no gates",
-  "customLabel": "Corners, gates or several runs",
-  "customHint": "Our team reviews it",
+  "intro": "Each kit is one complete section, 6 feet wide. Enter your fence length, add gates, and see your list with prices.",
   "customMessage": "Your project requires a custom quote. Our team will review your requirements.",
-  "customHelp": "Click Get a Quote and describe your corners, gates and runs in the message.",
+  "customHelp": "Send this list with Get a Quote. We check posts for corners, ends and gates with you.",
   "endPostNote": "Each kit includes one post. The end of a run usually needs one more post — our team confirms end posts, mounting parts and the final list when we review your request."
  },
  "texts": {

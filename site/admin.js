@@ -421,6 +421,8 @@ const BLOCKS = {
     item: { type: 'products', title: 'Fence Kits', filters: true, showPrice: true, columns: 3 } },
   prices: { name: 'Price list', note: 'Prices come from the Prices section. A click opens the product with all sizes.', fields: [...HEAD, { k: 'note', label: 'Small text under the list', type: 'area', rows: 2 }],
     item: { type: 'prices', title: 'Our Prices, Upfront' } },
+  calculator: { name: 'Short calculator', note: 'Prices and styles come from the Prices and Products sections. The button opens the full calculator.', fields: [...HEAD, { k: 'button', label: 'Button text' }],
+    item: { type: 'calculator', title: 'How Much Fence Do You Need?', button: 'Calculate' } },
   compare: { name: 'Comparison', fields: [...HEAD, { k: 'leftTitle', label: 'Left side: title' }, { k: 'leftImage', label: 'Left side: photo (empty = drawing)', type: 'image' }, { k: 'leftItems', label: 'Left side: points', type: 'strings' },
     { k: 'rightTitle', label: 'Right side: title' }, { k: 'rightImage', label: 'Right side: photo', type: 'image' }, { k: 'rightItems', label: 'Right side: points', type: 'strings' }, BTN],
     item: { type: 'compare', title: 'Comparison', leftTitle: 'Others', leftItems: ['Point'], rightTitle: 'FenceSets', rightItems: ['Point'] } },
@@ -587,7 +589,7 @@ const SECTIONS = {
       const c = C.calculator, w = +c.sectionWidth || 6, x = +c.extraPercent || 0, ex = 100, kits = Math.ceil(ex * (1 + x / 100) / w);
       return `<div class="panel"><h3>${L('Calculation method')}</h3>${fields([{ k: 'sectionWidth', label: 'Section width, feet', type: 'num', min: 1, step: 0.5 }, { k: 'extraPercent', label: 'Extra for cuts and spares, %', type: 'num', min: 0, step: 1 }], ['calculator'])}
        <p class="note small" style="margin-top:12px" id="calcEx">${L('Formula')}: ${L('kits')} = ⌈ ${L('length')} × (1 + ${x}%) ÷ ${w} ⌉. ${L('Example')}: ${ex} ft → <b>${kits}</b> ${L('kits')}.</p></div>
-      <div class="panel"><h3>${L('Texts')}</h3>${fields([{ k: 'title', label: 'Title' }, { k: 'intro', label: 'Intro', type: 'area', rows: 2 }, { k: 'straightLabel', label: 'Option 1: name' }, { k: 'straightHint', label: 'Option 1: hint' }, { k: 'customLabel', label: 'Option 2: name' }, { k: 'customHint', label: 'Option 2: hint' }, { k: 'customMessage', label: 'Option 2: message', type: 'area', rows: 2 }, { k: 'customHelp', label: 'Option 2: help text', type: 'area', rows: 2 }, { k: 'endPostNote', label: 'Note about end posts', type: 'area', rows: 2 }], ['calculator'])}
+      <div class="panel"><h3>${L('Texts')}</h3>${fields([{ k: 'title', label: 'Title' }, { k: 'intro', label: 'Intro', type: 'area', rows: 2 }, { k: 'customMessage', label: 'Message for corners, gates and several sides', type: 'area', rows: 2 }, { k: 'customHelp', label: 'Text after this message', type: 'area', rows: 2 }, { k: 'endPostNote', label: 'Note about end posts', type: 'area', rows: 2 }], ['calculator'])}
        <p class="small" style="margin-top:12px"><a href="calculator.html" target="_blank" rel="noopener">${L('Open the calculator')} ↗</a> <span class="mute">${L('(shows the published version)')}</span></p></div>`;
     },
     onInput(p) { if (p[1] === 'sectionWidth' || p[1] === 'extraPercent') { const c = C.calculator, w = +c.sectionWidth || 6, x = +c.extraPercent || 0; $('#calcEx').innerHTML = `${L('Formula')}: ${L('kits')} = ⌈ ${L('length')} × (1 + ${x}%) ÷ ${w} ⌉. ${L('Example')}: 100 ft → <b>${Math.ceil(100 * (1 + x / 100) / w)}</b> ${L('kits')}.`; } },

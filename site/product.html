@@ -57,7 +57,7 @@ function render(){
    <div class="lbl">3. Number of sections</div>
    <div class="buyrow"><div class="qty"><button type="button" data-d="-1" aria-label="Decrease quantity">−</button><input id="qty" type="number" min="1" max="9999" value="1" inputmode="numeric" aria-label="Number of sections"><button type="button" data-d="1" aria-label="Increase quantity">+</button></div>
     <button class="btn" id="add" type="button">${pr?'Order Now':'Get a Quote'}</button></div>
-   <p class="small" style="margin-top:12px"><a class="link" href="calculator.html?style=${s.id}&h=${h}">Not sure how many? Use the calculator →</a></p>
+   <p class="small" style="margin-top:12px"><a class="link" id="toCalc" href="calculator.html?style=${s.id}&h=${h}${color?`&color=${encodeURIComponent(color)}`:''}">Not sure how many? Use the calculator →</a></p>
    <div class="note small" style="margin-top:14px">Sending a request is not a confirmed order. Our team checks availability, final price and delivery, then contacts you. You pay only after confirmation.</div>
    <div class="acc-list" style="margin-top:22px">
     ${det("What's Included",`<p>One kit = one complete ${v.height}' × 6' section:</p><table class="spec">${v.components.map(c=>`<tr><td>${c.qty} ×</td><td>${esc(c.name)}${c.sku?` <span class="mute small">${c.sku}</span>`:''}</td></tr>`).join('')}</table>
@@ -85,7 +85,7 @@ function bind(){
  $$('[data-d]').forEach(b=>b.onclick=()=>{const i=$('#qty');i.value=Math.max(1,Math.min(9999,(+i.value||1)+(+b.dataset.d)))});
  $('#add').onclick=add;$('#add2').onclick=add;
 }
-document.addEventListener('change',e=>{if(e.target.name==='color'){color=e.target.value;$('#cName').textContent=color;track('select_color',{style:s.id,color})}});
+document.addEventListener('change',e=>{if(e.target.name==='color'){color=e.target.value;$('#cName').textContent=color;const cl=$('#toCalc');if(cl)cl.href=`calculator.html?style=${s.id}&h=${h}&color=${encodeURIComponent(color)}`;track('select_color',{style:s.id,color})}});
 function add(){
  const n=+$('#qty').value;
  if(!(Number.isInteger(n)&&n>=1&&n<=9999)){toast('Enter a number of sections from 1 to 9999.');return}

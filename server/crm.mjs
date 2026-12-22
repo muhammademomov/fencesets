@@ -111,11 +111,11 @@ function doPost(e) {
   // Texts: the owner's version from the admin panel, or the standard one from texts.mjs.
   const ownTexts = () => { try { return JSON.parse(setting('texts') || '{}'); } catch { return {}; } };
   const textOf = id => ({ ...TEXTS[id].fields, ...(ownTexts()[id] || {}) });
-  const words = ({ o, c, inv, m }) => ({ name: nameOf(c), request: o.ref, phone: site().phone || '', invoice: inv?.number || '', link: inv ? invLink(inv) : '', total: inv ? usd(m.total) : o.subtotal == null ? 'to be quoted' : usd(o.subtotal),
+  const words = ({ o, c, inv, m }) => ({ name: nameOf(c), request: o.ref, phone: site().phone || '', invoice: inv?.number || '', link: inv ? invLink(inv) : '', total: inv ? usd(m.total) : o.subtotal == null || (c.mode === 'contractor' && o.type !== 'contractor') ? 'to be quoted' : usd(o.subtotal),
     paid: usd(m.paid || 0), due: usd(m.due || 0), balance: usd(m.part ? cents(m.total - m.deposit) : m.balance || 0) });
   const paras = x => x.split(/\n{2,}/).map(y => y.trim()).filter(Boolean);
   const ROWS = { // the table in each letter
-    confirm: ({ o, c, items }) => [['Request', o.ref], ...items.map(i => [`${i.qty} × ${i.name}${i.color ? ', ' + i.color : ''}`, i.lineTotal == null ? 'to be quoted' : usd(i.lineTotal)]), ...feet(c), ['Estimated total', items.length && o.subtotal != null ? usd(o.subtotal) : 'We will tell you when we call', true]],
+    confirm: ({ o, c, items, ask = c.mode === 'contractor' && o.type !== 'contractor' }) => [['Request', o.ref], ...items.map(i => [`${i.qty} × ${i.name}${i.color ? ', ' + i.color : ''}`, ask || i.lineTotal == null ? 'to be quoted' : usd(i.lineTotal)]), ...feet(c), ['Estimated total', !ask && items.length && o.subtotal != null ? usd(o.subtotal) : 'We will tell you when we call', true]],
     invoice_part: ({ c, inv, m }) => [['Invoice', inv.number], ...feet(c), ['Order total', usd(m.total)], ...(m.paid ? [['Paid', usd(m.paid)]] : []), ['Prepayment due now', usd(m.due), true], ['Balance after delivery', usd(cents(m.total - m.deposit))]],
     invoice_full: ({ c, inv, m }) => [['Invoice', inv.number], ...feet(c), ['Order total', usd(m.total)], ...(m.paid ? [['Paid', usd(m.paid)]] : []), ['Amount due', usd(m.due), true]],
     deposit: ({ o, inv, m }) => [['Request', o.ref], ['Received', usd(m.paid)], ...(inv ? [['Order total', usd(m.total)], ['Balance after delivery', usd(m.balance)]] : [])],

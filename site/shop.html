@@ -87,9 +87,9 @@ function chips(){$('#filters').innerHTML=[['all','All styles'],...CATALOG.catego
 function grid(){
  const list=CATALOG.styles.filter(s=>cat==='all'||s.category===cat);
  $('#grid').innerHTML=list.map(s=>{const prices=s.variants.map(v=>Prices.of(v.sku)).filter(Boolean).map(p=>p.value);
-  return `<a class="card pcard" href="product.html?style=${s.id}"><img src="${s.photo}" alt="${esc(s.name)} composite fence" loading="lazy"><div class="b">
+  return `<div class="card pcard"><a class="pc" href="product.html?style=${s.id}"><img src="${s.photo}" alt="${esc(s.name)} composite fence" loading="lazy"><div class="b">
   <div class="meta">${CATEGORY(s.category).name} · 4' · 5' · 6' H</div><h3>${esc(s.name)}</h3><p>${esc(s.description)}</p>${dots()}
-  <div class="price">${prices.length?`${usd(Math.min(...prices))}<small>${s.variants.find(v=>Prices.of(v.sku)?.value===Math.min(...prices)).height}' tall × 6' section kit${prices.length>1?' · more heights inside':''}</small>`:`<span class="price-q">Request a Quote</span><small>Price confirmed with your request</small>`}</div></div></a>`}).join('');
+  <div class="price">${prices.length?`${usd(Math.min(...prices))}<small>${s.variants.find(v=>Prices.of(v.sku)?.value===Math.min(...prices)).height}' tall × 6' section kit${prices.length>1?' · more heights inside':''}</small>`:`<span class="price-q">Request a Quote</span><small>Price confirmed with your request</small>`}</div></div></a><a class="btn sm ghost calc-l" href="calculator.html?style=${s.id}" aria-label="Calculate a fence in ${esc(s.name)}">Calculate this style</a></div>`}).join('');
 }
 function parts(){
  $('#pn').textContent=CATALOG.components.length;

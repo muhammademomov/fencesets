@@ -203,6 +203,12 @@ for (const table of ['content', 'content_drafts']) { // 2026-12-19: main heading
   const r = db.prepare(`SELECT value FROM ${table} WHERE key='texts'`).get(), x = r && JSON.parse(r.value);
   if (x?.['shop.title'] === 'Shop Fence Kits') { x['shop.title'] = DEFAULT_CONTENT.texts['shop.title']; db.prepare(`UPDATE ${table} SET value=? WHERE key='texts'`).run(JSON.stringify(x)); }
 }
+for (const table of ['content', 'content_drafts']) { // 2026-12-22: the short calculator on the home page, once; the owner can move, hide or delete it
+  const r = db.prepare(`SELECT value FROM ${table} WHERE key='pages'`).get(), v = r && JSON.parse(r.value), h = v?.home;
+  if (!Array.isArray(h?.blocks) || h.calcRev) continue;
+  if (!h.blocks.some(b => b.type === 'calculator')) h.blocks.splice(h.blocks.findIndex(b => b.type === (h.blocks.some(x => x.type === 'prices') ? 'prices' : 'hero')) + 1, 0, structuredClone(DEFAULT_CONTENT.pages.home.blocks.find(b => b.type === 'calculator')));
+  h.calcRev = 1; db.prepare(`UPDATE ${table} SET value=? WHERE key='pages'`).run(JSON.stringify(v));
+}
 let jsCache = {};
 function publicCatalog() {
   const c = getKey('catalog');
@@ -387,6 +393,11 @@ function validateItems(raw, basis) {
   });
 }
 
+// ---------- delivery: free within 100 miles (straight line) of Jeffersontown, KY ----------
+const ZIPS = JSON.parse(readFileSync(join(ROOT, 'server/zips.json'), 'utf8')); let lastZip = 0; // built by tools/build-zips.mjs
+const KNOWN_ZIPS = new Set(ZIPS.known.split(',').map(x => lastZip += parseInt(x, 36)));
+const deliveryTo = zip => Object.hasOwn(ZIPS.near, zip) ? { status: 'free', miles: ZIPS.near[zip] } : { status: KNOWN_ZIPS.has(Number(zip)) ? 'quoted' : 'unknown' };
+
 // ---------- API ----------
 async function api(req, res, url) {
   const p = url.pathname, m = req.method, ip = req.socket.remoteAddress || '';
@@ -398,6 +409,11 @@ async function api(req, res, url) {
     const out = { retail: retailPrices(), basis: 'retail' };
     if (approvedContractor(user)) { out.contractor = Object.fromEntries(allPrices().map(r => [r.sku, r.contractor])); out.basis = 'contractor'; }
     return send(res, 200, out);
+  }
+
+  if (p === '/api/delivery' && m === 'GET') {
+    const zip = url.searchParams.get('zip') || ''; if (!/^\d{5}$/.test(zip)) return fail(res, 400, 'Please enter a 5-digit ZIP code.');
+    return send(res, 200, { zip, ...deliveryTo(zip) });
   }
 
   if (p === '/api/auth/me' && m === 'GET') return send(res, 200, { user: publicUser(user) });
@@ -449,6 +465,10 @@ async function api(req, res, url) {
     if (INSTALL[c.install]) customer.install = c.install;
     if (TIMELINE[c.timeline]) customer.timeline = c.timeline;
     if (c.length_ft != null && c.length_ft !== '') { if (!(len > 0 && len <= 100000)) return fail(res, 400, 'Please enter a fence length in feet.'); customer.length_ft = Math.round(len * 10) / 10; }
+    // from the fence calculator
+    if (c.mode === 'homeowner' || c.mode === 'contractor') customer.mode = c.mode;
+    if (Number.isInteger(c.corners) && c.corners > 0 && c.corners < 100) customer.corners = c.corners;
+    if (Array.isArray(c.sides) && c.sides.length > 1 && c.sides.length <= 20 && c.sides.every(x => typeof x === 'number' && x > 0 && x <= 2000)) customer.sides = c.sides.map(x => Math.round(x * 10) / 10);
     if (str(c.style, 80)) customer.style = str(c.style, 80);
     if (!first || !last) return fail(res, 400, 'Please enter your first and last name.');
     if (customer.phone.replace(/\D/g, '').length < 10) return fail(res, 400, 'Please enter a phone number with at least 10 digits.');
@@ -476,7 +496,8 @@ async function api(req, res, url) {
     notify(`New request: ${customer.name}${customer.zip ? ', ZIP ' + customer.zip : ''}${customer.length_ft ? ', ' + customer.length_ft + ' ft' : ''} (${ref})`,
       `${customer.name} · ${customer.phone} · ${customer.email}\n` +
       [customer.zip && `ZIP: ${customer.zip}`, customer.install && `Installation: ${INSTALL[customer.install]}`, customer.timeline && `When: ${TIMELINE[customer.timeline]}`,
-       customer.length_ft && `Fence length: ${customer.length_ft} ft`, customer.style && `Style: ${customer.style}`, customer.photos && `Yard photos: ${customer.photos.length}`].filter(Boolean).map(x => x + '\n').join('') +
+       customer.length_ft && `Fence length: ${customer.length_ft} ft${customer.sides ? ` (${customer.sides.join(' + ')})` : ''}`, customer.corners && `90° corners: ${customer.corners}`, customer.mode && `Calculator: ${customer.mode}`,
+       customer.zip && `Delivery: ${{ free: 'free, within 100 miles', quoted: 'over 100 miles, needs a price', unknown: 'check the distance' }[deliveryTo(customer.zip.slice(0, 5)).status]}`, customer.style && `Style: ${customer.style}`, customer.photos && `Yard photos: ${customer.photos.length}`].filter(Boolean).map(x => x + '\n').join('') +
       `${customer.notes ? customer.notes + '\n' : ''}\n` +
       items.map(i => `${i.qty} × ${i.sku} ${i.name}${i.color ? ' — ' + i.color : ''}`).join('\n') + `\n\nSubtotal: ${subtotal == null ? 'to be quoted' : '$' + subtotal.toFixed(2)}\n\nOpen it in the admin panel: ${BASE}admin.html#client-${r.lastInsertRowid}`, { type: 'order', ref }, customer.email);
     CRM.confirm(Number(r.lastInsertRowid)).catch(e => console.error('confirmation failed:', e.message)); // "Thank you" to the customer

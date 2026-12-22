@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fence Calculator — How Many Sections Do I Need? | FenceSets</title>
-<meta name="description" content="Enter your fence length to estimate how many 6-foot FenceSets kits you need.">
+<title>Fence Calculator — Sections, Gates &amp; Estimated Cost | FenceSets</title>
+<meta name="description" content="Free fence calculator: enter your length, style and height, add gates, and see how many 6-foot composite fence sections you need and the estimated price.">
 <link rel="icon" href="img/icon.svg?v=3">
 <link rel="apple-touch-icon" href="img/icon-180.png?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,26 +18,26 @@
  <p class="mute" style="margin:8px 0 28px" id="cIntro"></p>
  <div class="calc">
   <div class="card pad">
-   <h3>1. Fence style</h3><select id="style" style="margin:12px 0 24px" aria-label="Fence style"></select>
-   <h3>2. Height</h3><div class="seg" id="hSel" style="margin:12px 0 24px"></div>
-   <h3>3. Board color: <span id="cName" class="mute" style="font-weight:600"></span></h3><div id="cSel" style="margin:12px 0 8px"></div>
+   <h3>1. Who is it for?</h3><div class="seg" id="mode" style="margin:12px 0 8px"></div><p class="small mute" id="modeNote" style="margin-bottom:24px"></p>
+   <h3>2. Fence style</h3><select id="style" style="margin:12px 0 24px" aria-label="Fence style"></select>
+   <h3>3. Height</h3><div class="seg" id="hSel" style="margin:12px 0 24px"></div>
+   <h3>4. Board color: <span id="cName" class="mute" style="font-weight:600"></span></h3><div id="cSel" style="margin:12px 0 8px"></div>
    <p class="small mute" style="margin-bottom:24px" id="cNote"></p>
-   <h3>4. Total fence length</h3>
-   <div style="display:flex;gap:12px;margin:12px 0 6px;max-width:360px">
-    <label class="f" style="flex:1">Feet<input id="ft" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 60"></label>
-    <label class="f" style="flex:1">Inches<input id="inch" type="number" min="0" max="11" step="1" inputmode="numeric" placeholder="0"></label>
-   </div>
-   <p class="err" id="lenErr" role="alert"></p>
-   <h3 style="margin-top:20px">5. Your layout</h3>
-   <div class="seg" id="lay" style="margin-top:12px">
-    <button type="button" class="opt" data-l="straight" aria-pressed="true"><b id="lS"></b><span id="lSh"></span></button>
-    <button type="button" class="opt" data-l="custom" aria-pressed="false"><b id="lC"></b><span id="lCh"></span></button>
-   </div>
+   <h3>5. Fence length</h3><p class="small mute" style="margin:4px 0 12px">One total length, or each side separately. Do not count gate openings.</p>
+   <div id="sides"></div>
+   <button type="button" class="btn sm ghost" id="addSide">+ Add a side</button>
+   <p class="err" id="lenErr" role="alert" style="margin-top:8px"></p>
+   <h3 style="margin:20px 0 12px">6. Gates <span class="small mute" style="font-weight:500">(optional)</span></h3><div class="qg" id="gates"></div>
+   <h3 style="margin:24px 0 12px">7. 90° corners <span class="small mute" style="font-weight:500">(optional)</span></h3>
+   <div class="qty"><button type="button" data-k="-1" aria-label="Fewer corners">−</button><input id="corners" type="number" min="0" max="99" step="1" inputmode="numeric" value="0" aria-label="Number of 90 degree corners"><button type="button" data-k="1" aria-label="More corners">+</button></div>
+   <h3 style="margin:24px 0 12px">8. ZIP code</h3><input id="zip" style="max-width:200px" inputmode="numeric" autocomplete="postal-code" maxlength="5" placeholder="e.g. 40299" aria-label="ZIP code of the property">
+   <p class="small mute" id="zipNote" role="status" style="margin-top:8px"></p>
   </div>
   <aside class="card pad sumbox" aria-live="polite">
    <h3>Your estimate</h3>
    <div id="sum" style="margin-top:12px"></div>
-   <button class="btn block" id="toCart" style="margin-top:16px" disabled>Get a Quote</button>
+   <button class="btn block" id="toQuote" style="margin-top:16px" disabled>Send this list for a quote</button>
+   <div id="tips"></div>
   </aside>
  </div>
 </div></section></main>
@@ -48,51 +48,105 @@
 <script src="common.js"></script>
 <script>
 renderChrome('shop');
-const C=CONTENT.calculator||{};
+const C=CONTENT.calculator||{},W=sectionWidth(),MIN=6,MAX=2000;
 $('#cTitle').textContent=C.title||'Fence Calculator';$('#cIntro').innerHTML=md(C.intro,true);
-$('#lS').textContent=C.straightLabel;$('#lSh').textContent=C.straightHint;$('#lC').textContent=C.customLabel;$('#lCh').textContent=C.customHint;
-const q=new URLSearchParams(location.search);
-const st={style:STYLE(q.get('style'))?q.get('style'):CATALOG.styles[0].id,h:+q.get('h')||6,color:null,layout:'straight'};
-$('#style').innerHTML=CATALOG.categories.map(c=>`<optgroup label="${c.name}">${CATALOG.styles.filter(s=>s.category===c.id).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</optgroup>`).join('');
-$('#style').value=st.style;$('#cNote').textContent=COLOR_NOTE;
-const V=()=>STYLE(st.style).variants.find(v=>v.height===st.h);
+const q=new URLSearchParams(location.search),old=Spec.load()||{},pick=(...l)=>l.find(x=>x)||null;
+const split=x=>{const i=Math.round(x*12);return {ft:String(Math.floor(i/12)),inch:i%12?String(i%12):''}};
+const st={mode:old.mode==='contractor'?'contractor':'homeowner',style:pick(STYLE(q.get('style'))&&q.get('style'),STYLE(old.style)&&old.style,CATALOG.styles[0].id),h:+q.get('h')||+old.height||6,
+ color:pick(COLOR(q.get('color'))&&q.get('color'),COLOR(old.color)&&old.color),sides:(Array.isArray(old.sides)&&old.sides.length?old.sides:old.length_ft>0?[old.length_ft]:[]).filter(x=>x>0).slice(0,20).map(split),gates:{},inf:{},corners:Math.max(0,Math.min(99,parseInt(old.corners)||0)),zip:/^\d{5}$/.test(old.zip||'')?old.zip:''};
+if(!st.sides.length)st.sides=[{ft:'',inch:''}];
+for(const g of old.gates||[])if(GATE(g.id)&&g.qty>0){st.gates[g.id]=Math.min(99,g.qty);st.inf[g.id]=g.infill}
+$('#style').innerHTML=styleOptions();$('#style').value=st.style;$('#cNote').textContent=COLOR_NOTE;$('#zip').value=st.zip;$('#corners').value=st.corners;
+const V=()=>STYLE(st.style).variants.find(v=>v.height===st.h),OPT=g=>g.options.find(o=>o.infill===st.inf[g.id])||g.options.find(o=>o.infill==='composite')||g.options[0];
+// Homeowner: retail price. Contractor: only the contractor price, and only after an approved sign-in; otherwise "Price on quote".
+const price=sku=>{const d=Prices.data||{},x=(st.mode==='contractor'?d.contractor:d.retail)||{};return x[sku]!=null?Number(x[sku]):null};
+const abc=i=>String.fromCharCode(65+i);
 function drawOpts(){
  const vs=STYLE(st.style).variants;if(!vs.some(v=>v.height===st.h))st.h=(vs.find(v=>v.height===6)||vs[vs.length-1]).height;
- $('#hSel').innerHTML=vs.map(v=>`<button type="button" class="opt" data-h="${v.height}" aria-pressed="${v.height===st.h}"><b>${v.height}' tall</b><span>${v.sku}</span></button>`).join('');
+ $('#mode').innerHTML=[['homeowner','Homeowner','DIY prices'],['contractor','Contractor','Contractor prices']].map(([k,b,s])=>`<button type="button" class="opt" data-m="${k}" aria-pressed="${k===st.mode}"><b>${b}</b><span>${s}</span></button>`).join('');
+ $('#modeNote').innerHTML=st.mode!=='contractor'?'':(Prices.data||{}).contractor?'Your contractor prices are shown.':'Contractor prices are shown after you <a href="account.html">sign in</a> with an approved account. Not a member yet? <a href="contractors.html#apply">Apply here</a>.';
+ $('#hSel').innerHTML=vs.map(v=>`<button type="button" class="opt" data-h="${v.height}" aria-pressed="${v.height===st.h}"><b>${v.height}' tall</b><span>${price(v.sku)!=null?usd(price(v.sku))+' / section':'Price on quote'}</span></button>`).join('');
  $('#cSel').innerHTML=swatches(st.color);$('#cName').textContent=st.color||'choose one';
+ $('#gates').innerHTML=CATALOG.gates.kits.map(g=>{const n=st.gates[g.id]||0,o=OPT(g),p=price(o.sku);return `<div class="g${n?' on':''}"><img src="${src(g.photo)}" alt="" loading="lazy"><div><b>${esc(g.name)}</b><small>${p!=null?usd(p):'Price on quote'}</small>
+  ${g.options.length>1?`<div><select data-inf="${g.id}" aria-label="${esc(g.name)} infill">${g.options.map(x=>`<option value="${x.infill}"${x===o?' selected':''}>${esc(INFILL(x.infill).name)}</option>`).join('')}</select></div>`:''}</div>
+  <div class="qty"><button type="button" data-g="${g.id}" data-d="-1" aria-label="Fewer: ${esc(g.name)}">−</button><input type="number" value="${n}" readonly aria-label="${esc(g.name)} quantity"><button type="button" data-g="${g.id}" data-d="1" aria-label="More: ${esc(g.name)}">+</button></div></div>`}).join('');
 }
-let result=null,started=false;
+function drawSides(){
+ const many=st.sides.length>1;
+ $('#sides').innerHTML=st.sides.map((x,i)=>`<div class="side${many?'':' one'}">${many?`<b>${abc(i)}</b>`:''}<label class="f">Feet<input data-s="${i}" data-f="ft" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 60" value="${esc(x.ft)}"></label><label class="f">Inches<input data-s="${i}" data-f="inch" type="number" min="0" max="11" step="1" inputmode="numeric" placeholder="0" value="${esc(x.inch)}"></label>${many?`<button type="button" class="x" data-rm="${i}" aria-label="Remove side ${abc(i)}">×</button>`:''}</div>`).join('');
+ $('#addSide').hidden=st.sides.length>=20;
+}
+// → { empty } | { error } | { ft, sides }
+function length(){
+ const list=st.sides.filter(x=>x.ft.trim()!==''||x.inch.trim()!=='');if(!list.length)return {empty:true};
+ const sides=[];for(const x of list){const f=Number(x.ft||0),i=Number(x.inch||0);if(!(f>=0)||!(Number.isInteger(i)&&i>=0&&i<=11))return {error:'Enter feet, and inches from 0 to 11.'};sides.push(Math.round((f+i/12)*1000)/1000)}
+ const ft=Math.round(sides.reduce((a,b)=>a+b,0)*1000)/1000;
+ if(!(ft>0))return {error:'Fence length must be greater than zero.'};
+ if(ft<MIN)return {error:`The shortest fence is ${MIN} ft: one section.`};
+ if(ft>MAX)return {error:`For more than ${MAX} ft, please send us your project with Get a Quote.`};
+ return {ft,sides:sides.filter(x=>x>0)};
+}
+const feet=x=>{const i=Math.round(x*12);return `${Math.floor(i/12)} ft${i%12?` ${i%12} in`:''}`};
+let result=null,started=false,timer=0,sent='';
+function begin(){if(!started){started=true;track('calc_started',{place:'calculator'})}}
+function deliveryText(){
+ const d=Delivery.of(st.zip);
+ if(!st.zip)return ['Quoted before payment','Enter your ZIP code to check free delivery.'];
+ if(!/^\d{5}$/.test(st.zip))return ['Quoted before payment','Enter a 5-digit ZIP code.'];
+ if(!d)return ['Quoted before payment',''];
+ return d.status==='free'?['Free (within 100 miles)',`About ${d.miles} mile${d.miles===1?'':'s'} from Jeffersontown, KY in a straight line: free delivery.`]:['Quoted before payment',d.status==='quoted'?'Over 100 miles from Jeffersontown, KY: you pay for delivery, and we tell you the cost before you pay.':'We could not find this ZIP code. Our team checks the delivery cost with you.'];
+}
 function calc(){
- const s=STYLE(st.style),v=V(),ftv=$('#ft').value.trim(),inv=$('#inch').value.trim(),err=$('#lenErr');err.textContent='';result=null;
- let html=`<div class="row"><span>Style</span><span>${esc(s.name)}</span></div><div class="row"><span>Kit</span><span>${v.sku} · ${v.height}' × 6'</span></div><div class="row"><span>Color</span><span>${st.color||'—'}</span></div>`;
- const ft=ftv===''?0:Number(ftv),inch=inv===''?0:Number(inv),bad=x=>!Number.isFinite(x)||x<0||!Number.isInteger(x);
- const done=(h,on)=>{$('#sum').innerHTML=h;$('#toCart').disabled=!on};
- if(ftv===''&&inv==='')return done(html+`<p class="small mute" style="margin-top:12px">Enter your fence length to see how many kits you need.</p>`,false);
- if(bad(ft)||bad(inch)||inch>11){err.textContent='Enter whole feet and inches (0–11).';return done(html,false)}
- const total=ft+inch/12;
- if(total<=0){err.textContent='Fence length must be greater than zero.';return done(html,false)}
- if(!started){started=true;track('calculator_started')}
- const W=+C.sectionWidth||6,kits=Math.ceil(total*(1+(+C.extraPercent||0)/100)/W),p=Prices.of(v.sku);
- result={sku:v.sku,kits,len:`${ft} ft${inch?` ${inch} in`:""}`};
- html+=`<div class="row"><span>Fence length</span><span>${ft} ft${inch?` ${inch} in`:''}</span></div>
- <div class="row"><span>Sections (${W} ft each)${+C.extraPercent?` + ${+C.extraPercent}%`:''}</span><span><b>${kits}</b></span></div>
- <div class="row"><span>Fence kits</span><span><b>${kits} × ${v.sku}</b></span></div>
- <div class="row total"><span>Kits estimate</span><span>${p?usd(p.value*kits):'Request a Quote'}</span></div>
- ${p?`<p class="small mute">${kits} × ${usd(p.value)}${p.kind==='contractor'?' (contractor price)':''}. Delivery is free within 100 miles of Jeffersontown, KY. Longer delivery and tax are confirmed before payment.</p>`:`<p class="small mute">Price is confirmed by our team when you send the request.</p>`}
- ${C.endPostNote?`<div class="note small" style="margin-top:10px">${md(C.endPostNote,true)}</div>`:''}`;
- if(st.layout==='custom')html+=`<div class="warn small" style="margin-top:10px"><b>${esc(C.customMessage)}</b> ${md(C.customHelp,true)}</div>`;
- if(total>1000)html+=`<div class="warn small" style="margin-top:10px">Large project — our team will review the measurements with you. Contractors: see the <a href="contractors.html">Contractor Program</a>.</div>`;
- done(html,!!st.color);
- if(!st.color)$('#sum').insertAdjacentHTML('beforeend','<p class="err" style="margin-top:8px">Choose a board color to get a quote.</p>');
- track('calculator_completed',{sku:v.sku,kits});
+ const s=STYLE(st.style),v=V(),L=length(),gates=CATALOG.gates.kits.filter(g=>st.gates[g.id]>0),[dv,dn]=deliveryText();result=null;clearTimeout(timer);
+ $('#lenErr').textContent=L.error||'';$('#zipNote').textContent=dn;$('#toQuote').disabled=true;$('#tips').innerHTML='';
+ if(!L.ft){$('#sum').innerHTML='<p class="small mute">Enter your fence length to see how many sections you need.</p>';return}
+ const kits=kitsFor(L.ft),lines=[{sku:v.sku,qty:kits,name:`${s.name} kit`,sub:`${v.height}' tall × ${W} ft section${st.color?', '+st.color:''}`},...gates.map(g=>({sku:OPT(g).sku,qty:st.gates[g.id],name:g.name,sub:INFILL(OPT(g).infill).name}))];
+ let sum=0,open=false;for(const l of lines){l.p=price(l.sku);if(l.p==null)open=true;else sum+=Math.round(l.p*l.qty*100)/100}
+ const none=lines.every(l=>l.p==null),left=kits*W-L.ft,each=L.sides.reduce((a,x)=>a+kitsFor(x),0),warn=[];
+ if(left>.04)warn.push(`${kits} sections cover ${feet(kits*W)}. Your fence is ${feet(L.ft)}, so a section must be cut and about ${feet(left)} is left over.`);
+ if(L.sides.length>1&&each>kits)warn.push(`If every side starts with a new section, you need ${each} sections. Our team checks this with you.`);
+ let h=`<div class="row"><span>Fence length</span><span>${feet(L.ft)}</span></div><div class="row"><span>Sections (${W} ft each)${+C.extraPercent?` + ${+C.extraPercent}%`:''}</span><span><b>${kits}</b></span></div>`;
+ h+=lines.map(l=>`<div class="row"><span>${esc(l.name)}<br><small>${esc(l.sub)}</small><br><small>${l.qty} × ${l.p!=null?usd(l.p):'price on quote'}</small></span><span>${l.p!=null?usd(l.p*l.qty):'Price on quote'}</span></div>`).join('');
+ if(st.corners)h+=`<div class="row"><span>90° corners</span><span>${st.corners} · checked by our team</span></div>`;
+ h+=`<div class="row"><span>Delivery</span><span>${dv}</span></div><div class="row total"><span>Estimated materials subtotal</span><span>${none?'Price on quote':usd(sum)}</span></div>`;
+ if(open&&!none)h+='<p class="small mute">Items marked "Price on quote" are not in this sum.</p>';
+ h+=`<p class="small mute">This is not the final price. Before you pay, our team checks end posts, corners, gate openings, delivery and tax.</p>`;
+ if(!st.color)h+='<p class="err" style="margin:10px 0 0">Choose a board color to send this list.</p>';
+ $('#sum').innerHTML=h;h=warn.map(x=>`<div class="warn small" style="margin-top:10px">${esc(x)}</div>`).join('');
+ if(gates.length||st.corners||L.sides.length>1)h+=`<div class="warn small" style="margin-top:10px"><b>${esc(C.customMessage)}</b> ${md(C.customHelp,true)}</div>`;
+ if(C.endPostNote)h+=`<div class="note small" style="margin-top:10px">${md(C.endPostNote,true)}</div>`;
+ $('#tips').innerHTML=h;$('#toQuote').disabled=!st.color;
+ result={mode:st.mode,style:s.id,height:v.height,color:st.color,length_ft:L.ft,sides:L.sides.length>1?L.sides:[],kits,gates:gates.map(g=>({id:g.id,infill:OPT(g).infill,qty:st.gates[g.id]})),corners:st.corners,zip:/^\d{5}$/.test(st.zip)?st.zip:'',estimated_subtotal:open?null:Math.round(sum*100)/100};
+ const now=JSON.stringify(result);if(now!==sent)timer=setTimeout(()=>{sent=now;Spec.save(result);track('calc_calculated',{style:s.id,height:v.height,kits,over_100_miles:Delivery.far(st.zip),mode:st.mode})},900);
 }
-$('#style').onchange=e=>{st.style=e.target.value;drawOpts();calc()};
-$('#hSel').onclick=e=>{const b=e.target.closest('[data-h]');if(b){st.h=+b.dataset.h;drawOpts();calc()}};
-$('#lay').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;st.layout=b.dataset.l;$$('#lay .opt').forEach(x=>x.setAttribute('aria-pressed',x===b));calc()};
-document.addEventListener('change',e=>{if(e.target.name==='color'){st.color=e.target.value;$('#cName').textContent=st.color;calc()}});
-['ft','inch'].forEach(i=>$('#'+i).addEventListener('input',calc));
-$('#toCart').onclick=()=>{if(!result||!st.color)return;goQuote(result.sku,result.kits,st.color,`Fence length: ${result.len||''} · Layout: ${st.layout==='custom'?'corners, gates or several runs (custom quote)':'one straight run'}`)};
-drawOpts();calc();Prices.load().then(calc);
+const redo=()=>{drawOpts();calc()};
+$('.calc').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b||b.id==='toQuote')return;const d=b.dataset;begin();
+ if(d.m){st.mode=d.m;return redo()}
+ if(d.h){st.h=+d.h;return redo()}
+ if(d.g){st.gates[d.g]=Math.max(0,Math.min(99,(st.gates[d.g]||0)+(+d.d)));return redo()}
+ if(d.k){st.corners=Math.max(0,Math.min(99,st.corners+(+d.k)));$('#corners').value=st.corners;return calc()}
+ if(d.rm!==undefined){st.sides.splice(+d.rm,1);drawSides();return calc()}
+ if(b.id==='addSide'){st.sides.push({ft:'',inch:''});drawSides();$(`[data-s="${st.sides.length-1}"]`).focus();calc()}
+});
+$('.calc').addEventListener('input',e=>{
+ const t=e.target;begin();
+ if(t.dataset.s!==undefined){st.sides[+t.dataset.s][t.dataset.f]=t.value;calc()}
+ if(t.id==='corners'){const n=Number(t.value);st.corners=Number.isInteger(n)&&n>0?Math.min(99,n):0;calc()}
+ if(t.id==='zip'){st.zip=t.value.trim();calc();Delivery.check(st.zip).then(d=>{if(d)calc()})}
+});
+$('.calc').addEventListener('change',e=>{
+ const t=e.target;
+ if(t.name==='color'){st.color=t.value;$('#cName').textContent=st.color;calc()}
+ if(t.id==='style'){st.style=t.value;redo()}
+ if(t.id==='corners')t.value=st.corners;
+ if(t.dataset.inf){st.inf[t.dataset.inf]=t.value;redo()}
+});
+$('#toQuote').onclick=()=>{
+ if(!result||!st.color)return;track('start_quote',{sku:V().sku,qty:result.kits,color:st.color});
+ if(Spec.save(result))location.href='quote.html?from=calculator';else goQuote(V().sku,result.kits,st.color,`Fence length: ${feet(result.length_ft)}`); // private windows without storage
+};
+drawSides();redo();Prices.load().then(redo);Delivery.check(st.zip).then(d=>{if(d)calc()});
 </script>
 </body>
 </html>

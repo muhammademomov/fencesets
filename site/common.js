@@ -49,6 +49,28 @@ function goQuote(sku, qty, color, note) {
   location.href = "quote.html?" + q;
 }
 
+/* ---------- fence calculator: shared by the home page, the calculator and the quote form ---------- */
+const sectionWidth = () => +(CONTENT.calculator || {}).sectionWidth || 6;
+// Sections for a length in feet, with the extra for cuts from the admin panel. The small number removes rounding noise (60 ft × 1.1 must stay 66).
+const kitsFor = ft => ft > 0 ? Math.ceil(ft * (1 + (+(CONTENT.calculator || {}).extraPercent || 0) / 100) / sectionWidth() - 1e-6) : 0;
+// The calculation goes from page to page inside this browser tab, not in the address.
+const Spec = {
+  load() { try { const x = JSON.parse(sessionStorage.getItem('fs-spec')); return x && typeof x === 'object' ? x : null; } catch (e) { return null; } },
+  save(x) { try { sessionStorage.setItem('fs-spec', JSON.stringify(x)); return true; } catch (e) { return false; } },
+  clear() { try { sessionStorage.removeItem('fs-spec'); } catch (e) { } },
+};
+// ZIP → { status: 'free' | 'quoted' | 'unknown', miles? }; null when the server cannot be reached
+const Delivery = {
+  seen: {},
+  async check(zip) {
+    if (!/^\d{5}/.test(zip || '')) return null; const z = zip.slice(0, 5);
+    if (!this.seen[z]) try { this.seen[z] = await api('/api/delivery?zip=' + z); } catch (e) { return null; }
+    return this.seen[z];
+  },
+  of(zip) { return this.seen[String(zip || '').slice(0, 5)] || null; },
+  far(zip) { const d = this.of(zip); return d && d.status !== 'unknown' ? d.status === 'quoted' : null; }, // over 100 miles? null = not known
+};
+
 /* ---------- content helpers ---------- */
 // Files that were replaced under the same name (new logo, December 2026): "?v=2" makes browsers drop the old copy.
 const fresh = u => /^(img\/logo\.svg|img\/video-poster\.jpg|install-guide\.mp4|fencesets-catalog-2026\.pdf)$/.test(u) ? u + '?v=2' : u;
@@ -181,4 +203,5 @@ function renderChrome(active) {
 const COLOR_NOTE = CONTENT.site.colorNote || '';
 const swatches = (sel, name = 'color') => `<div class="sw" role="radiogroup" aria-label="Board color">${CATALOG.colors.map(c =>
   `<label class="swc" title="${c.name}"><input type="radio" name="${name}" value="${c.name}"${sel === c.name ? ' checked' : ''}><i style="background:${c.hex} url(${c.swatch}) center/cover"></i><span>${c.name}</span></label>`).join('')}</div>`;
+const styleOptions = () => CATALOG.categories.map(c => `<optgroup label="${esc(c.name)}">${CATALOG.styles.filter(s => s.category === c.id).map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</optgroup>`).join('');
 const dots = () => `<div class="dots" aria-label="4 board colors">${CATALOG.colors.map(c => `<i style="background:${c.hex}" title="${c.name}"></i>`).join('')}</div>`;
