@@ -75,6 +75,8 @@ function structuredData(key, { base, content, catalog, retail }, title, descript
     const s = key.style, cat = catalog.categories.find(c => c.id === s.category) || { name: '' }, priced = s.variants.filter(v => retail[v.sku] != null), prices = priced.map(v => retail[v.sku]);
     out.push({ '@type': 'Product', '@id': url + '#product', name: `${s.name} Composite Fence Kit`, description: plain(s.description), image: [...new Set([s.photo, ...s.variants.map(v => v.photo)].filter(Boolean))].map(abs),
       url, brand: { '@type': 'Brand', name: S.brandName }, category: `${cat.name} fence`, material: 'Co-extruded WPC composite boards, aluminum posts and rails', color: catalog.colors.map(c => c.name).join(', '), sku: s.variants.at(-1).sku,
+      size: s.variants.map(v => `${v.height} ft tall x ${v.width || 6} ft wide`), width: { '@type': 'QuantitativeValue', value: s.variants[0].width || 6, unitCode: 'FOT' },
+      additionalProperty: [['Section width', `${s.variants[0].width || 6} ft`], ['Available heights', s.variants.map(v => v.height + ' ft').join(', ')], ['Fence type', cat.name], ['Posts and rails', 'Matte black aluminum']].map(([name, value]) => ({ '@type': 'PropertyValue', name, value })),
       ...(prices.length ? { offers: { '@type': 'AggregateOffer', priceCurrency: 'USD', lowPrice: Math.min(...prices).toFixed(2), highPrice: Math.max(...prices).toFixed(2), offerCount: prices.length,
         offers: priced.map(v => ({ '@type': 'Offer', sku: v.sku, name: `${v.height} ft tall x ${v.width || 6} ft wide section kit`, price: Number(retail[v.sku]).toFixed(2), priceCurrency: 'USD', url: `${url}&h=${v.height}` })) } } : {}) });
     crumbs([['Fence Kits', 'shop.html'], [cat.name, 'shop.html?cat=' + s.category], [s.name, key.canonical]]);
@@ -125,13 +127,13 @@ export function renderPublicPage(key, data) {
 
 const listed = catalog => [...PUBLIC_PAGES.filter(p => p !== 'product.html').map(p => p === 'index.html' ? '' : p),
   ...catalog.categories.filter(c => catalog.styles.some(s => s.category === c.id)).map(c => 'shop.html?cat=' + c.id), ...catalog.styles.map(s => 'product.html?style=' + s.id)];
-export const sitemap = ({ base, catalog, content }) => {
+export const sitemap = ({ base, catalog, content, day }) => {
   const photos = u => { // photos for Google Images
     const s = catalog.styles.find(s => u === 'product.html?style=' + s.id), c = u.match(/^shop\.html(?:\?cat=(.+))?$/);
     const list = s ? [s.photo, ...s.variants.map(v => v.photo)] : c ? catalog.styles.filter(s => !c[1] || s.category === c[1]).map(s => s.photo) : u === 'gates.html' ? catalog.gates.kits.map(g => g.photo) : u === 'work.html' ? (content.site.work || []).filter(w => !w.hidden).map(w => w.poster) : [];
     return [...new Set(list.filter(Boolean))].map(p => `<image:image><image:loc>${esc(new URL(p, base).href)}</image:loc></image:image>`).join('');
   };
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${listed(catalog).map(u => `<url><loc>${esc(base + u)}</loc>${photos(u)}</url>`).join('\n')}\n</urlset>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${listed(catalog).map(u => `<url><loc>${esc(base + u)}</loc>${day ? `<lastmod>${day(u)}</lastmod>` : ''}${photos(u)}</url>`).join('\n')}\n</urlset>\n`;
 };
 export const robots = ({ base }) => `# Search engines and AI assistants are welcome.\nUser-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${base}sitemap.xml\n`;
 

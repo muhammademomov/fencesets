@@ -31,6 +31,6 @@ function ITEM(sku) {
   const f = CATALOG.gates.frames.find(f => f.sku === sku);
   if (f) return { sku, kind: 'gate-frame', name: f.name, detail: `${f.size} · frame only (posts & infill not included)`, img: 'img/cat/gate-frame.jpg', colorRequired: false, url: 'gates.html' };
   const c = COMPONENT(sku);
-  if (c) return { sku, kind: 'part', name: c.name, detail: c.unit === 'each' ? 'Component' : `Component · ${c.unit}`, img: sku === 'USGF109' ? 'img/cat/parts-grid.jpg' : 'img/cat/parts-diagram.jpg', colorRequired: sku === 'USGF109', url: 'shop.html#parts' };
+  if (c) return { sku, kind: 'part', name: c.name, detail: c.unit === 'each' ? 'Component' : `Component · ${c.unit}`, img: sku === 'FSF109' ? 'img/cat/parts-grid.jpg' : 'img/cat/parts-diagram.jpg', colorRequired: sku === 'FSF109', url: 'shop.html#parts' };
   return null;
 }

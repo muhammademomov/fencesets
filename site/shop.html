@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Composite Fence Panels &amp; Kits — 10 Styles, 4', 5' &amp; 6' Tall | FenceSets</title>
+<title>Composite Fence Panels — 4x6, 5x6 &amp; 6x6 ft Kits | FenceSets</title>
 <meta name="description" content="Composite fence panels and kits with black aluminum fence posts: privacy, semi-privacy, horizontal and decorative styles, 4', 5' and 6' tall. Prices online.">
 <link rel="icon" href="img/icon.svg?v=3">
 <link rel="apple-touch-icon" href="img/icon-180.png?v=3">
@@ -95,7 +95,7 @@ function parts(){
  $('#pn').textContent=CATALOG.components.length;
  $('#partList').innerHTML=`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Part</th><th>SKU</th><th>Price</th><th></th></tr></thead><tbody>${CATALOG.components.map(c=>`<tr>
   <td>${esc(c.name)}${c.unit!=='each'?` <span class="mute small">(${esc(c.unit)})</span>`:''}</td><td class="mono">${c.sku}</td><td>${Prices.label(c.sku)}</td>
-  <td class="ta-r"><div class="addp">${c.sku==='USGF109'?`<select aria-label="Board color" data-col="${c.sku}">${CATALOG.colors.map(x=>`<option>${x.name}</option>`).join('')}</select>`:''}
+  <td class="ta-r"><div class="addp">${c.sku==='FSF109'?`<select aria-label="Board color" data-col="${c.sku}">${CATALOG.colors.map(x=>`<option>${x.name}</option>`).join('')}</select>`:''}
   <input type="number" inputmode="numeric" min="1" max="9999" value="1" aria-label="Quantity" data-q="${c.sku}"><button class="btn sm" type="button" data-add="${c.sku}">Quote</button></div></td></tr>`).join('')}</tbody></table></div>`;
 }
 $('#filters').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;cat=b.dataset.c;history.replaceState(null,'',cat==='all'?'shop.html':'shop.html?cat='+cat);heading();chips();grid();info();track('filter',{cat})});

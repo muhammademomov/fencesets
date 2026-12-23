@@ -25,6 +25,7 @@ import { gunzipSync } from 'node:zlib';
 import { isDeepStrictEqual } from 'node:util';
 import { migratePages, pagesError, themeError } from './page-model.mjs';
 import { STATUSES, createCrm } from './crm.mjs';
+import { newCodes, oldCode, renewed } from './codes.mjs';
 import { PUBLIC_PAGES, pageKey, renderPublicPage, sitemap, robots, llms, pageTexts } from './seo.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -56,7 +57,7 @@ function loadCatalog() {
     ['variable', () => process.env.CATALOG_GZ_B64 && decodeEnvCatalog(process.env.CATALOG_GZ_B64)],
     ['file', () => existsSync(join(ROOT, 'catalog/catalog.json')) && JSON.parse(readFileSync(join(ROOT, 'catalog/catalog.json'), 'utf8'))]];
   for (const [src, fn] of tries) {
-    try { const c = fn(); if (c && validPriceList(c)) { CATALOG_SOURCE = src; return c; } if (c) console.error(`Price list (${src}) has the wrong format; skipped.`); }
+    try { const c = fn(); if (c && validPriceList(c)) { CATALOG_SOURCE = src; return renewed(c); } if (c) console.error(`Price list (${src}) has the wrong format; skipped.`); }
     catch (e) { console.error(`Price list (${src}) could not be read: ${e.message}`); }
   }
   console.error('No price list loaded: contractor prices are empty until the owner uploads it in Admin → Prices.');
@@ -89,7 +90,7 @@ function rebuildIndex(pub) {
   for (const k of pub.gates.kits) for (const o of k.options)
     m.set(o.sku, { sku: o.sku, kind: 'gate', name: `${k.name} Kit — ${o.label}`, colorRequired: o.infill === 'composite' });
   for (const f of pub.gates.frames) m.set(f.sku, { sku: f.sku, kind: 'gate-frame', name: `${f.name} (${f.size}, frame only)`, colorRequired: false });
-  for (const c of pub.components) if (!m.has(c.sku)) m.set(c.sku, { sku: c.sku, kind: 'part', name: c.name, colorRequired: c.sku === 'USGF109' });
+  for (const c of pub.components) if (!m.has(c.sku)) m.set(c.sku, { sku: c.sku, kind: 'part', name: c.name, colorRequired: c.sku === 'FSF109' });
   for (const it of m.values()) it.sourcePrice = SOURCE_PRICE.get(it.sku) ?? null;
   ITEMS = m; COLORS = new Set(pub.colors.map(c => c.name));
 }
@@ -109,6 +110,7 @@ CREATE TABLE IF NOT EXISTS content(key TEXT PRIMARY KEY, value TEXT NOT NULL, up
 CREATE TABLE IF NOT EXISTS content_drafts(key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT, rev TEXT NOT NULL, note TEXT);
 CREATE TABLE IF NOT EXISTS content_history(id INTEGER PRIMARY KEY, key TEXT NOT NULL, value TEXT, at TEXT NOT NULL, by TEXT, note TEXT);
 CREATE TABLE IF NOT EXISTS media(id INTEGER PRIMARY KEY, file TEXT UNIQUE NOT NULL, name TEXT, mime TEXT NOT NULL, size INTEGER NOT NULL, at TEXT NOT NULL, by TEXT);
+CREATE TABLE IF NOT EXISTS page_dates(url TEXT PRIMARY KEY, hash TEXT NOT NULL, day TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY, at TEXT NOT NULL, by TEXT, action TEXT NOT NULL, detail TEXT);`);
 const logActivity = (by, action, detail = '') => db.prepare('INSERT INTO activity(at,by,action,detail) VALUES(?,?,?,?)').run(new Date().toISOString(), by || null, action, String(detail).slice(0, 500));
 const CRM = createCrm(db, logActivity, { base: BASE, site: () => getKey('site') });
@@ -146,11 +148,20 @@ const homeUpdate = v => {
   h.rev = D.home.rev;
   return v;
 };
-const newTitles = v => { for (const [k, old] of Object.entries(OLD_TITLES)) if (v?.[k]?.title === old) v[k].title = DEFAULT_CONTENT.pages[k].title; return v; };
+const OLD_GOOGLE = { // titles and descriptions of the site before 2026-12-23
+  home: ['Composite Fence Kits — Privacy & Modern Fence Panels | FenceSets', "Complete composite fence kits: co-extruded WPC boards with a matte black aluminum post and rail system. 10 styles, 4', 5' or 6' tall, 6' wide sections, 4 board colors."],
+  diy: ['DIY Fence Kits — Composite Fence You Install Yourself | FenceSets', "DIY composite fence kits for homeowners: 10 styles, 4', 5' or 6' tall, 6' wide sections, 4 board colors, matching gates. Installation video and step-by-step instructions."],
+  contractors: ['Composite Fence for Contractors — Contractor Pricing & Bulk Orders | FenceSets', 'Contractors, builders and dealers: apply to the FenceSets contractor program for contractor pricing on complete composite fence section kits and bulk orders.'],
+  support: ['How to Install a Composite Fence — Guide, FAQ & Support | FenceSets'] };
+const newTitles = v => {
+  for (const [k, old] of Object.entries(OLD_TITLES)) if (v?.[k] && [old, OLD_GOOGLE[k][0]].includes(v[k].title)) v[k].title = DEFAULT_CONTENT.pages[k].title;
+  for (const [k, [, old]] of Object.entries(OLD_GOOGLE)) if (old && v?.[k]?.description === old) v[k].description = DEFAULT_CONTENT.pages[k].description;
+  return v;
+};
 const defaultOf = key => key === 'catalog' ? DEFAULT_CATALOG : DEFAULT_CONTENT[key];
 function getKey(key) {
   const r = db.prepare('SELECT value FROM content WHERE key=?').get(key);
-  const v = r ? JSON.parse(r.value) : structuredClone(defaultOf(key));
+  const v = r ? JSON.parse(newCodes(r.value)) : structuredClone(defaultOf(key));
   return key === 'pages' ? ownName(key, newTitles(migratePages(v))) : ownName(key, v); // pages saved in the older format are read as the current one
 }
 const FOOT_GUIDES = [{ label: 'Buying Guide', href: 'guide.html' }, { label: 'Composite Fence Cost', href: 'composite-fence-cost.html' }, { label: 'Composite vs. Vinyl', href: 'composite-vs-vinyl-fence.html' }, { label: 'Fence Louisville, KY', href: 'fence-louisville-ky.html' }];
@@ -271,7 +282,7 @@ function validateContent(key, v) {
 // rev = which version an editor started from, so nobody silently overwrites someone else's newer changes.
 const draftRow = key => db.prepare('SELECT * FROM content_drafts WHERE key=?').get(key);
 const draftRev = key => { const d = draftRow(key); return d ? d.rev : 'p' + (db.prepare('SELECT updated_at FROM content WHERE key=?').get(key)?.updated_at || ''); };
-const draftValue = key => { const d = draftRow(key); if (!d) return getKey(key); const v = JSON.parse(d.value); return ownName(key, key === 'pages' ? migratePages(v) : v); };
+const draftValue = key => { const d = draftRow(key); if (!d) return getKey(key); const v = JSON.parse(newCodes(d.value)); return ownName(key, key === 'pages' ? migratePages(v) : v); };
 const draftInfo = key => { const d = draftRow(key); return { rev: draftRev(key), draft: d ? { at: d.updated_at, by: d.updated_by } : null }; };
 const checkRev = (key, rev) => { if (rev !== undefined && rev !== draftRev(key)) throw Object.assign(new Error('This section was changed in another window.'), { code: 409, data: { key, by: draftRow(key)?.updated_by || '' } }); };
 function saveDraft(key, value, by, note = null) {
@@ -284,7 +295,7 @@ function saveDraft(key, value, by, note = null) {
 function publishDrafts(revs, by) {
   const rows = db.prepare('SELECT * FROM content_drafts').all();
   for (const d of rows) if (revs[d.key] !== d.rev) checkRev(d.key, String(revs[d.key] || '-')); // publish only what this editor has seen
-  for (const d of rows) validateContent(d.key, JSON.parse(d.value));
+  for (const d of rows) { d.value = newCodes(d.value); validateContent(d.key, JSON.parse(d.value)); }
   const t = now();
   db.exec('BEGIN');
   try {
@@ -331,7 +342,7 @@ if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
 // contractor price = official pricing PDF unless an admin changed it; retail = only if an admin approved one.
 export function priceRow(sku) {
   const it = ITEMS.get(sku); if (!it) return null;
-  const o = db.prepare('SELECT contractor, retail FROM prices WHERE sku=?').get(sku) || {};
+  const own = db.prepare('SELECT contractor, retail FROM prices WHERE sku=?'), o = own.get(sku) || own.get(oldCode(sku)) || {};
   const retail = o.retail ?? CATALOG.retail?.[sku] ?? null;
   return { sku, contractor: o.contractor ?? it.sourcePrice, retail, source: it.sourcePrice };
 }
@@ -390,7 +401,7 @@ function validateItems(raw, basis) {
   if (!Array.isArray(raw)) throw Object.assign(new Error('Invalid items.'), { code: 400 });
   if (raw.length > 60) throw Object.assign(new Error('Too many lines in one request.'), { code: 400 });
   return raw.map(x => {
-    const it = ITEMS.get(str(x.sku, 40));
+    const it = ITEMS.get(newCodes(str(x.sku, 40)));
     if (!it) throw Object.assign(new Error(`Unknown product: ${str(x.sku, 40)}`), { code: 400 });
     const qty = Number(x.qty);
     if (!Number.isInteger(qty) || qty < 1 || qty > 9999) throw Object.assign(new Error(`Invalid quantity for ${it.name}`), { code: 400 });
@@ -605,12 +616,12 @@ async function api(req, res, url) {
     }
     if ((mk = p.match(/^\/api\/admin\/history\/(\d+)$/)) && m === 'GET') {
       const r = db.prepare('SELECT * FROM content_history WHERE id=?').get(Number(mk[1]));
-      return r ? send(res, 200, { ...r, value: JSON.parse(r.value) }) : fail(res, 404, 'Version not found.');
+      return r ? send(res, 200, { ...r, value: JSON.parse(newCodes(r.value)) }) : fail(res, 404, 'Version not found.');
     }
     if ((mk = p.match(/^\/api\/admin\/history\/(\d+)\/restore$/)) && m === 'POST') {
       const r = db.prepare('SELECT * FROM content_history WHERE id=?').get(Number(mk[1]));
       if (!r) return fail(res, 404, 'Version not found.');
-      const v = JSON.parse(r.value); validateContent(r.key, v);
+      const v = JSON.parse(newCodes(r.value)); validateContent(r.key, v);
       logActivity(user.email, 'content.restored', r.key); // the version goes to the draft; Publish puts it on the website
       return send(res, 200, saveDraft(r.key, v, user.email, `Restored version from ${r.at.slice(0, 16).replace('T', ' ')}`));
     }
@@ -709,12 +720,12 @@ async function api(req, res, url) {
       const b = await body(req, 3_000_000);
       if (!validPriceList(b.catalog)) return fail(res, 400, 'This file is not the FenceSets price list (catalog.json).');
       await new Promise((ok, no) => { const w = createWriteStream(PRIVATE_CATALOG, { mode: 0o600 }); w.on('error', no); w.on('finish', ok); w.end(JSON.stringify(b.catalog)); });
-      CATALOG = b.catalog; CATALOG_SOURCE = 'uploaded'; buildSourcePrices(); rebuildIndex(getKey('catalog'));
+      CATALOG = renewed(b.catalog); CATALOG_SOURCE = 'uploaded'; buildSourcePrices(); rebuildIndex(getKey('catalog'));
       logActivity(user.email, 'price.list_uploaded', `${SOURCE_PRICE.size} prices`);
       return send(res, 200, { ok: true, priceList: { source: CATALOG_SOURCE, count: SOURCE_PRICE.size } });
     }
     if (p === '/api/admin/prices' && m === 'PUT') {
-      const b = await body(req), sku = str(b.sku, 40);
+      const b = await body(req), sku = newCodes(str(b.sku, 40));
       if (!ITEMS.has(sku)) return fail(res, 404, 'Unknown SKU.');
       const num = v => (v === null || v === '' ? null : Number(v));
       const contractor = num(b.contractor), retail = num(b.retail);
@@ -762,18 +773,30 @@ function sendText(req, res, type, text) {
   if (String(req.headers['if-none-match'] || '').split(',').some(x => x.trim().replace(/^W\//, '') === etag)) { res.writeHead(304, h); return res.end(); }
   res.writeHead(200, { ...h, 'Content-Length': Buffer.byteLength(text) }); res.end(req.method === 'HEAD' ? undefined : text);
 }
-function servePublicPage(req, res, page, q) {
+function drawnPage(page, q) {
   const now = sha(generatedJs('content') + generatedJs('catalog') + JSON.stringify(retailPrices()));
   if (now !== drawnFor) { drawn.clear(); drawnFor = now; }
-  const key = pageKey(page, q, publicCatalog()); if (!key) return false;
+  const key = pageKey(page, q, publicCatalog()); if (!key) return null;
   const id = key.page + key.search;
   if (!drawn.has(id)) drawn.set(id, renderPublicPage(key, publicData()));
-  sendText(req, res, TYPES['.html'], drawn.get(id)); return true;
+  return drawn.get(id);
+}
+function servePublicPage(req, res, page, q) { const html = drawnPage(page, q); if (html) sendText(req, res, TYPES['.html'], html); return !!html; }
+// The day a page's title, description or main part last changed, for the sitemap. Search engines trust these dates only while they are true.
+function pageDay(u) {
+  const [page, q] = u.split('?'), html = drawnPage(page || 'index.html', new URLSearchParams(q)) || '';
+  const hash = sha([/<title>[^<]*/, /<meta name="description"[^>]*>/, /<main[\s\S]*<\/main>/].map(r => (html.match(r) || [''])[0]).join('\n'));
+  const was = db.prepare('SELECT hash, day FROM page_dates WHERE url=?').get(u); if (was?.hash === hash) return was.day;
+  const day = now().slice(0, 10);
+  db.prepare('INSERT INTO page_dates(url,hash,day) VALUES(?,?,?) ON CONFLICT(url) DO UPDATE SET hash=excluded.hash, day=excluded.day').run(u, hash, day);
+  return day;
 }
 function serveStatic(req, res, url) {
   let rel = decodeURIComponent(url.pathname);
+  const now = newCodes(rel + url.search); // old photo addresses and quote links lead to the current ones
+  if (now !== rel + url.search && !/[\r\n]/.test(now)) { res.writeHead(301, { Location: encodeURI(newCodes(url.pathname)) + newCodes(url.search) }); return res.end(); }
   if (rel === '/robots.txt') return sendText(req, res, 'text/plain; charset=utf-8', robots({ base: BASE }));
-  if (rel === '/sitemap.xml') return sendText(req, res, 'application/xml; charset=utf-8', sitemap(publicData()));
+  if (rel === '/sitemap.xml') return sendText(req, res, 'application/xml; charset=utf-8', sitemap({ ...publicData(), day: pageDay }));
   if (rel === '/llms.txt') return sendText(req, res, 'text/plain; charset=utf-8', llms(publicData()));
   if (rel === '/7c1e94b02f6d4ad8a35be1907d2c46f3.txt') return sendText(req, res, 'text/plain; charset=utf-8', '7c1e94b02f6d4ad8a35be1907d2c46f3'); // IndexNow: proves to Bing that we may send it our addresses (not a secret)
   const page = rel === '/' ? 'index.html' : rel.slice(1);

@@ -12,8 +12,8 @@ const geoAsked = [], geo = (await import('node:http')).createServer((q, r) => {
   const a = new URL(q.url, 'http://x').searchParams.get('address'); geoAsked.push(a); const at = /Near/.test(a) ? [38.2543, -85.7604] : /Far/.test(a) ? [39.7672, -86.1618] : null;
   r.end(JSON.stringify({ result: { addressMatches: at ? [{ coordinates: { y: at[0], x: at[1] }, addressComponents: { zip: a.slice(-5) } }] : [] } }));
 }); await new Promise(r => geo.listen(0, '127.0.0.1', r)); process.env.GEOCODER_URL = `http://127.0.0.1:${geo.address().port}/`; after(() => geo.close());
-const { server } = await import('../server/server.mjs');
-const cat = JSON.parse(readFileSync(new URL('../catalog/catalog.json', import.meta.url)));
+const { server, db, priceRow } = await import('../server/server.mjs'), { newCodes } = await import('../server/codes.mjs');
+const cat = JSON.parse(newCodes(readFileSync(new URL('../catalog/catalog.json', import.meta.url), 'utf8')));
 // Prices are read from the private catalog file so none are written in this public repo.
 const P = sku => [...cat.styles.flatMap(s => s.variants), ...cat.gates.kits.flatMap(g => g.options), ...cat.gates.frames, ...cat.gates.posts, ...cat.components].find(x => x.sku === sku).price;
 let base;
@@ -43,16 +43,16 @@ test('public site files contain no contractor prices', () => {
 
 test('DIY order request: saved as New Request, priced at retail (or unpriced), validated', async () => {
   const c = client();
-  let r = await c('/api/orders', { method: 'POST', body: { customer, items: [{ sku: 'USG-LBP-6', qty: 10, color: 'Teak' }] } });
+  let r = await c('/api/orders', { method: 'POST', body: { customer, items: [{ sku: 'FS-LBP-6', qty: 10, color: 'Teak' }] } });
   assert.equal(r.status, 201); assert.match(r.data.ref, /^FS-1\d{3}$/); assert.equal(r.data.status, 'New Request');
-  const rp = cat.retail?.['USG-LBP-6']; assert.equal(r.data.subtotal, rp != null ? Math.round(rp * 10 * 100) / 100 : null);
-  r = await c('/api/orders', { method: 'POST', body: { customer, items: [{ sku: 'USG-LBP-6', qty: 1, color: 'Grey' }] } });
+  const rp = cat.retail?.['FS-LBP-6']; assert.equal(r.data.subtotal, rp != null ? Math.round(rp * 10 * 100) / 100 : null);
+  r = await c('/api/orders', { method: 'POST', body: { customer, items: [{ sku: 'FS-LBP-6', qty: 1, color: 'Grey' }] } });
   assert.equal(r.status, 400, 'invented color rejected');
-  r = await c('/api/orders', { method: 'POST', body: { customer, items: [{ sku: 'USG-LBP-7', qty: 1, color: 'Teak' }] } });
+  r = await c('/api/orders', { method: 'POST', body: { customer, items: [{ sku: 'FS-LBP-7', qty: 1, color: 'Teak' }] } });
   assert.equal(r.status, 400, 'invented SKU rejected');
-  r = await c('/api/orders', { method: 'POST', body: { customer, type: 'contractor', items: [{ sku: 'USG-LBP-6', qty: 1, color: 'Teak' }] } });
+  r = await c('/api/orders', { method: 'POST', body: { customer, type: 'contractor', items: [{ sku: 'FS-LBP-6', qty: 1, color: 'Teak' }] } });
   assert.equal(r.status, 403, 'contractor order needs approval');
-  r = await c('/api/orders', { method: 'POST', body: { customer: { ...customer, last_name: '' }, items: [{ sku: 'USG-LBP-6', qty: 1, color: 'Teak' }] } });
+  r = await c('/api/orders', { method: 'POST', body: { customer: { ...customer, last_name: '' }, items: [{ sku: 'FS-LBP-6', qty: 1, color: 'Teak' }] } });
   assert.equal(r.status, 400, 'last name required');
   r = await c('/api/orders', { method: 'POST', body: { customer, items: [] } });
   assert.equal(r.status, 400, 'empty request without a message rejected');
@@ -77,9 +77,9 @@ test('contractor: register → pending (no prices) → admin approves → sees P
   r = await a(`/api/admin/contractors/${id}`, { method: 'PATCH', body: { status: 'approved' } }); assert.equal(r.status, 200);
   r = await k('/api/prices');
   for (const v of cat.styles.flatMap(s => s.variants)) assert.equal(r.data.contractor[v.sku], v.price, v.sku);
-  assert.equal(r.data.contractor['USG-G12-ES'], P('USG-G12-ES')); assert.equal(r.data.contractor['USGF500EP'], P('USGF500EP'));
-  r = await k('/api/orders', { method: 'POST', body: { type: 'contractor', customer, items: [{ sku: 'USG-SKS-6', qty: 20, color: 'Black' }, { sku: 'USG-G4-TG', qty: 1 }, { sku: 'USGF506GP', qty: 2 }] } });
-  assert.equal(r.status, 201); assert.equal(r.data.subtotal, Math.round((20 * P('USG-SKS-6') + P('USG-G4-TG') + 2 * P('USGF506GP')) * 100) / 100, 'no extra discount applied');
+  assert.equal(r.data.contractor['FS-G12-ES'], P('FS-G12-ES')); assert.equal(r.data.contractor['FSF500EP'], P('FSF500EP'));
+  r = await k('/api/orders', { method: 'POST', body: { type: 'contractor', customer, items: [{ sku: 'FS-SKS-6', qty: 20, color: 'Black' }, { sku: 'FS-G4-TG', qty: 1 }, { sku: 'FSF506GP', qty: 2 }] } });
+  assert.equal(r.status, 201); assert.equal(r.data.subtotal, Math.round((20 * P('FS-SKS-6') + P('FS-G4-TG') + 2 * P('FSF506GP')) * 100) / 100, 'no extra discount applied');
   r = await k('/api/my/orders'); assert.equal(r.data.orders.length, 1);
 });
 
@@ -90,9 +90,9 @@ test('admin: status workflow and retail price approval', async () => {
   assert.deepEqual(statuses, ['New Request', 'Callback', 'Awaiting Payment', 'Delivery', 'Delivered', 'Cancelled']);
   let r = await a(`/api/admin/orders/${orders[0].id}`, { method: 'PATCH', body: { status: 'Callback', note: 'checking stock' } }); assert.equal(r.status, 200);
   r = await a(`/api/admin/orders/${orders[0].id}`, { method: 'PATCH', body: { status: 'Shipped-ish' } }); assert.equal(r.status, 400);
-  r = await a('/api/admin/prices', { method: 'PUT', body: { sku: 'USG-LBP-6', contractor: P('USG-LBP-6'), retail: 300 } }); assert.equal(r.status, 200);
-  r = await client()('/api/prices'); assert.deepEqual(r.data.retail, { ...(cat.retail || {}), 'USG-LBP-6': 300 });
-  r = await client()('/api/orders', { method: 'POST', body: { customer, items: [{ sku: 'USG-LBP-6', qty: 2, color: 'White' }] } });
+  r = await a('/api/admin/prices', { method: 'PUT', body: { sku: 'FS-LBP-6', contractor: P('FS-LBP-6'), retail: 300 } }); assert.equal(r.status, 200);
+  r = await client()('/api/prices'); assert.deepEqual(r.data.retail, { ...(cat.retail || {}), 'FS-LBP-6': 300 });
+  r = await client()('/api/orders', { method: 'POST', body: { customer, items: [{ sku: 'FS-LBP-6', qty: 2, color: 'White' }] } });
   assert.equal(r.data.subtotal, 600);
 });
 
@@ -163,7 +163,7 @@ test('whole way of a customer: thank-you, invoice, online prepayment, delivery, 
     const put = gmail_url => a('/api/admin/crm', { method: 'PUT', body: { notify_email: 'team@test.local', pay_info: '', gmail_url } });
     assert.equal((await put('https://evil.example/macros/s/x/exec')).status, 400);
     const set = (await put('https://script.google.com/macros/s/AbC-1/exec')).data; assert.ok(set.gmail && set.customerMail);
-    const { ref } = (await c('/api/orders', { method: 'POST', body: { customer: { ...customer, first_name: 'Ann <a href=http://x.y>', length_ft: 60 }, items: [{ sku: 'USG-LBP-6', qty: 10, color: 'Teak' }] } })).data; assert.ok(ref);
+    const { ref } = (await c('/api/orders', { method: 'POST', body: { customer: { ...customer, first_name: 'Ann <a href=http://x.y>', length_ft: 60 }, items: [{ sku: 'FS-LBP-6', qty: 10, color: 'Teak' }] } })).data; assert.ok(ref);
     const thanks = await until(() => mails.find(m => m.to === customer.email)); assert.match(thanks.subject, /We received your request/); assert.match(thanks.text, /within 100 miles/); assert.ok(!/href=http:/.test(thanks.html) && !/http:\/\/x/.test(thanks.text)); assert.ok(set.gmail_script.includes(thanks.key));
     assert.ok(await until(() => mails.find(m => m.to === 'team@test.local' && m.subject.startsWith('New request'))));
     const find = async () => (await a('/api/admin/orders')).data.orders.find(o => o.ref === ref), id = (await find()).id, P1 = '/api/admin/orders/' + id;
@@ -199,7 +199,7 @@ test('the owner edits letters, quick messages and the invoice page', async () =>
     assert.equal((await put('confirm', { ...get('confirm'), subject: ' ' })).status, 400); assert.equal((await put('__proto__', {})).status, 404);
     assert.equal((await put('confirm', { ...get('confirm'), subject: 'Got it, {name}: {request}', text: 'Line one\nLine two <b>\n\nCall {phone}', after: '' })).status, 200);
     assert.equal((await put('hello', { text: 'Howdy {name}' })).status, 200); assert.equal((await put('page', { ...get('page'), title: 'Bill', mention: 'Write {invoice}', terms: 'Warranty: ask us.' })).status, 200);
-    const { ref } = (await c('/api/orders', { method: 'POST', body: { customer: { ...customer, first_name: 'Ann{total}', email: 'texts@test.local', length_ft: 60 }, items: [{ sku: 'USG-LBP-6', qty: 2, color: 'Teak' }] } })).data;
+    const { ref } = (await c('/api/orders', { method: 'POST', body: { customer: { ...customer, first_name: 'Ann{total}', email: 'texts@test.local', length_ft: 60 }, items: [{ sku: 'FS-LBP-6', qty: 2, color: 'Teak' }] } })).data;
     let x; for (let i = 0; i < 100 && !(x = mails.find(m => m.to === 'texts@test.local')); i++) await new Promise(r => setTimeout(r, 10));
     assert.equal(x.subject, `Got it, Anntotal: ${ref}`); assert.match(x.html, /Line one<br>Line two &lt;b&gt;/); assert.ok(!/within 100 miles/.test(x.text));
     const all = (await a('/api/admin/orders')).data, id = all.orders.find(o => o.ref === ref).id; assert.equal(all.quick.hello, 'Howdy {name}');
@@ -249,7 +249,7 @@ test('delivery by the full address: exact miles; an address that is not found fa
   let d = await at('1 Near St, Louisville, KY', '40202'); assert.deepEqual([d.status, d.miles, d.by], ['free', 11, 'address']);
   d = await at('1 Far St, Indianapolis, IN', '46204'); assert.equal(d.status, 'quoted'); assert.equal(d.by, 'address'); assert.ok(d.miles > 105 && d.miles < 120);
   assert.equal((await at('9 Lost Rd, Louisville, KY', '40202')).by, 'zip'); assert.equal((await at('', '40202')).by, 'zip'); assert.equal((await c('/api/delivery', { method: 'POST', body: { address: '1 Near St' } })).status, 400);
-  const r = await c('/api/orders', { method: 'POST', body: { customer: { ...customer, zip: '46204', street: '1 Far St', city: 'Indianapolis', state: 'IN' }, items: [{ sku: 'USG-LBP-6', qty: 2, color: 'Teak' }] } });
+  const r = await c('/api/orders', { method: 'POST', body: { customer: { ...customer, zip: '46204', street: '1 Far St', city: 'Indianapolis', state: 'IN' }, items: [{ sku: 'FS-LBP-6', qty: 2, color: 'Teak' }] } });
   const s = (await a('/api/admin/orders')).data.orders.find(o => o.ref === r.data.ref).customer; assert.deepEqual([s.delivery, s.miles_by, s.miles], ['quoted', 'address', d.miles]);
   assert.ok(!geoAsked.some(x => /Buyer|555|@/.test(x))); // only the address leaves the server
 });
@@ -259,7 +259,7 @@ test('fence calculator: sections are rounded up, the list reaches the request', 
   const kits = (ft, extraPercent = 0) => vm.runInNewContext(code + `;kitsFor(${ft})`, { CONTENT: { calculator: { sectionWidth: 6, extraPercent } } });
   assert.deepEqual([0, 6, 7, 12, 60.5, 100, 2000].map(x => kits(x)), [0, 1, 2, 2, 11, 17, 334]); assert.equal(kits(60, 10), 11);
   const c = client(), a = client(); await a('/api/auth/login', { method: 'POST', body: { email: 'admin@test.local', password: 'admin-pass-123' } });
-  const send = x => c('/api/orders', { method: 'POST', body: { customer: { ...customer, zip: '40299', length_ft: 100, ...x }, items: [{ sku: 'USG-LBP-6', qty: 17, color: 'Teak' }, { sku: 'USG-G4-CP', qty: 1, color: 'Teak' }] } });
+  const send = x => c('/api/orders', { method: 'POST', body: { customer: { ...customer, zip: '40299', length_ft: 100, ...x }, items: [{ sku: 'FS-LBP-6', qty: 17, color: 'Teak' }, { sku: 'FS-G4-CP', qty: 1, color: 'Teak' }] } });
   const saved = async ref => (await a('/api/admin/orders')).data.orders.find(o => o.ref === ref).customer;
   let r = await send({ mode: 'homeowner', corners: 2, sides: [40, 60] }); assert.equal(r.status, 201);
   let s = await saved(r.data.ref); assert.deepEqual([s.mode, s.corners, s.sides], ['homeowner', 2, [40, 60]]);
@@ -489,7 +489,7 @@ test('search engines and AI assistants get finished pages: text, title, canonica
     const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]); assert.ok(ld['@graph'].length >= 3);
     for (const x of contractorOnly) assert.ok(!html.includes(x), `${p} shows a contractor price`);
   }
-  assert.match(await get('/product.html?style=liberty-privacy&h=4'), /USG-LBP-4/);
+  assert.match(await get('/product.html?style=liberty-privacy&h=4'), /FS-LBP-4/);
   const map = await get('/sitemap.xml'); for (const s of cat.styles) assert.ok(map.includes('product.html?style=' + s.id));
   assert.match(await get('/robots.txt'), /Sitemap: https:\/\/www\.fencesets\.com\/sitemap\.xml/); assert.match(await get('/llms.txt'), /Liberty Privacy/);
   assert.ok(!(await get('/admin.html')).includes('rel="canonical"')); await get('/product.html?style=nothing');
@@ -535,4 +535,24 @@ test('FenceSets stands on its own: no other company on the site, also in texts s
   assert.equal((await a('/api/admin/content/faq', { method: 'PUT', body: { value: [{ q: 'Q', a: 'A' }], rev: state.faq.rev } })).status, 200); await publish(a);
   for (const p of ['/', '/support.html', '/content.js', '/llms.txt', '/product.html?style=metro-privacy']) assert.ok(!/United ?Source/i.test(await (await fetch(base + p)).text()), p);
   db.prepare("DELETE FROM content WHERE key IN ('site','pages','faq')").run();
+});
+
+test('older product codes, photo addresses, prices and Google titles saved earlier keep working; visitors see only the current ones', async () => {
+  const old = 'US' + 'G-LBP-5', c = client(), get = (p, o) => fetch(base + p, { redirect: 'manual', ...o });
+  let r = await c('/api/orders', { method: 'POST', body: { customer, items: [{ sku: old, qty: 2, color: 'Teak' }] } }); assert.equal(r.status, 201);
+  assert.equal(JSON.parse(db.prepare('SELECT items FROM orders ORDER BY id DESC LIMIT 1').get().items)[0].sku, 'FS-LBP-5');
+  db.prepare("INSERT INTO prices(sku,contractor,retail) VALUES(?,1,777)").run(old); assert.equal(priceRow('FS-LBP-5').retail, 777); // a price saved under the old code
+  db.prepare("INSERT INTO prices(sku,contractor,retail) VALUES('FS-LBP-5',1,888)").run(); assert.equal(priceRow('FS-LBP-5').retail, 888); // a newer one wins
+  db.prepare("DELETE FROM prices WHERE sku IN (?,'FS-LBP-5')").run(old);
+  r = await get('/img/cat/us' + 'g-lbp-6.jpg'); assert.equal(r.status, 301); assert.equal(r.headers.get('location'), '/img/cat/liberty-privacy-composite-fence-6ft.jpg');
+  assert.equal((await get(r.headers.get('location'))).status, 200);
+  r = await get(`/quote.html?sku=${old}&qty=3&note=Fence%20length%3A%2018%20ft`); assert.equal(r.headers.get('location'), '/quote.html?sku=FS-LBP-5&qty=3&note=Fence%20length%3A%2018%20ft');
+  const map = await (await get('/sitemap.xml')).text(), urls = [...map.matchAll(/<loc>https:\/\/www\.fencesets\.com([^<]*)<\/loc><lastmod>\d{4}-\d\d-\d\d<\/lastmod>/g)].map(m => m[1].replace(/&amp;/g, '&'));
+  assert.equal(urls.length, (map.match(/<url>/g) || []).length); assert.ok(urls.length > 25);
+  for (const u of [...urls, '/catalog.js', '/content.js', '/data.js', '/common.js', '/llms.txt', '/sitemap.xml', '/api/prices']) {
+    const t = await (await get(u)).text(); assert.ok(!/usg/i.test(t), u);
+    const title = t.match(/<title>([^<]+)/)?.[1].replace(/&amp;/g, '&').replace(/&#39;/g, "'"), d = t.match(/<meta name="description" content="([^"]*)/)?.[1].replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+    if (title) { assert.ok(title.length <= 72, `${u}: title ${title.length}`); assert.ok(d.length <= 175, `${u}: description ${d.length}`); }
+  }
+  for (const m of map.matchAll(/<image:loc>https:\/\/www\.fencesets\.com([^<]+)/g)) assert.equal((await get(m[1], { method: 'HEAD' })).status, 200, m[1]);
 });

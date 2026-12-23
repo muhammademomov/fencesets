@@ -27,8 +27,8 @@ const s=STYLE(q.get('style'));
 if(!s){location.replace('shop.html');throw 0}
 const HS=s.variants.map(v=>v.height);let h=HS.includes(+q.get('h'))?+q.get('h'):HS.includes(6)?6:HS[HS.length-1],color=COLOR(q.get('color'))?q.get('color'):null;
 const V=()=>s.variants.find(v=>v.height===h);
-document.title=`${s.name} Composite Fence Panel Kit — ${HS.map(x=>x+"'").join(', ')} | FenceSets`;
-document.querySelector('meta[name=description]').content=`${s.name}: ${s.description} Complete kit for one 6' wide section, ${HS.map(x=>x+"'").join(', ')} tall, in ${CATALOG.colors.map(c=>c.name).join(', ')}.`;
+document.title=`${s.name} Composite Fence Panel Kit | FenceSets`;
+document.querySelector('meta[name=description]').content=`${s.name}: ${s.description} Kit 6' wide, ${HS.map(x=>x+"'").join(', ')} tall, ${CATALOG.colors.length} board colors.`;
 track('view_product',{style:s.id});
 const det=(t,b,open)=>`<details${open?' open':''}><summary>${t}</summary><div class="in">${b}</div></details>`;
 
