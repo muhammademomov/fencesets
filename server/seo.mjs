@@ -56,7 +56,7 @@ function draw(site, html, key, generated, retail) {
   for (let i = 0; i < 4 && todo.size; i++) for (const [s, e] of todo)
     html = html.replace(new RegExp(`(<(\\w+)\\b[^>]*\\sid="${s.slice(1)}"[^>]*>)[^<]*(</\\2>)`), (m, a, t, z) => { todo.delete(s); return a + (e.innerHTML || esc(e.textContent)) + z; });
   const theme = (b.els.get('#theme') || {}).textContent;
-  return { html: theme ? html.replace('</head>', () => `<style id="theme">${theme.replace(/</g, '')}</style>\n</head>`) : html, title: b.document.title, description: (b.els.get('meta[name=description]') || {}).content };
+  return { fmt: run('textHtml'), html: theme ? html.replace('</head>', () => `<style id="theme">${theme.replace(/</g, '')}</style>\n</head>`) : html, title: b.document.title, description: (b.els.get('meta[name=description]') || {}).content };
 }
 
 // "1746 Main St, Town, KY 40299" → the parts search engines ask for; any other form is sent as it is
@@ -83,22 +83,37 @@ function structuredData(key, { base, content, catalog, retail }, title, descript
     crumbs([['Fence Kits', 'shop.html'], ...(key.category ? [[key.category.name, key.canonical]] : [])]);
   } else if (key.page !== 'index.html') crumbs([[title.split(/ [|—] /)[0], key.canonical]]);
   if (key.page === 'support.html' && content.faq.length) out.push({ '@type': 'FAQPage', mainEntity: content.faq.map(x => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: plain(x.note ? `${x.a} ${x.note}` : x.a) } })) });
-  if (key.page === 'fence-faq.html') out.push({ '@type': 'FAQPage', mainEntity: [...html.matchAll(/<details><summary>(.*?)<\/summary><p>(.*?)<\/p><\/details>/g)].map(([, q, a]) => ({ '@type': 'Question', name: unesc(q), acceptedAnswer: { '@type': 'Answer', text: unesc(a.replace(/<[^>]+>/g, '')) } })) });
+  if (key.page === 'fence-faq.html') out.push({ '@type': 'FAQPage', mainEntity: [...html.matchAll(/<details><summary\b[^>]*>(.+?)<\/summary><p\b[^>]*>(.+?)<\/p><\/details>/g)].map(([, q, a]) => ({ '@type': 'Question', name: unesc(q), acceptedAnswer: { '@type': 'Answer', text: unesc(a.replace(/<[^>]+>/g, '')) } })) });
   if (key.page === 'work.html') for (const w of content.site.work || []) if (!w.hidden && w.video && w.poster && w.title) out.push({ '@type': 'VideoObject', name: w.title, description: `${w.title}. Composite fence installation video by ${S.brandName}.`,
     thumbnailUrl: abs(w.poster), contentUrl: abs(w.video), uploadDate: '2026-12-18T00:00:00-05:00', publisher: org });
   return { '@context': 'https://schema.org', '@graph': out };
 }
 
+/* The pages with fixed layout and every text on them that the admin panel can change. The texts are marked in the HTML with data-t="page.number":
+   the number is the name of the owner's own version, so never renumber or reuse it; a new text gets the next free number. */
+export const TEXT_PAGES = [['work', 'Our Work'], ['shop', 'All Fence Kits'], ['gates', 'Fence Gates'], ['calculator', 'Fence Calculator'], ['quote', 'Get a Quote'], ['fence-faq', 'Fence FAQ'], ['guide', 'Buying Guide'],
+  ['composite-fence-cost', 'Composite Fence Cost'], ['composite-vs-vinyl-fence', 'Composite vs. Vinyl'], ['fence-louisville-ky', 'Fence Louisville, KY']];
+export function pageTexts(site, standard = {}) {
+  const md = h => unesc(h.replace(/<b>(.*?)<\/b>/g, '**$1**').replace(/<a [^>]*?href="([^"]*)"[^>]*>(.*?)<\/a>/g, '[$2]($1)').replace(/<[^>]+>/g, '')).trim();
+  return TEXT_PAGES.map(([id, name]) => {
+    const html = readFileSync(join(site, id + '.html'), 'utf8'), item = (k, tag, v) => ({ k, tag, text: standard[k] ?? md(v) });
+    return { id, name, page: id + '.html', items: [...html.matchAll(/<(\w+)\b[^>]*\sdata-t="([\w.-]+)"[^>]*>([\s\S]*?)<\/\1>/g)].map(([, tag, k, v]) => item(k, tag.toLowerCase(), v)),
+      google: [item(id + '.google-title', 'gtitle', html.match(/<title>([\s\S]*?)<\/title>/)[1]), item(id + '.google-text', 'gtext', html.match(/<meta name="description" content="([^"]*)">/)[1])] };
+  });
+}
+
 /* data: { base, site, content, catalog, retail, generated(name) } → finished HTML */
 export function renderPublicPage(key, data) {
-  let html = readFileSync(join(data.site, key.page), 'utf8'), title = '', description = '';
+  let html = readFileSync(join(data.site, key.page), 'utf8'), title = '', description = '', fmt = v => esc(plain(v));
   const tag = /<title>([\s\S]*?)<\/title>/, meta = /<meta name="description" content="([^"]*)">/, pg = data.content.pages[PAGE_OF[key.page]] || {};
   const fallback = { title: (html.match(tag) || [])[1] || '', description: (html.match(meta) || [])[1] || '' };
-  try { const d = draw(data.site, html, key, data.generated, data.retail); html = d.html; title = d.title; description = d.description; }
+  try { const d = draw(data.site, html, key, data.generated, data.retail); html = d.html; fmt = d.fmt; title = d.title; description = d.description; }
   catch (e) { console.error(`Page ${key.page}${key.search} could not be drawn on the server: ${e.message}`); } // the browser still draws it
-  // short texts edited in the admin panel (<h1 data-t="shop.title">…)
-  html = html.replace(/(<(h1|p)\b[^>]*\sdata-t="([\w.]+)"[^>]*>)([\s\S]*?)(<\/\2>)/g, (m, a, t, k, old, z) => { const v = (data.content.texts || {})[k]; return v && !key.category ? a + esc(plain(v)) + z : m; });
-  title = title || pg.title || unesc(fallback.title); description = description || pg.description || unesc(fallback.description);
+  const own = data.content.texts || {};
+  // texts edited in the admin panel (<h1 data-t="shop.title">…); an emptied text is not shown
+  html = html.replace(/(<(\w+)\b[^>]*\sdata-t="([\w.-]+)"[^>]*)>([\s\S]*?)(<\/\2>)/g, (m, a, t, k, old, z) => { const v = own[k]; return v == null || (key.category && /^shop\.(title|intro)$/.test(k)) ? m : `${a}${v ? '' : ' hidden'}>${fmt(v)}${z}`; });
+  const id = key.page.slice(0, -5), mine = k => key.category ? '' : own[`${id}.${k}`];
+  title = mine('google-title') || title || pg.title || unesc(fallback.title); description = mine('google-text') || description || pg.description || unesc(fallback.description);
   const url = data.base + key.canonical, hero = data.content.pages.home?.blocks?.flatMap(b => b.cols ? b.cols.flat() : []).find(e => e.kind === 'image' && e.src)?.src;
   const image = new URL(key.style?.photo || hero || 'img/logo.png', data.base).href;
   const og = { 'og:type': key.style ? 'product' : 'website', 'og:site_name': data.content.site.brandName, 'og:locale': 'en_US', 'og:title': title, 'og:description': description, 'og:url': url, 'og:image': image };

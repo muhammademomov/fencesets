@@ -506,6 +506,19 @@ test('finished pages follow the admin panel: new text is served after Publish; u
   assert.ok(html.includes('Yes, a test.')); assert.ok(!html.includes('</script><b>test')); await reset(a, 'faq');
 });
 
+test('texts of the fixed pages: listed for the admin, changed, hidden and restored', async () => {
+  const a = await login(), { content, state, pageTexts } = (await a('/api/admin/content')).data, page = async p => (await fetch(base + p)).text();
+  const all = pageTexts.flatMap(p => [...p.items, ...p.google]); assert.equal(new Set(all.map(x => x.k)).size, all.length, 'every text has its own name');
+  assert.ok(all.every(x => x.text && !/<\w|&\w+;/.test(x.text)), 'plain texts without HTML'); assert.equal(pageTexts[0].items[0].text, 'Our Work');
+  const texts = { ...content.texts, 'work.1': 'Customer <Builds>', 'work.2': '', 'work.google-title': 'Builds | FenceSets', 'fence-faq.7': 'See [cost](composite-fence-cost.html)', 'shop.title': 'Our Fences' };
+  assert.equal((await a('/api/admin/content/texts', { method: 'PUT', body: { value: { ...texts, 'work.1': 5 }, rev: state.texts.rev } })).status, 400);
+  assert.equal((await a('/api/admin/content/texts', { method: 'PUT', body: { value: texts, rev: state.texts.rev } })).status, 200); await publish(a);
+  const w = await page('/work.html'); assert.match(w, /<h1 data-t="work.1"[^>]*>Customer &lt;Builds&gt;<\/h1>/); assert.match(w, /data-t="work.2"[^>]* hidden><\/p>/); assert.match(w, /<title>Builds \| FenceSets<\/title>/); assert.match(w, />Want a fence like this\?</);
+  assert.match(await page('/fence-faq.html'), /data-t="fence-faq.7"[^>]*>See <a class="link" href="composite-fence-cost.html">cost<\/a>/); assert.match(await page('/fence-faq.html'), /"@type":"FAQPage","mainEntity":\[\{"@type":"Question"/);
+  assert.match(await page('/shop.html'), />Our Fences<\/h1>/); assert.match(await page('/shop.html?cat=privacy'), />Privacy Fence Panels &amp; Kits<\/h1>/);
+  assert.equal((await a('/api/admin/content')).data.pageTexts[0].items[0].text, 'Our Work', 'the original stays known');
+  const r = (await a('/api/admin/content')).data.state.texts.rev; await a('/api/admin/content/texts', { method: 'PUT', body: { value: content.texts, rev: r } }); await publish(a); assert.match(await page('/work.html'), />Our Work<\/h1>/);
+});
 test('FenceSets stands on its own: no other company on the site, also in texts saved earlier', async () => {
   const { db } = await import('../server/server.mjs'), { DEFAULT_CONTENT } = await import('../server/server.mjs'), a = await login();
   const site = { ...structuredClone(DEFAULT_CONTENT.site), footerLegal: 'FenceSets · a brand of United Source Group LLC' }, pages = structuredClone(DEFAULT_CONTENT.pages);

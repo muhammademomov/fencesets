@@ -25,7 +25,7 @@ import { gunzipSync } from 'node:zlib';
 import { isDeepStrictEqual } from 'node:util';
 import { migratePages, pagesError, themeError } from './page-model.mjs';
 import { STATUSES, createCrm } from './crm.mjs';
-import { PUBLIC_PAGES, pageKey, renderPublicPage, sitemap, robots, llms } from './seo.mjs';
+import { PUBLIC_PAGES, pageKey, renderPublicPage, sitemap, robots, llms, pageTexts } from './seo.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = join(ROOT, 'site');
@@ -239,6 +239,7 @@ function validateContent(key, v) {
   if (key === 'faq') { if (!Array.isArray(v) || v.some(x => !obj(x) || typeof x.q !== 'string' || typeof x.a !== 'string')) bad('Each FAQ item needs a question and an answer.'); return; }
   if (!obj(v)) bad('Invalid content.');
   if (key === 'pages') { const e = pagesError(v); if (e) bad(e); }
+  if (key === 'texts' && Object.values(v).some(x => typeof x !== 'string')) bad('Invalid content.');
   if (key === 'install' && (!Array.isArray(v.steps) || v.steps.some(s => !obj(s)))) bad('Installation steps are missing.');
   if (key === 'calculator') { const w = Number(v.sectionWidth), e = Number(v.extraPercent ?? 0);
     if (!(w > 0 && w <= 50)) bad('Section width must be between 0 and 50 ft.'); if (!(e >= 0 && e <= 100)) bad('Extra must be 0–100%.'); }
@@ -570,7 +571,7 @@ async function api(req, res, url) {
 
     // ----- content (pages, blocks, FAQ, installation, calculator, site settings, catalog) -----
     if (p === '/api/admin/content' && m === 'GET') {
-      return send(res, 200, { content: Object.fromEntries(CONTENT_KEYS.map(k => [k, draftValue(k)])), state: Object.fromEntries(CONTENT_KEYS.map(k => [k, draftInfo(k)])) });
+      return send(res, 200, { content: Object.fromEntries(CONTENT_KEYS.map(k => [k, draftValue(k)])), state: Object.fromEntries(CONTENT_KEYS.map(k => [k, draftInfo(k)])), pageTexts: pageTexts(SITE, DEFAULT_CONTENT.texts) });
     }
     if (p === '/api/admin/publish' && m === 'POST') {
       const b = await body(req);

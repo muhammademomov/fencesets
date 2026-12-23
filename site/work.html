@@ -22,12 +22,12 @@
 <body>
 <header id="hdr"></header>
 <main><section style="padding-top:36px"><div class="wrap">
- <h1 style="font-size:clamp(32px,4vw,46px)">Our Work</h1>
- <p class="mute" style="margin:12px 0 0;max-width:720px">Real backyards with our composite fence kits: posts set in the ground, boards slid in, and the finished fence. Press play on any video.</p>
+ <h1 data-t="work.1" style="font-size:clamp(32px,4vw,46px)">Our Work</h1>
+ <p data-t="work.2" class="mute" style="margin:12px 0 0;max-width:720px">Real backyards with our composite fence kits: posts set in the ground, boards slid in, and the finished fence. Press play on any video.</p>
  <div class="w-grid" id="wGrid"></div>
  <div class="card pad" style="margin-top:32px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between">
-  <div><h2 style="font-size:24px">Want a fence like this?</h2><p class="mute" style="margin-top:6px">Tell us your fence length and style, and we send you a price.</p></div>
-  <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="quote.html">Get a Quote</a><a class="btn ghost" href="shop.html">See All Styles</a></div>
+  <div><h2 data-t="work.3" style="font-size:24px">Want a fence like this?</h2><p data-t="work.4" class="mute" style="margin-top:6px">Tell us your fence length and style, and we send you a price.</p></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><a data-t="work.5" class="btn" href="quote.html">Get a Quote</a><a data-t="work.6" class="btn ghost" href="shop.html">See All Styles</a></div>
  </div>
 </div></section></main>
 <footer id="ftr"></footer>
@@ -37,7 +37,8 @@
 <script src="common.js"></script>
 <script>
 renderChrome('work');track('view_work');
-$('#wGrid').innerHTML=(CONTENT.site.work||[]).filter(x=>!x.hidden&&x.video).map(x=>`<figure class="w-card${x.wide?' wide':''}"><video controls playsinline muted preload="none"${x.poster?` poster="${src(x.poster)}"`:''}><source src="${src(x.video)}" type="video/mp4"></video>${x.title?`<figcaption>${esc(x.title)}</figcaption>`:''}</figure>`).join('');
+function redrawPage(){$('#wGrid').innerHTML=(CONTENT.site.work||[]).filter(x=>!x.hidden&&x.video).map(x=>`<figure class="w-card${x.wide?' wide':''}"><video controls playsinline muted preload="none"${x.poster?` poster="${src(x.poster)}"`:''}><source src="${src(x.video)}" type="video/mp4"></video>${x.title?`<figcaption>${esc(x.title)}</figcaption>`:''}</figure>`).join('')}
+redrawPage();
 document.addEventListener('play',e=>{document.querySelectorAll('.w-card video').forEach(v=>{if(v!==e.target)v.pause()});track('work_play',{video:e.target.currentSrc.split('/').pop()})},true);
 </script>
 </body>

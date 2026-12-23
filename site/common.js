@@ -97,6 +97,7 @@ function md(s, inline) {
   }).join('');
 }
 const T = k => (CONTENT.texts || {})[k] ?? '';
+const textHtml = v => md(v, true).replace(/<a href/g, '<a class="link" href');
 /* ---------- theme (Site settings → Colors and fonts) ----------
    CONTENT.site.theme = { primary, accent, text, muted, bg, card, dark, btnBg, btnText: '#rrggbb', btnShape, font, headFont }. Empty = the original look.
    Block and element colors are '#rrggbb' or a theme color '@name' (it follows the theme). */
@@ -164,7 +165,7 @@ function previewListener(redraw) {
     e.preventDefault(); e.stopPropagation();
     const r = document.caretRangeFromPoint && document.caretRangeFromPoint(e.clientX, e.clientY), node = r && r.startContainer.nodeType === 3 ? r.startContainer.textContent.trim() : '';
     const b = el.closest('[data-b]'), media = el.closest('img,video') || (el.querySelector && el.querySelector(':scope > img'));
-    window.parent.postMessage({ type: 'fs-pick', el: (el.closest('[data-e]') || { dataset: {} }).dataset.e || null, page: location.pathname.split('/').pop() || 'index.html', block: b ? +b.dataset.b : null, area: el.closest('#hdr,#ftr') ? 'site' : null,
+    window.parent.postMessage({ type: 'fs-pick', t: (el.closest('[data-t]') || { dataset: {} }).dataset.t || null, el: (el.closest('[data-e]') || { dataset: {} }).dataset.e || null, page: location.pathname.split('/').pop() || 'index.html', block: b ? +b.dataset.b : null, area: el.closest('#hdr,#ftr') ? 'site' : null,
       text: String(el.innerText || el.textContent || '').trim().slice(0, 600), node: node.slice(0, 600), src: media ? unfresh(media.getAttribute('src') || (media.querySelector('source') || {}).getAttribute?.('src')) : '',
       href: unfresh((el.closest('a') || { getAttribute: () => '' }).getAttribute('href')) }, location.origin);
   }, true);
@@ -202,8 +203,10 @@ function renderChrome(active) {
    <p class="small" style="margin-top:12px"><a href="tel:${CONFIG.tel}">${esc(CONFIG.phone)}</a><br><a href="mailto:${esc(CONFIG.email)}">${esc(CONFIG.email)}</a></p></div>
   ${(S.footerColumns || []).map(col => `<div><h4>${esc(col.title)}</h4>${(col.links || []).map(l => `<a href="${href(l.href)}"${/\.pdf$/i.test(l.href) ? ' target="_blank" rel="noopener"' : ''}>${esc(l.label)}</a>`).join('')}</div>`).join('')}
  </div><div class="wrap fbot small mute">© ${new Date().getFullYear()} ${esc(S.footerLegal)} · ${esc(CONFIG.address)}</div>`;
-  // short page texts (shop, gates, quote...): <el data-t="key">
-  $$('[data-t]').forEach(el => { const v = T(el.dataset.t); if (v) el.innerHTML = md(v, true); });
+  // Texts of the fixed pages (work, shop, guide, quote...): <el data-t="key">. No own text = the one in the HTML; an emptied text is not shown.
+  $$('[data-t]').forEach(el => { const v = (CONTENT.texts || {})[el.dataset.t]; if (v == null) return; el.innerHTML = textHtml(v); (el.tagName === 'SUMMARY' ? el.parentElement : el).hidden = !v; });
+  // In the admin preview these pages follow the draft too (pages built from blocks do it in blocks.js).
+  if (window.parent !== window && !document.body.dataset.page && !renderChrome.live) { renderChrome.live = true; setTimeout(() => previewListener(() => { renderChrome(active); if (window.redrawPage) window.redrawPage(); })); }
 }
 
 /* ---------- color picker (exactly the four official board colors) ---------- */

@@ -12,6 +12,7 @@ const kb = n => n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.round(n / 1e3) + '
 const money = v => (v == null ? '—' : usd(v));
 const KEY_NAMES = { site: 'Site settings', pages: 'Pages', faq: 'FAQ', install: 'Installation', calculator: 'Calculator', texts: 'Page texts', catalog: 'Products' };
 
+let PT = []; // fixed pages and their texts: [{ id, name, page, items: [{ k, tag, text }], google }]
 let ME = null, C = null, C0 = null, STATE = {}, D = {}, MEDIA = [];
 const dirty = new Set();
 let cur = 'orders';
@@ -20,7 +21,7 @@ let cur = 'orders';
 async function boot() {
   try { ME = (await api('/api/admin/me')).user; }
   catch (e) { return e.status === 401 || e.status === 403 ? loginView(e.status === 403) : offline(); }
-  const r = await api('/api/admin/content'); C = r.content; C0 = clone(C); STATE = r.state;
+  const r = await api('/api/admin/content'); C = r.content; C0 = clone(C); STATE = r.state; PT = r.pageTexts;
   cur = sectionOf(location.hash) || 'orders';
   shell(); go(cur);
   refreshCounts();
@@ -67,7 +68,7 @@ function shell() {
 }
 function go(k) {
   cur = k; history.replaceState(null, '', '#' + (k === 'client' ? 'client-' + OR.open : k));
-  $$('[data-go]').forEach(b => b.setAttribute('aria-current', b.dataset.go === k));
+  $$('[data-go]').forEach(b => b.setAttribute('aria-current', b.dataset.go === (k === 'ptexts' ? 'pages' : k)));
   const S = SECTIONS[k];
   $('#ttl').textContent = L(S.title); $('#sub').textContent = S.sub ? L(S.sub) : '';
   PV.url = ''; PV.frame = null;
@@ -239,6 +240,7 @@ function publicCatalog(c) {
 function pushPreview() {
   if (!PV.ready || !PV.frame || !PV.frame.contentWindow) return;
   const { catalog, ...content } = C;
+  content.texts = { ...Object.fromEntries(PT.flatMap(p => p.items).map(x => [x.k, x.text])), ...C.texts };
   PV.frame.contentWindow.postMessage({ type: 'fs-preview', content: clone(content), catalog: publicCatalog(catalog), focus: PV.focus,
     edit: cur === 'pages' ? { names: Object.fromEntries(Object.entries(BLOCKS).map(([k, x]) => [k, L(x.name)])), sel: PG.sel, phone: PV.device === 'mobile', kinds: Object.fromEntries(Object.entries(KINDS).map(([k, x]) => [k, L(x.name)])),
       labels: { drag: L('Drag to move'), drop: L('Drop the block here'), group: L('Group'), groupT: L('Drag the whole group'), dup: L('Duplicate'), hide: L('Hide'), del: L('Delete'), no: L('cannot be placed here'), noPhone: L('on the phone: only inside its own block') } } : null }, location.origin);
@@ -487,6 +489,28 @@ function elemPanel(b, base) {
 }
 const PAGES = [['home', 'Home', 'index.html'], ['diy', 'DIY', 'diy.html'], ['contractors', 'Contractors', 'contractors.html'], ['support', 'Support', 'support.html']];
 
+/* ---------- texts of the fixed pages (Our Work, FAQ, guides…) ---------- */
+const TP = { page: 'work' };
+const pageTabs = on => `<div class="subtabs">${PAGES.map(([k, t]) => `<button class="chip" type="button" data-page="${k}" aria-pressed="${k === on}">${L(t)}</button>`).join('')}</div><select class="adde" id="tpage" aria-label="${L('Other pages')}" style="margin:0 0 12px"><option value="">${L('Other pages')}…</option>${PT.map(p => `<option value="${p.id}"${p.id === on ? ' selected' : ''}>${L(p.name)}</option>`).join('')}</select>`;
+function bindPageTabs() {
+  $$('[data-page]').forEach(b => b.onclick = () => { PG.page = b.dataset.page; PG.sel = 0; OPEN.clear(); cur === 'pages' ? redraw() : go('pages'); });
+  $('#tpage').onchange = e => { if (!e.target.value) return; TP.page = e.target.value; cur === 'ptexts' ? redraw() : go('ptexts'); scrollTo(0, 0); };
+}
+const PT_TAG = { h1: 'Title', h2: 'Heading', h3: 'Heading', li: 'List item', td: 'Table cell', th: 'Table cell', summary: 'Question', a: 'Button', button: 'Button', gtitle: 'Browser tab title', gtext: 'Google description' };
+function textField(x, prev) {
+  const v = C.texts[x.k], now = v ?? x.text, label = x.tag === 'p' && prev && prev.tag === 'summary' ? 'Answer' : PT_TAG[x.tag] || 'Text';
+  return `<label class="af"><span>${L(label)} <button class="mini" type="button" data-tback="${esc(x.k)}"${v == null || v === x.text ? ' hidden' : ''}>${L('Original text')}</button></span><textarea ${dp(['texts', x.k])} style="min-height:0" rows="${Math.min(8, Math.max(1, Math.ceil(now.length / 60)))}">${esc(now)}</textarea></label>`;
+}
+function textPanels(id) {
+  const p = PT.find(x => x.id === id), groups = [];
+  p.items.forEach((x, i) => { if (!groups.length || x.tag === 'h2') groups.push([]); groups.at(-1).push(textField(x, p.items[i - 1])); });
+  return `<p class="note small" style="margin:0 0 12px">${L('Click a text in the preview to find it here. An empty field hides the text. Prices, products and tables with prices are filled in automatically.')}<br>${L('Formatting: **bold**, [link text](page.html)')}</p>
+    ${groups.map(g => `<div class="panel"><div class="fs">${g.join('')}</div></div>`).join('')}
+    <div class="panel"><h3>${L('Page in Google')}</h3><div class="fs">${p.google.map(x => textField(x)).join('')}</div></div>`;
+}
+function bindTexts() { $$('[data-tback]').forEach(b => b.onclick = e => { e.preventDefault(); const k = b.dataset.tback, std = PT.flatMap(p => p.items).find(x => x.k === k); if (/\.(\d+|google-\w+)$/.test(k)) delete C.texts[k]; else C.texts[k] = std.text; touch('texts'); redraw(); }); }
+function textTyped(p) { if (p[0] !== 'texts') return; const x = PT.flatMap(q => [...q.items, ...q.google]).find(x => x.k === p[1]), b = $(`[data-tback="${p[1]}"]`); if (x && b) b.hidden = C.texts[x.k] === x.text; }
+
 /* ---------- sections ---------- */
 const PG = { page: 'home', sel: 0 };
 const SECTIONS = {
@@ -495,7 +519,7 @@ const SECTIONS = {
     title: 'Pages', sub: 'Change texts, images and buttons, move blocks, hide or add them. The preview updates as you type.', preview: () => PAGES.find(x => x[0] === PG.page)[2], wide: true,
     side() {
       const blocks = C.pages[PG.page].blocks;
-      return `<div class="subtabs">${PAGES.map(([k, t]) => `<button class="chip" type="button" data-page="${k}" aria-pressed="${k === PG.page}">${L(t)}</button>`).join('')}</div>
+      return `${pageTabs(PG.page)}
       <div class="blist">${blocks.map((b, i) => `<div class="brow${b.hidden ? ' off' : ''}" data-sel="${i}" aria-current="${i === PG.sel}" tabindex="0" role="button"><b class="grip" title="${L('Drag to move')}" aria-hidden="true">⠿</b>
         <div class="bt"><b>${L((BLOCKS[b.type] || {}).name || b.type)}</b><span>${esc(blockText(b))}</span></div>
         <button class="ib" type="button" data-bk="hide" data-i="${i}" title="${L(b.hidden ? 'Show' : 'Hide')}" aria-label="${L(b.hidden ? 'Show' : 'Hide')}">${b.hidden ? '◌' : '◉'}</button>
@@ -521,7 +545,7 @@ const SECTIONS = {
     },
     bind() {
       const blocks = () => C.pages[PG.page].blocks;
-      $$('[data-page]').forEach(b => b.onclick = () => { PG.page = b.dataset.page; PG.sel = 0; OPEN.clear(); redraw(); });
+      bindPageTabs();
       $$('[data-sel]').forEach(r => { const pick = () => { PG.sel = +r.dataset.sel; OPEN.clear(); PV.focus = PG.sel; redraw(); }; r.onclick = e => { if (!e.target.closest('button')) pick(); }; r.onkeydown = e => { if (e.key === 'Enter' && e.target === r) pick(); }; });
       $$('[data-bk]').forEach(btn => btn.onclick = () => {
         const a = blocks(), i = +btn.dataset.i, k = btn.dataset.bk;
@@ -557,13 +581,19 @@ const SECTIONS = {
     },
   },
 
+  ptexts: {
+    title: 'Pages', sub: 'Texts of this page. The preview updates as you type.', preview: () => PT.find(p => p.id === TP.page).page,
+    draw: () => pageTabs(TP.page) + (TP.page === 'work' ? `<p class="small" style="margin:0 0 12px"><a href="#work">${L('Videos of this page')} →</a></p>` : '') + textPanels(TP.page),
+    bind() { bindPageTabs(); bindTexts(); }, onInput: textTyped,
+  },
+
   /* ----- FAQ ----- */
   work: {
-    title: 'Our Work', sub: 'Videos on the Our Work page. Hide a video you do not like, change the order or add a new one from the Media library.', preview: () => 'work.html',
-    draw: () => { const w = C.site.work || (C.site.work = []); return `<div class="panel"><h3>${L('On the website')}</h3>${w.length ? visRow(['site', 'work'], w, x => x.title || x.video) : `<p class="mute small">${L('No videos yet.')}</p>`}</div>
+    title: 'Our Work', sub: 'Videos and texts of the Our Work page. Hide a video you do not like, change the order or add a new one from the Media library.', preview: () => 'work.html',
+    draw: () => { const w = C.site.work || (C.site.work = []); return `<h2 style="font-size:20px;margin:0 0 10px">${L('Texts of the page')}</h2>${textPanels('work')}<h2 style="font-size:20px;margin:24px 0 10px">${L('Videos')}</h2><div class="panel"><h3>${L('On the website')}</h3>${w.length ? visRow(['site', 'work'], w, x => x.title || x.video) : `<p class="mute small">${L('No videos yet.')}</p>`}</div>
       <div class="panel">${field({ k: 'work', label: 'Videos', type: 'list', addLabel: 'Add video', item: { title: 'New video', video: '', poster: '', wide: false }, title: x => (x.title || x.video || '') + (x.hidden ? ' (' + L('Hidden') + ')' : ''),
         fields: [{ k: 'title', label: 'Caption' }, { k: 'video', label: 'Video (MP4)', type: 'video' }, { k: 'poster', label: 'Cover picture', type: 'image' }, { k: 'wide', label: 'Wide (landscape) video', type: 'check' }, { k: 'hidden', label: 'Hide from the website', type: 'check' }] }, ['site'])}</div>`; },
-    bind: () => bindVis(),
+    bind: () => { bindVis(); bindTexts(); }, onInput: textTyped,
   },
   faq: {
     title: 'FAQ', sub: 'Questions and answers. They show on Support and (first few) on Home.', preview: () => 'support.html#faq',
@@ -617,7 +647,7 @@ const SECTIONS = {
        <div style="margin-top:12px">${field({ k: 'quoteButton', label: 'Button on the right', type: 'obj', fields: LINK }, ['site'])}</div></div>
       <div class="panel"><h3>${L('Footer')}</h3>${fields([{ k: 'footerAbout', label: 'About text', type: 'area', rows: 2 }, { k: 'footerLegal', label: 'Company name after ©' },
         { k: 'footerColumns', label: 'Link columns', type: 'list', addLabel: 'Add column', item: { title: 'Column', links: [] }, fields: [{ k: 'title', label: 'Column title' }, { k: 'links', label: 'Links', type: 'list', addLabel: 'Add link', item: { label: 'Page', href: 'index.html' }, fields: LINK }] }], ['site'])}</div>
-      <div class="panel"><h3>${L('Short page texts')}</h3>${fields(Object.keys(C.texts).map(k => ({ k, label: TX[k] || k, type: 'area', rows: 2 })), ['texts'])}</div>`;
+      <div class="panel"><h3>${L('Short page texts')}</h3>${fields(Object.keys(TX).map(k => ({ k, label: TX[k] || k, type: 'area', rows: 2 })), ['texts'])}</div>`;
     },
   },
 
@@ -838,8 +868,9 @@ function bestMatch(list, msg) {
   }
   return { path: best, score };
 }
-const SECTION_OF = { site: 'settings', texts: 'settings', faq: 'faq', install: 'install', catalog: 'products', pages: 'pages' };
+const SECTION_OF = { site: 'settings', texts: 'settings', faq: 'faq', install: 'install', catalog: 'products', pages: 'pages', calculator: 'calculator' };
 function onPick(msg) {
+  if (msg.t) return focusField(['texts', msg.t]);
   let hit = { score: 0 };
   // Which page the preview shows (any tab): its blocks are searched first, so a click on Settings or FAQ still finds page texts.
   const pageKey = cur === 'pages' ? PG.page : (PAGES.find(x => x[2] === msg.page) || [])[0];
@@ -849,7 +880,7 @@ function onPick(msg) {
     const h = e ? bestMatch(strings(e, base), msg) : hit; if (h.path) return focusField(h.path);
   }
   if (inBlock) { const base = ['pages', pageKey, 'blocks', msg.block]; hit = bestMatch(strings(get(C, base), base), msg); }
-  if (hit.score < 900) for (const key of msg.area ? ['site'] : ['faq', 'install', 'site', 'texts', 'catalog']) {
+  if (hit.score < 900) for (const key of msg.area ? ['site'] : ['faq', 'install', 'site', 'texts', 'catalog', 'calculator']) {
     const h = bestMatch(strings(C[key], [key]), msg); if (h.score > hit.score) hit = h;
   }
   if (hit.path) return focusField(hit.path);
@@ -861,7 +892,8 @@ function onPick(msg) {
   toast(L('This text is edited on the Pages tab.'), [L('Open Pages'), '#pages']);
 }
 function focusField(p) {
-  const section = SECTION_OF[p[0]];
+  let section = SECTION_OF[p[0]]; const tp = p[0] === 'texts' && PT.find(x => x.items.some(i => i.k === p[1]));
+  if (tp) { section = cur === 'work' && tp.id === 'work' ? 'work' : 'ptexts'; TP.page = tp.id; }
   OPEN.clear();
   for (let i = 1; i < p.length; i++) if (Array.isArray(get(C, p.slice(0, i))) && i < p.length - 1) OPEN.add(JSON.stringify(p.slice(0, i + 1)));
   if (section === 'pages') { PG.page = p[1]; PG.sel = p[3]; }

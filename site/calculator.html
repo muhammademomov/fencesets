@@ -18,25 +18,25 @@
  <p class="mute" style="margin:8px 0 28px" id="cIntro"></p>
  <div class="calc">
   <div class="card pad">
-   <h3>1. Who is it for?</h3><div class="seg" id="mode" style="margin:12px 0 8px"></div><p class="small mute" id="modeNote" style="margin-bottom:24px"></p>
-   <h3>2. Fence style</h3><select id="style" style="margin:12px 0 24px" aria-label="Fence style"></select>
-   <h3>3. Height</h3><div class="seg" id="hSel" style="margin:12px 0 24px"></div>
-   <h3>4. Board color: <span id="cName" class="mute" style="font-weight:600"></span></h3><div id="cSel" style="margin:12px 0 8px"></div>
+   <h3 data-t="calculator.1">1. Who is it for?</h3><div class="seg" id="mode" style="margin:12px 0 8px"></div><p class="small mute" id="modeNote" style="margin-bottom:24px"></p>
+   <h3 data-t="calculator.2">2. Fence style</h3><select id="style" style="margin:12px 0 24px" aria-label="Fence style"></select>
+   <h3 data-t="calculator.3">3. Height</h3><div class="seg" id="hSel" style="margin:12px 0 24px"></div>
+   <h3><span data-t="calculator.4">4. Board color:</span> <span id="cName" class="mute" style="font-weight:600"></span></h3><div id="cSel" style="margin:12px 0 8px"></div>
    <p class="small mute" style="margin-bottom:24px" id="cNote"></p>
-   <h3>5. Fence length</h3><p class="small mute" style="margin:4px 0 12px">One total length, or each side separately. Do not count gate openings.</p>
+   <h3 data-t="calculator.5">5. Fence length</h3><p data-t="calculator.6" class="small mute" style="margin:4px 0 12px">One total length, or each side separately. Do not count gate openings.</p>
    <div id="sides"></div>
-   <button type="button" class="btn sm ghost" id="addSide">+ Add a side</button>
+   <button type="button" class="btn sm ghost" id="addSide" data-t="calculator.7">+ Add a side</button>
    <p class="err" id="lenErr" role="alert" style="margin-top:8px"></p>
-   <h3 style="margin:20px 0 12px">6. Gates <span class="small mute" style="font-weight:500">(optional)</span></h3><div class="qg" id="gates"></div>
-   <h3 style="margin:24px 0 12px">7. 90° corners <span class="small mute" style="font-weight:500">(optional)</span></h3>
+   <h3 style="margin:20px 0 12px"><span data-t="calculator.8">6. Gates</span> <span data-t="calculator.9" class="small mute" style="font-weight:500">(optional)</span></h3><div class="qg" id="gates"></div>
+   <h3 style="margin:24px 0 12px"><span data-t="calculator.10">7. 90° corners</span> <span data-t="calculator.11" class="small mute" style="font-weight:500">(optional)</span></h3>
    <div class="qty"><button type="button" data-k="-1" aria-label="Fewer corners">−</button><input id="corners" type="number" min="0" max="99" step="1" inputmode="numeric" value="0" aria-label="Number of 90 degree corners"><button type="button" data-k="1" aria-label="More corners">+</button></div>
-   <h3 style="margin:24px 0 12px">8. ZIP code</h3><input id="zip" style="max-width:200px" inputmode="numeric" autocomplete="postal-code" maxlength="5" placeholder="e.g. 40299" aria-label="ZIP code of the property">
+   <h3 data-t="calculator.12" style="margin:24px 0 12px">8. ZIP code</h3><input id="zip" style="max-width:200px" inputmode="numeric" autocomplete="postal-code" maxlength="5" placeholder="e.g. 40299" aria-label="ZIP code of the property">
    <p class="small mute" id="zipNote" role="status" style="margin-top:8px"></p>
   </div>
   <aside class="card pad sumbox" aria-live="polite">
-   <h3>Your estimate</h3>
+   <h3 data-t="calculator.13">Your estimate</h3>
    <div id="sum" style="margin-top:12px"></div>
-   <button class="btn block" id="toQuote" style="margin-top:16px" disabled>Send this list for a quote</button>
+   <button class="btn block" id="toQuote" style="margin-top:16px" disabled data-t="calculator.14">Send this list for a quote</button>
    <div id="tips"></div>
   </aside>
  </div>
