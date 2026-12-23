@@ -138,6 +138,10 @@ const CONTENT = {
      {
       "label": "Fence Louisville, KY",
       "href": "fence-louisville-ky.html"
+     },
+     {
+      "label": "Fence Delivery by State",
+      "href": "fence-delivery-by-state.html"
      }
     ]
    }

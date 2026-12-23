@@ -12,7 +12,7 @@ const jsonLd = o => `<script type="application/ld+json">${JSON.stringify(o).repl
 // A phone such as (111) 111-1111 is a stand-in, not a number: it is not given to search engines.
 export const realPhone = p => { const d = String(p || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); return /^[2-9]\d{2}[2-9]\d{6}$/.test(d) && !/^(\d)\1+$/.test(d) ? `+1-${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : ''; };
 
-export const PUBLIC_PAGES = ['index.html', 'diy.html', 'shop.html', 'product.html', 'gates.html', 'guide.html', 'composite-fence-cost.html', 'composite-vs-vinyl-fence.html', 'fence-louisville-ky.html', 'fence-faq.html', 'calculator.html', 'contractors.html', 'work.html', 'support.html', 'quote.html'];
+export const PUBLIC_PAGES = ['index.html', 'diy.html', 'shop.html', 'product.html', 'gates.html', 'guide.html', 'composite-fence-cost.html', 'composite-vs-vinyl-fence.html', 'fence-louisville-ky.html', 'fence-delivery-by-state.html', 'fence-faq.html', 'calculator.html', 'contractors.html', 'work.html', 'support.html', 'quote.html'];
 const PAGE_OF = { 'index.html': 'home', 'diy.html': 'diy', 'contractors.html': 'contractors', 'support.html': 'support' };
 
 /* Which page is asked for: only known styles, heights and categories count, everything else in the address is ignored. */
@@ -92,7 +92,7 @@ function structuredData(key, { base, content, catalog, retail }, title, descript
 /* The pages with fixed layout and every text on them that the admin panel can change. The texts are marked in the HTML with data-t="page.number":
    the number is the name of the owner's own version, so never renumber or reuse it; a new text gets the next free number. */
 export const TEXT_PAGES = [['work', 'Our Work'], ['shop', 'All Fence Kits'], ['gates', 'Fence Gates'], ['calculator', 'Fence Calculator'], ['quote', 'Get a Quote'], ['fence-faq', 'Fence FAQ'], ['guide', 'Buying Guide'],
-  ['composite-fence-cost', 'Composite Fence Cost'], ['composite-vs-vinyl-fence', 'Composite vs. Vinyl'], ['fence-louisville-ky', 'Fence Louisville, KY']];
+  ['composite-fence-cost', 'Composite Fence Cost'], ['composite-vs-vinyl-fence', 'Composite vs. Vinyl'], ['fence-louisville-ky', 'Fence Louisville, KY'], ['fence-delivery-by-state', 'Fence Delivery by State']];
 export function pageTexts(site, standard = {}) {
   const md = h => unesc(h.replace(/<b>(.*?)<\/b>/g, '**$1**').replace(/<a [^>]*?href="([^"]*)"[^>]*>(.*?)<\/a>/g, '[$2]($1)').replace(/<[^>]+>/g, '')).trim();
   return TEXT_PAGES.map(([id, name]) => {
@@ -164,6 +164,7 @@ ${catalog.gates.kits.map(g => `- ${link(g.name, 'gates.html#' + g.id)}: ${g.size
 - ${link('Composite fence cost per foot', 'composite-fence-cost.html')}: price per linear foot by height and style, totals for 50 to 200 ft
 - ${link('Composite vs. vinyl fence', 'composite-vs-vinyl-fence.html')}: look, strength, upkeep, repair and cost
 - ${link('Fence kits in Louisville, KY', 'fence-louisville-ky.html')}: local supplier in Jeffersontown, Kentucky, free delivery within 100 miles
+- ${link('Fence delivery by state', 'fence-delivery-by-state.html')}: delivery to all 50 states, distances to large cities and local tips for every state
 - ${link('Fence FAQ', 'fence-faq.html')}: cost, privacy, DIY installation, posts, composite panels, gates and delivery
 - ${link('Fence calculator', 'calculator.html')}: how many 6 ft sections a fence needs
 - ${link('DIY', 'diy.html')} and ${link('installation and support', 'support.html')}

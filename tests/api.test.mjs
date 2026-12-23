@@ -519,6 +519,12 @@ test('texts of the fixed pages: listed for the admin, changed, hidden and restor
   assert.equal((await a('/api/admin/content')).data.pageTexts[0].items[0].text, 'Our Work', 'the original stays known');
   const r = (await a('/api/admin/content')).data.state.texts.rev; await a('/api/admin/content/texts', { method: 'PUT', body: { value: content.texts, rev: r } }); await publish(a); assert.match(await page('/work.html'), />Our Work<\/h1>/);
 });
+test('page with all states: every state once, in the sitemap, the footer and llms.txt', async () => {
+  const get = async p => (await fetch(base + p)).text(), h = await get('/fence-delivery-by-state.html');
+  const names = [...h.matchAll(/<h3[^>]*>([^<]+) fence kits<\/h3>/g)].map(m => m[1]); assert.equal(names.length, 51); assert.equal(new Set(names).size, 51);
+  const ids = [...h.matchAll(/<div class="card pad" id="([a-z-]+)">/g)].map(m => m[1]); for (const id of ids) assert.ok(h.includes(`<a href="#${id}">`), id);
+  assert.ok(ids.includes('texas')); for (const p of ['/sitemap.xml', '/llms.txt', '/']) assert.match(await get(p), /fence-delivery-by-state\.html/, p);
+});
 test('FenceSets stands on its own: no other company on the site, also in texts saved earlier', async () => {
   const { db } = await import('../server/server.mjs'), { DEFAULT_CONTENT } = await import('../server/server.mjs'), a = await login();
   const site = { ...structuredClone(DEFAULT_CONTENT.site), footerLegal: 'FenceSets · a brand of United Source Group LLC' }, pages = structuredClone(DEFAULT_CONTENT.pages);
