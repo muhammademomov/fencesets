@@ -1,7 +1,7 @@
 /* Shared: header, footer, API, prices, content helpers. Requires catalog.js, content.js, data.js. */
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-function track(event, data = {}) { (window.dataLayer = window.dataLayer || []).push({ event, ...data }); }
+function track(event, data = {}) { (window.dataLayer = window.dataLayer || []).push({ event, ...data }); if (window.gtag) { gtag('event', event, data); if (event === 'quote_request') gtag('event', 'generate_lead'); } }
 
 function toast(msg, link) {
   let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }

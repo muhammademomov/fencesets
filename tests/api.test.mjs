@@ -12,6 +12,7 @@ const geoAsked = [], geo = (await import('node:http')).createServer((q, r) => {
   const a = new URL(q.url, 'http://x').searchParams.get('address'); geoAsked.push(a); const at = /Near/.test(a) ? [38.2543, -85.7604] : /Far/.test(a) ? [39.7672, -86.1618] : null;
   r.end(JSON.stringify({ result: { addressMatches: at ? [{ coordinates: { y: at[0], x: at[1] }, addressComponents: { zip: a.slice(-5) } }] : [] } }));
 }); await new Promise(r => geo.listen(0, '127.0.0.1', r)); process.env.GEOCODER_URL = `http://127.0.0.1:${geo.address().port}/`; after(() => geo.close());
+const G = await import('./google-mock.mjs'); await new Promise(r => G.google.listen(0, '127.0.0.1', r)); process.env.GOOGLE_TEST_URL = `http://127.0.0.1:${G.google.address().port}/`; after(() => G.google.close());
 const { server, db, priceRow } = await import('../server/server.mjs'), { newCodes } = await import('../server/codes.mjs');
 const cat = JSON.parse(newCodes(readFileSync(new URL('../catalog/catalog.json', import.meta.url), 'utf8')));
 // Prices are read from the private catalog file so none are written in this public repo.
@@ -555,4 +556,23 @@ test('older product codes, photo addresses, prices and Google titles saved earli
     if (title) { assert.ok(title.length <= 72, `${u}: title ${title.length}`); assert.ok(d.length <= 175, `${u}: description ${d.length}`); }
   }
   for (const m of map.matchAll(/<image:loc>https:\/\/www\.fencesets\.com([^<]+)/g)) assert.equal((await get(m[1], { method: 'HEAD' })).status, 200, m[1]);
+});
+
+test('statistics: the counter goes on public pages only; the key is never sent back; reports, index check and errors', async () => {
+  const a = await login(), page = async p => (await fetch(base + p)).text();
+  assert.equal((await client()('/api/admin/stats')).status, 401); assert.equal((await client()('/api/admin/stats/report')).status, 401);
+  assert.ok(!(await page('/index.html')).includes('googletagmanager'));
+  const put = body => a('/api/admin/stats', { method: 'PUT', body });
+  assert.equal((await put({ ga_id: 'G-1"><script>' })).status, 400); assert.equal((await put({ ga_id: '', ga_property: 'abc' })).status, 400); assert.equal((await put({ key: '{"type":"other"}' })).status, 400);
+  assert.equal((await a('/api/admin/stats/report')).data.ga.error, 'no-key');
+  let r = await put({ ga_id: 'g-test12345', ga_property: '123456789', key: G.keyFile }); assert.equal(r.status, 200);
+  assert.deepEqual(r.data, { ga_id: 'G-TEST12345', ga_property: '123456789', account: 'stats@fence-test.iam.gserviceaccount.com' });
+  assert.ok(!JSON.stringify((await a('/api/admin/stats')).data).includes('PRIVATE')); assert.equal((await fetch(base + '/google-key.json')).status, 404);
+  for (const p of ['/index.html', '/quote.html', '/product.html?style=liberty-privacy']) assert.ok((await page(p)).includes("gtag('config','G-TEST12345'"), p);
+  for (const p of ['/admin.html', '/invoice.html', '/account.html']) assert.ok(!(await page(p)).includes('googletagmanager'), p);
+  r = (await a('/api/admin/stats/report?days=7')).data; assert.deepEqual(r.ga.now, [412, 530, 1890]); assert.deepEqual(r.ga.events[0], ['quote_request', 9]); assert.deepEqual(r.ga.events[1], ['contractor_apply', 0]);
+  assert.deepEqual(r.search.now, [38, 2100, 18.4]); assert.deepEqual(r.search.pages[0].slice(0, 2), ['/shop.html', 20]); assert.equal(r.search.sitemap[0].errors, 0);
+  r = (await a('/api/admin/stats/index')).data; assert.ok(r.pages.length > 25); assert.deepEqual(r.pages[0].slice(0, 2), ['/', true]); assert.equal(r.pages.find(x => x[0].includes('product'))[1], false);
+  G.state.deny = '/ga'; r = (await a('/api/admin/stats/report?days=90')).data; assert.equal(r.ga.error, 'no-access'); assert.equal(r.search.now[0], 38); G.state.deny = '';
+  r = await put({ ga_id: '', ga_property: '', key: null }); assert.equal(r.data.account, ''); assert.ok(!(await page('/index.html')).includes('googletagmanager'));
 });

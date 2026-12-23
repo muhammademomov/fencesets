@@ -50,7 +50,7 @@ function bindLang() { $$('[data-lang]').forEach(b => b.onclick = () => { LANG = 
 
 /* ---------- shell ---------- */
 const NAV = [
-  ['Sales', CRM_NAV],
+  ['Sales', [...CRM_NAV, ['stats', 'Statistics']]],
   ['Website', [['pages', 'Pages'], ['products', 'Products'], ['prices', 'Prices'], ['work', 'Our Work'], ['faq', 'FAQ'], ['install', 'Installation'], ['calculator', 'Calculator'], ['settings', 'Site settings'], ['media', 'Media library']]],
   ['Account', [['team', 'Team'], ['history', 'History'], ['help', 'Help'], ['checks', 'Data checks']]],
 ];
@@ -514,6 +514,7 @@ function textTyped(p) { if (p[0] !== 'texts') return; const x = PT.flatMap(q => 
 /* ---------- sections ---------- */
 const PG = { page: 'home', sel: 0 };
 const SECTIONS = {
+  stats: STATS,
   /* ----- pages: block editor ----- */
   pages: {
     title: 'Pages', sub: 'Change texts, images and buttons, move blocks, hide or add them. The preview updates as you type.', preview: () => PAGES.find(x => x[0] === PG.page)[2], wide: true,

@@ -125,7 +125,7 @@ export function renderPublicPage(key, data) {
   return html.replace(tag, () => `<title>${esc(title)}</title>`).replace(meta, () => `<meta name="description" content="${esc(description)}">`).replace('</head>', () => head + '</head>');
 }
 
-const listed = catalog => [...PUBLIC_PAGES.filter(p => p !== 'product.html').map(p => p === 'index.html' ? '' : p),
+export const listed = catalog => [...PUBLIC_PAGES.filter(p => p !== 'product.html').map(p => p === 'index.html' ? '' : p),
   ...catalog.categories.filter(c => catalog.styles.some(s => s.category === c.id)).map(c => 'shop.html?cat=' + c.id), ...catalog.styles.map(s => 'product.html?style=' + s.id)];
 export const sitemap = ({ base, catalog, content, day }) => {
   const photos = u => { // photos for Google Images

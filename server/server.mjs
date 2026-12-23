@@ -25,8 +25,9 @@ import { gunzipSync } from 'node:zlib';
 import { isDeepStrictEqual } from 'node:util';
 import { migratePages, pagesError, themeError } from './page-model.mjs';
 import { STATUSES, createCrm } from './crm.mjs';
+import { createStats, gaTag } from './stats.mjs';
 import { newCodes, oldCode, renewed } from './codes.mjs';
-import { PUBLIC_PAGES, pageKey, renderPublicPage, sitemap, robots, llms, pageTexts } from './seo.mjs';
+import { PUBLIC_PAGES, pageKey, renderPublicPage, sitemap, listed, robots, llms, pageTexts } from './seo.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = join(ROOT, 'site');
@@ -114,6 +115,8 @@ CREATE TABLE IF NOT EXISTS page_dates(url TEXT PRIMARY KEY, hash TEXT NOT NULL, 
 CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY, at TEXT NOT NULL, by TEXT, action TEXT NOT NULL, detail TEXT);`);
 const logActivity = (by, action, detail = '') => db.prepare('INSERT INTO activity(at,by,action,detail) VALUES(?,?,?,?)').run(new Date().toISOString(), by || null, action, String(detail).slice(0, 500));
 const CRM = createCrm(db, logActivity, { base: BASE, site: () => getKey('site') });
+const STATS = createStats({ keyFile: join(dirname(DB_PATH), 'google-key.json'), base: BASE, urls: () => listed(publicCatalog()).map((u, n) => ({ u, n })),
+  setting: k => db.prepare('SELECT value FROM crm_settings WHERE key=?').get(k)?.value || '', put: (k, v) => db.prepare('INSERT OR REPLACE INTO crm_settings(key,value) VALUES(?,?)').run(k, v) });
 
 // ---------- editable content ----------
 // Every key is stored whole; a missing key means "use the default from site/content.js / site/catalog.js".
@@ -715,6 +718,14 @@ async function api(req, res, url) {
       return send(res, 200, { prices: allPrices().map(r => ({ ...r, name: ITEMS.get(r.sku).name, kind: ITEMS.get(r.sku).kind })), flags: CATALOG.flags || [],
         priceList: { source: CATALOG_SOURCE, count: SOURCE_PRICE.size } });
     }
+    // ----- statistics: Google Analytics and Search Console -----
+    if (p === '/api/admin/stats' && m === 'GET') return send(res, 200, STATS.info());
+    if (p === '/api/admin/stats' && m === 'PUT') {
+      if (!isOwner(user)) return fail(res, 403, 'Only the owner can change this.');
+      const r = STATS.save(await body(req)); logActivity(user.email, 'stats.settings', r.ga_id); return send(res, 200, r);
+    }
+    if (p === '/api/admin/stats/report' && m === 'GET') return send(res, 200, await STATS.report([7, 28, 90].find(d => d === Number(url.searchParams.get('days'))) || 28));
+    if (p === '/api/admin/stats/index' && m === 'GET') return send(res, 200, await STATS.index());
     if (p === '/api/admin/price-list' && m === 'PUT') { // owner uploads the private price list file (catalog.json)
       if (!isOwner(user)) return fail(res, 403, 'Only the owner can upload the price list.');
       const b = await body(req, 3_000_000);
@@ -774,11 +785,11 @@ function sendText(req, res, type, text) {
   res.writeHead(200, { ...h, 'Content-Length': Buffer.byteLength(text) }); res.end(req.method === 'HEAD' ? undefined : text);
 }
 function drawnPage(page, q) {
-  const now = sha(generatedJs('content') + generatedJs('catalog') + JSON.stringify(retailPrices()));
+  const ga = STATS.info().ga_id, now = sha(generatedJs('content') + generatedJs('catalog') + JSON.stringify(retailPrices()) + ga);
   if (now !== drawnFor) { drawn.clear(); drawnFor = now; }
   const key = pageKey(page, q, publicCatalog()); if (!key) return null;
   const id = key.page + key.search;
-  if (!drawn.has(id)) drawn.set(id, renderPublicPage(key, publicData()));
+  if (!drawn.has(id)) drawn.set(id, renderPublicPage(key, publicData()).replace('</head>', () => gaTag(ga) + '</head>'));
   return drawn.get(id);
 }
 function servePublicPage(req, res, page, q) { const html = drawnPage(page, q); if (html) sendText(req, res, TYPES['.html'], html); return !!html; }
