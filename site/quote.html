@@ -241,7 +241,7 @@ $('#req').onsubmit=async e=>{e.preventDefault();const er=$('#rErr');er.textConte
   $('#done').innerHTML=`<div class="card pad" style="max-width:720px"><div class="eyebrow">Request received</div><h1 style="font-size:clamp(32px,4vw,46px)">Thank you, ${esc(c.first_name)}!</h1>
    <p class="mute" style="margin-top:12px">Your request number is <b>${esc(r.ref)}</b>. We will call you at <b>${esc(c.phone)}</b> or write to <b>${esc(c.email)}</b> within 1 business day. ${md(T('quote.thanks'),true)}</p>
    ${ls.length?`<div style="margin-top:16px">${ls.map(l=>`<div class="row"><span>${l.qty} × ${esc(l.name)}${l.color?' · '+esc(l.color):''}</span><span>${PRC(l.sku)?usd(PRC(l.sku).value*l.qty):''}</span></div>`).join('')}${total()!=null?`<div class="row total"><span>Estimate</span><span>≈ ${usd(total())}</span></div>`:''}</div>`:''}
-   <div class="cta"><a class="btn ghost" href="index.html">Back to Home</a> <a class="btn ghost" href="work.html">See our work</a></div></div>`;
+   <div class="cta"><a class="btn ghost" href="./">Back to Home</a> <a class="btn ghost" href="work.html">See our work</a></div></div>`;
   scrollTo(0,0);
  }catch(x){er.innerHTML=x.status===400?esc(x.message):`We could not send your request online. Please call <a href="tel:${CONFIG.tel}">${CONFIG.phone}</a> or email <a href="mailto:${CONFIG.email}">${CONFIG.email}</a>.`}
  finally{if(btn.isConnected){btn.disabled=false;btn.textContent='Get my quote'}}

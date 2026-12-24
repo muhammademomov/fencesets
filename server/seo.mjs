@@ -110,7 +110,7 @@ function structuredData(key, { base, content, catalog, retail, uploadDay = () =>
   if (key.page === 'work.html') for (const w of content.site.work || []) if (!w.hidden && w.video && w.poster && w.title) video(w.video, w.poster, w.title, `${w.title}. Composite fence installation video by ${S.brandName}.`);
   const I = content.install || {};
   if (I.video && I.poster && /<div class="vid"[^>]*><video/.test(html)) video(I.video, I.poster, 'How to install a composite fence', plain(`Installation video of a ${S.brandName} composite fence kit. ${(I.steps || []).map((s, i) => `${i + 1}. ${s.text}`).join(' ')}`).slice(0, 900));
-  if (GUIDES[key.page]) out.push({ '@type': 'Article', '@id': url + '#article', headline: unesc((html.match(/<h1\b[^>]*>(.*?)<\/h1>/s) || ['', title])[1].replace(/<[^>]+>/g, '')).trim(), description, ...(image ? { image } : {}), datePublished: GUIDES[key.page], dateModified: DAY, inLanguage: 'en-US',
+  if (GUIDES[key.page]) out.push({ '@type': 'Article', '@id': url + '#article', headline: unesc((html.match(/<h1\b[^>]*>(.*?)<\/h1>/s) || ['', title])[1].replace(/<[^>]+>/g, '')).trim(), description, ...(image ? { image } : {}), datePublished: GUIDES[key.page] + 'T00:00:00-05:00', dateModified: DAY + 'T00:00:00-05:00', inLanguage: 'en-US',
     author: { '@type': 'Organization', name: S.brandName, url: base }, publisher: org, mainEntityOfPage: { '@id': url + '#webpage' } });
   if (key.page === 'gates.html') out.push({ '@type': 'ItemList', name: 'Fence gate kits and prices', itemListElement: catalog.gates.kits.map(g => [g, g.options.map(o => Number(retail[o.sku])).filter(p => p > 0)]).filter(([, p]) => p.length).map(([g, p], i) => ({ '@type': 'ListItem', position: i + 1,
     item: { '@type': 'Product', name: `${g.name} Kit`, description: plain(`${g.size}. ${g.use}`), url: abs('gates.html#' + g.id), image: abs(g.photo), brand: { '@type': 'Brand', name: S.brandName }, material: 'Matte black aluminum frame',
@@ -171,7 +171,7 @@ export const robots = ({ base }) => `# Search engines and AI assistants are welc
 
 /* llms.txt: the site in plain text for AI assistants. */
 export function llms({ base, content, catalog, retail }) {
-  const S = content.site, phone = realPhone(S.phone), usd = n => '$' + Number(n).toFixed(2), link = (t, u) => `[${t}](${base}${u})`;
+  const S = content.site, phone = realPhone(S.phone), usd = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), link = (t, u) => `[${t}](${base}${u})`;
   const styles = catalog.styles.map(s => {
     const p = s.variants.filter(v => retail[v.sku] != null).map(v => `${v.height} ft tall ${usd(retail[v.sku])}`), c = catalog.categories.find(c => c.id === s.category);
     return `- ${link(`${s.name} Fence Kit`, 'product.html?style=' + s.id)}: ${c ? c.name + '. ' : ''}${plain(s.description)}${p.length ? ` Price per 6 ft wide section: ${p.join(', ')}.` : ''}`;

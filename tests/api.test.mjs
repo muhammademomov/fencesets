@@ -632,7 +632,8 @@ test('search data: contacts, returns, gates, guides, installation video, own pho
   const biz = has(graph(await get('/')), 'LocalBusiness'); assert.ok(biz.geo.latitude && biz.contactPoint.email); assert.match(biz.priceRange, /^\$\d+\.\d\d - \$\d+/); assert.match(biz.hasMerchantReturnPolicy.merchantReturnLink, /support\.html/);
   const gates = has(graph(await get('/gates.html')), 'ItemList').itemListElement; assert.ok(gates.length >= 3); for (const { item } of gates) assert.ok(Number(item.offers.lowPrice) > 0 && item.image);
   assert.equal(has(graph(await get('/')), 'ItemList').itemListElement.length, cat.styles.length);
-  const guide = has(graph(await get('/guide.html')), 'Article'); assert.ok(guide.headline && guide.datePublished <= guide.dateModified);
+  const guide = has(graph(await get('/guide.html')), 'Article'); assert.ok(guide.headline && guide.datePublished <= guide.dateModified); for (const d of [guide.datePublished, guide.dateModified]) assert.match(d, /^\d{4}-\d\d-\d\dT00:00:00-05:00$/);
+  const foot = (await get('/composite-fence-cost.html')).match(/costs (\$[\d.]+ to \$[\d.]+) per linear foot/)[1]; assert.ok((await get('/llms.txt')).includes(`6 ft tall: ${foot}, materials only`), 'the summary for AI has the same price as the page');
   for (const p of ['/support.html', '/diy.html']) assert.equal(has(graph(await get(p)), 'VideoObject').duration, 'PT60S', p);
   assert.notEqual((await get('/fence-kits-ohio.html')).match(/og:image" content="([^"]+)/)[1], (await get('/')).match(/og:image" content="([^"]+)/)[1]);
 });
