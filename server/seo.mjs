@@ -14,7 +14,7 @@ export const realPhone = p => { const d = String(p || '').replace(/\D/g, '').rep
 
 /* States with a page of their own: fence-kits-<id>.html */
 export const STATE_PAGES = [['new-york', 'New York'], ['washington', 'Washington'], ['alabama', 'Alabama'], ['virginia', 'Virginia'], ['florida', 'Florida'], ['indiana', 'Indiana'], ['ohio', 'Ohio'], ['tennessee', 'Tennessee'], ['texas', 'Texas'], ['north-carolina', 'North Carolina']].map(([id, name]) => ({ page: `fence-kits-${id}.html`, name }));
-export const PUBLIC_PAGES = ['index.html', 'diy.html', 'shop.html', 'product.html', 'gates.html', 'guide.html', 'composite-fence-cost.html', 'composite-vs-vinyl-fence.html', 'fence-louisville-ky.html', 'fence-delivery-by-state.html', ...STATE_PAGES.map(s => s.page), 'fence-faq.html', 'calculator.html', 'contractors.html', 'work.html', 'support.html', 'quote.html'];
+export const PUBLIC_PAGES = ['index.html', 'diy.html', 'shop.html', 'product.html', 'gates.html', 'guide.html', 'composite-fence-cost.html', 'composite-vs-vinyl-fence.html', 'fence-louisville-ky.html', 'fence-delivery-by-state.html', ...STATE_PAGES.map(s => s.page), 'fence-faq.html', 'calculator.html', 'contractors.html', 'work.html', 'support.html', 'quote.html', 'privacy.html'];
 const PAGE_OF = { 'index.html': 'home', 'diy.html': 'diy', 'contractors.html': 'contractors', 'support.html': 'support' };
 
 /* Which page is asked for: only known styles, heights and categories count, everything else in the address is ignored. */
@@ -101,7 +101,7 @@ function structuredData(key, { base, content, catalog, retail }, title, descript
 /* The pages with fixed layout and every text on them that the admin panel can change. The texts are marked in the HTML with data-t="page.number":
    the number is the name of the owner's own version, so never renumber or reuse it; a new text gets the next free number. */
 export const TEXT_PAGES = [['work', 'Our Work'], ['shop', 'All Fence Kits'], ['gates', 'Fence Gates'], ['calculator', 'Fence Calculator'], ['quote', 'Get a Quote'], ['fence-faq', 'Fence FAQ'], ['guide', 'Buying Guide'],
-  ['composite-fence-cost', 'Composite Fence Cost'], ['composite-vs-vinyl-fence', 'Composite vs. Vinyl'], ['fence-louisville-ky', 'Fence Louisville, KY'], ['fence-delivery-by-state', 'Fence Delivery by State'], ...STATE_PAGES.map(s => [s.page.slice(0, -5), 'Fence Kits: ' + s.name])];
+  ['composite-fence-cost', 'Composite Fence Cost'], ['composite-vs-vinyl-fence', 'Composite vs. Vinyl'], ['fence-louisville-ky', 'Fence Louisville, KY'], ['fence-delivery-by-state', 'Fence Delivery by State'], ...STATE_PAGES.map(s => [s.page.slice(0, -5), 'Fence Kits: ' + s.name]), ['privacy', 'Privacy Policy']];
 export function pageTexts(site, standard = {}) {
   const md = h => unesc(h.replace(/<b>(.*?)<\/b>/g, '**$1**').replace(/<a [^>]*?href="([^"]*)"[^>]*>(.*?)<\/a>/g, '[$2]($1)').replace(/<[^>]+>/g, '')).trim();
   return TEXT_PAGES.map(([id, name]) => {

@@ -202,7 +202,7 @@ function renderChrome(active) {
   <div>${LOGO}<p class="mute small" style="margin-top:12px">${md(S.footerAbout, true)}</p>
    <p class="small" style="margin-top:12px"><a href="tel:${CONFIG.tel}">${esc(CONFIG.phone)}</a><br><a href="mailto:${esc(CONFIG.email)}">${esc(CONFIG.email)}</a></p></div>
   ${(S.footerColumns || []).map(col => `<div><h4>${esc(col.title)}</h4>${(col.links || []).map(l => `<a href="${href(l.href)}"${/\.pdf$/i.test(l.href) ? ' target="_blank" rel="noopener"' : ''}>${esc(l.label)}</a>`).join('')}</div>`).join('')}
- </div><div class="wrap fbot small mute">© ${new Date().getFullYear()} ${esc(S.footerLegal)} · ${esc(CONFIG.address)}</div>`;
+ </div><div class="wrap fbot small mute">© ${new Date().getFullYear()} ${esc(S.footerLegal)} · ${esc(CONFIG.address)} · <a href="privacy.html">Privacy Policy</a></div>`;
   // Texts of the fixed pages (work, shop, guide, quote...): <el data-t="key">. No own text = the one in the HTML; an emptied text is not shown.
   $$('[data-t]').forEach(el => { const v = (CONTENT.texts || {})[el.dataset.t]; if (v == null) return; el.innerHTML = textHtml(v); (el.tagName === 'SUMMARY' ? el.parentElement : el).hidden = !v; });
   // In the admin preview these pages follow the draft too (pages built from blocks do it in blocks.js).
