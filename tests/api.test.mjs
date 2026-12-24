@@ -24,10 +24,10 @@ after(() => server.close());
 function client() {
   let cookie = '';
   return async (path, opts = {}) => {
-    const r = await fetch(base + path, { method: opts.method || 'GET', headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
+    const r = await fetch(base + path, { method: opts.method || 'GET', redirect: opts.redirect || 'follow', headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
       body: opts.body ? JSON.stringify(opts.body) : undefined });
     const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
-    return { status: r.status, data: await r.json().catch(() => null) };
+    return { status: r.status, headers: r.headers, data: await r.json().catch(() => null) };
   };
 }
 const customer = { first_name: 'Test', last_name: 'Buyer', email: 'buyer@test.local', phone: '502-555-0100' };
@@ -566,15 +566,40 @@ test('statistics: the counter goes on public pages only; the key is never sent b
   assert.equal((await put({ ga_id: 'G-1"><script>' })).status, 400); assert.equal((await put({ ga_id: '', ga_property: 'abc' })).status, 400); assert.equal((await put({ key: '{"type":"other"}' })).status, 400);
   assert.equal((await a('/api/admin/stats/report')).data.ga.error, 'no-key');
   let r = await put({ ga_id: 'g-test12345', ga_property: '123456789', key: G.keyFile }); assert.equal(r.status, 200);
-  assert.deepEqual(r.data, { ga_id: 'G-TEST12345', ga_property: '123456789', account: 'stats@fence-test.iam.gserviceaccount.com' });
+  assert.deepEqual(r.data, { ga_id: 'G-TEST12345', ga_property: '123456789', account: 'stats@fence-test.iam.gserviceaccount.com', client_id: '', connected: false, back: r.data.back }); assert.ok(r.data.back.endsWith('/api/admin/stats/google'));
   assert.ok(!JSON.stringify((await a('/api/admin/stats')).data).includes('PRIVATE')); assert.equal((await fetch(base + '/google-key.json')).status, 404);
   for (const p of ['/index.html', '/quote.html', '/product.html?style=liberty-privacy']) assert.ok((await page(p)).includes("gtag('config','G-TEST12345'"), p);
   for (const p of ['/admin.html', '/invoice.html', '/account.html']) assert.ok(!(await page(p)).includes('googletagmanager'), p);
-  r = (await a('/api/admin/stats/report?days=7')).data; assert.deepEqual(r.ga.now, [412, 530, 1890]); assert.deepEqual(r.ga.events[0], ['quote_request', 9]); assert.deepEqual(r.ga.events[1], ['contractor_apply', 0]);
+  r = (await a('/api/admin/stats/report?days=7')).data; assert.deepEqual(r.ga.now, [412, 530, 1890, 350, 95.4]); assert.deepEqual(r.ga.events[0], ['quote_request', 9]); assert.deepEqual(r.ga.events[1], ['contractor_apply', 0]);
+  assert.equal(r.ga.live, 3); assert.deepEqual(r.ga.devices, [['mobile', 371], ['desktop', 143], ['tablet', 16]]); assert.equal(r.ga.systems[0][0], 'iOS'); assert.equal(r.ga.browsers.length, 2); assert.equal(r.ga.sources[2][0], 'chatgpt.com'); assert.equal(r.ga.cities[0][0], 'Louisville');
+  assert.deepEqual(r.ga.products, [['Liberty Privacy', 42], ['Heritage Privacy', 21]]); // the same fence in different colors is one line; unknown ones are left out
+  assert.equal(r.ga.days.length, 7); assert.deepEqual(r.ga.days.map(d => d[1]), [0, 0, 0, 0, 14, 0, 5]); assert.equal(r.ga.days[6][0], new Date().toISOString().slice(0, 10));
+  assert.deepEqual(r.search.queries.map(x => x[0]), ['composite fence kits <b>', 'fence near me']); assert.deepEqual(r.search.devices[0], ['MOBILE', 30, 1500, 17]);
   assert.deepEqual(r.search.now, [38, 2100, 18.4]); assert.deepEqual(r.search.pages[0].slice(0, 2), ['/shop.html', 20]); assert.equal(r.search.sitemap[0].errors, 0);
   r = (await a('/api/admin/stats/index')).data; assert.ok(r.pages.length > 25); assert.deepEqual(r.pages[0].slice(0, 2), ['/', true]); assert.equal(r.pages.find(x => x[0].includes('product'))[1], false);
   G.state.deny = '/ga'; r = (await a('/api/admin/stats/report?days=90')).data; assert.equal(r.ga.error, 'no-access'); assert.equal(r.search.now[0], 38); G.state.deny = '';
   r = await put({ ga_id: '', ga_property: '', key: null }); assert.equal(r.data.account, ''); assert.ok(!(await page('/index.html')).includes('googletagmanager'));
+});
+
+test('statistics: the owner connects Google by signing in there; only the owner, only once per try, both permissions; nothing secret comes back', async () => {
+  const a = await login(), put = body => a('/api/admin/stats', { method: 'PUT', body: { ga_id: '', ga_property: '123456789', ...body } }), start = () => a('/api/admin/stats/google', { method: 'POST', body: {} });
+  const back = async q => (await a('/api/admin/stats/google?' + new URLSearchParams(q), { redirect: 'manual' })).headers.get('location');
+  assert.equal((await client()('/api/admin/stats/google?code=CODE&state=x')).status, 401); assert.equal((await start()).status, 400);
+  assert.equal((await put({ client_id: 'abc' })).status, 400); assert.equal((await put({ client_id: G.CLIENT.client_id })).status, 400);
+  let r = await put(G.CLIENT); assert.equal(r.data.client_id, G.CLIENT.client_id); assert.equal(r.data.connected, false); assert.ok(!JSON.stringify(r.data).includes(G.CLIENT.client_secret));
+  const go = async () => { const u = new URL((await start()).data.url); assert.equal(u.searchParams.get('access_type'), 'offline'); assert.ok(!/auth\/(analytics|webmasters)( |$)/.test(u.searchParams.get('scope'))); assert.equal(u.searchParams.get('redirect_uri'), r.data.back); return u.searchParams.get('state'); };
+  assert.equal(await back({ code: 'CODE', state: 'other' }), '/admin.html?google=late#stats');
+  assert.equal(await back({ error: 'access_denied', state: await go() }), '/admin.html?google=cancelled#stats');
+  const all = G.state.scope; G.state.scope = all.split(' ')[0]; assert.equal(await back({ code: 'CODE', state: await go() }), '/admin.html?google=boxes#stats'); G.state.scope = all;
+  assert.equal((await a('/api/admin/stats/report')).data.ga.error, 'no-key');
+  const state = await go(); assert.equal(await back({ code: 'CODE', state }), '/admin.html?google=ok#stats'); assert.equal(G.state.form.redirect_uri, r.data.back);
+  assert.equal(await back({ code: 'CODE', state }), '/admin.html?google=late#stats'); // the same way back does not work twice
+  r = await a('/api/admin/stats'); assert.equal(r.data.connected, true); assert.ok(!/KEEP|client-word/.test(JSON.stringify(r.data)));
+  r = (await a('/api/admin/stats/report')).data; assert.equal(r.ga.now[0], 412); assert.equal(r.search.now[0], 38); assert.equal(r.ga.days.length, 28);
+  assert.equal((await put({ client_id: G.CLIENT.client_id, client_secret: '' })).data.connected, true); // saving the other fields keeps the connection
+  G.state.revoked = true; assert.equal((await a('/api/admin/stats/report')).data.ga.error, 'ended'); G.state.revoked = false; // taken back at Google
+  r = await put({ disconnect: true }); assert.equal(r.data.connected, false); assert.equal(r.data.client_id, G.CLIENT.client_id); assert.equal((await a('/api/admin/stats/report')).data.search.error, 'no-key');
+  await put({ ga_property: '' });
 });
 
 test('search data: business address, questions of the home page, prices of the Louisville page', async () => {

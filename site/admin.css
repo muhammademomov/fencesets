@@ -286,6 +286,11 @@ input.bad{border-color:#b42318!important}
 @media(max-width:1280px){.tx{grid-template-columns:210px minmax(0,1fr)}.tx-p{grid-column:2}}@media(max-width:760px){.tx{grid-template-columns:minmax(0,1fr)}.tx-p{grid-column:1}}
 
 /* statistics */
-.st-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.st-t{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:2px}.st-t span,.st-t small{color:var(--mute);font-size:13px}.st-t b{font-size:26px;line-height:1.2}.st-t .up{color:var(--green,#2f6b4f)}.st-t .down{color:#a33}
+.st-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.st-t{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:2px}.st-t span,.st-t small{color:var(--mute);font-size:13px}.st-t b{font-size:26px;line-height:1.2}.st-t .up{color:var(--green,#2f6b4f)}.st-t .down{color:#a33}
 .st-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:4px 24px}.panel h4{margin:18px 0 8px;font-size:15px}.st-2>div{min-width:0}
 .st-2 .tbl th.ta-r,.panel .tbl th.ta-r{text-align:right}
+.st-l td{font-variant-numeric:tabular-nums;vertical-align:top}.st-l td:first-child{width:100%;overflow-wrap:anywhere}.st-l i{display:block;height:6px;margin-top:5px;min-width:2px;background:var(--acc);border-radius:0 4px 4px 0}
+.st-c{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 8px;margin-top:14px;font-size:12.5px;color:var(--mute)}.st-y{position:relative;min-width:28px}.st-y span{position:absolute;right:0;transform:translateY(50%);font-variant-numeric:tabular-nums}.st-x{grid-column:2;display:flex;justify-content:space-between}
+.st-p{position:relative;height:180px;display:flex;touch-action:pan-y}.st-p hr{position:absolute;left:0;right:0;margin:0;border:0;border-top:1px solid var(--line)}.st-p>div{flex:1;position:relative;display:flex;justify-content:center;align-items:flex-end;padding:0 1px;min-width:0}.st-p i{display:block;width:100%;max-width:24px;background:var(--acc);border-radius:4px 4px 0 0}.st-p .on i{background:var(--acc2)}
+.st-tip{position:absolute;top:-10px;margin:0;padding:6px 10px;background:var(--ink);color:#fff;border-radius:8px;white-space:nowrap;pointer-events:none;z-index:2}
+.st-n{margin-top:12px}.st-n summary{cursor:pointer;font-size:14px;color:var(--mute)}.st-w{opacity:.55}#stS>.row2,#stS>.qk{margin-top:12px}

@@ -115,7 +115,7 @@ CREATE TABLE IF NOT EXISTS page_dates(url TEXT PRIMARY KEY, hash TEXT NOT NULL, 
 CREATE TABLE IF NOT EXISTS activity(id INTEGER PRIMARY KEY, at TEXT NOT NULL, by TEXT, action TEXT NOT NULL, detail TEXT);`);
 const logActivity = (by, action, detail = '') => db.prepare('INSERT INTO activity(at,by,action,detail) VALUES(?,?,?,?)').run(new Date().toISOString(), by || null, action, String(detail).slice(0, 500));
 const CRM = createCrm(db, logActivity, { base: BASE, site: () => getKey('site') });
-const STATS = createStats({ keyFile: join(dirname(DB_PATH), 'google-key.json'), base: BASE, urls: () => listed(publicCatalog()).map((u, n) => ({ u, n })),
+const STATS = createStats({ keyFile: join(dirname(DB_PATH), 'google-key.json'), loginFile: join(dirname(DB_PATH), 'google-login.json'), base: BASE, names: () => Object.fromEntries(publicCatalog().styles.map(s => [s.id, s.name])), urls: () => listed(publicCatalog()).map((u, n) => ({ u, n })),
   setting: k => db.prepare('SELECT value FROM crm_settings WHERE key=?').get(k)?.value || '', put: (k, v) => db.prepare('INSERT OR REPLACE INTO crm_settings(key,value) VALUES(?,?)').run(k, v) });
 // The counter of www.fencesets.com, once and only on the live server (test copies are not counted). The owner can change or empty it in Admin → Statistics.
 if (process.env.RAILWAY_GIT_COMMIT_SHA) db.prepare("INSERT OR IGNORE INTO crm_settings(key,value) VALUES('ga_id','G-9T60CSNDNK'),('ga_property','571453276')").run();
@@ -725,6 +725,14 @@ async function api(req, res, url) {
     if (p === '/api/admin/stats' && m === 'PUT') {
       if (!isOwner(user)) return fail(res, 403, 'Only the owner can change this.');
       const r = STATS.save(await body(req)); logActivity(user.email, 'stats.settings', r.ga_id); return send(res, 200, r);
+    }
+    if (p === '/api/admin/stats/google') { // "Connect Google": the way there (POST) and the way back (GET, Google sends the owner's browser here)
+      if (!isOwner(user)) return fail(res, 403, 'Only the owner can change this.');
+      if (m === 'POST') return send(res, 200, { url: STATS.connect(user.id) });
+      if (m === 'GET') {
+        const r = await STATS.connected(user.id, url.searchParams); if (r === 'ok') logActivity(user.email, 'stats.connected');
+        res.writeHead(302, { Location: `/admin.html?google=${r}#stats`, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); return res.end();
+      }
     }
     if (p === '/api/admin/stats/report' && m === 'GET') return send(res, 200, await STATS.report([7, 28, 90].find(d => d === Number(url.searchParams.get('days'))) || 28));
     if (p === '/api/admin/stats/index' && m === 'GET') return send(res, 200, await STATS.index());
