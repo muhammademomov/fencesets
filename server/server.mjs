@@ -118,7 +118,7 @@ const CRM = createCrm(db, logActivity, { base: BASE, site: () => getKey('site') 
 const STATS = createStats({ keyFile: join(dirname(DB_PATH), 'google-key.json'), base: BASE, urls: () => listed(publicCatalog()).map((u, n) => ({ u, n })),
   setting: k => db.prepare('SELECT value FROM crm_settings WHERE key=?').get(k)?.value || '', put: (k, v) => db.prepare('INSERT OR REPLACE INTO crm_settings(key,value) VALUES(?,?)').run(k, v) });
 // The counter of www.fencesets.com, once and only on the live server (test copies are not counted). The owner can change or empty it in Admin → Statistics.
-if (process.env.RAILWAY_GIT_COMMIT_SHA) db.prepare("INSERT OR IGNORE INTO crm_settings(key,value) VALUES('ga_id','G-9T60CSNDNK')").run();
+if (process.env.RAILWAY_GIT_COMMIT_SHA) db.prepare("INSERT OR IGNORE INTO crm_settings(key,value) VALUES('ga_id','G-9T60CSNDNK'),('ga_property','571453276')").run();
 
 // ---------- editable content ----------
 // Every key is stored whole; a missing key means "use the default from site/content.js / site/catalog.js".
