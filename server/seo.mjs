@@ -65,7 +65,7 @@ const postal = a => { const m = String(a).match(/^(.+?),\s*([^,]+),\s*([A-Z]{2})
 const unesc = s => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 function structuredData(key, { base, content, catalog, retail }, title, description, url, html = '') {
   const S = content.site, abs = u => new URL(u, base).href, phone = realPhone(S.phone), org = { '@id': base + '#organization' };
-  const out = [{ '@type': 'Organization', ...org, name: S.brandName, url: base, logo: abs('img/logo.png'), description: plain(S.footerAbout), email: S.email, ...(phone ? { telephone: phone } : {}),
+  const out = [{ '@type': S.address ? ['Organization', 'LocalBusiness'] : 'Organization', ...org, name: S.brandName, url: base, logo: abs('img/logo.png'), image: abs('img/logo.png'), description: plain(S.footerAbout), email: S.email, ...(phone ? { telephone: phone } : {}),
     ...(S.address ? { address: postal(S.address) } : {}), areaServed: [{ '@type': 'City', name: 'Louisville, KY' }, { '@type': 'State', name: 'Kentucky' }, { '@type': 'Country', name: 'United States' }] },
   { '@type': 'WebSite', '@id': base + '#website', url: base, name: S.brandName, ...(S.brandName === 'FenceSets' ? { alternateName: ['Fence Sets', 'fencesets.com'] } : {}), inLanguage: 'en-US', publisher: org },
   { '@type': 'WebPage', '@id': url + '#webpage', url, name: title, description, inLanguage: 'en-US', isPartOf: { '@id': base + '#website' } }];
@@ -85,7 +85,11 @@ function structuredData(key, { base, content, catalog, retail }, title, descript
     crumbs([['Fence Kits', 'shop.html'], ...(key.category ? [[key.category.name, key.canonical]] : [])]);
   } else if (key.page !== 'index.html') crumbs([[title.split(/ [|—] /)[0], key.canonical]]);
   if (key.page === 'support.html' && content.faq.length) out.push({ '@type': 'FAQPage', mainEntity: content.faq.map(x => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: plain(x.note ? `${x.a} ${x.note}` : x.a) } })) });
-  if (key.page === 'fence-faq.html') out.push({ '@type': 'FAQPage', mainEntity: [...html.matchAll(/<details><summary\b[^>]*>(.+?)<\/summary><p\b[^>]*>(.+?)<\/p><\/details>/g)].map(([, q, a]) => ({ '@type': 'Question', name: unesc(q), acceptedAnswer: { '@type': 'Answer', text: unesc(a.replace(/<[^>]+>/g, '')) } })) });
+  if (key.page === 'fence-louisville-ky.html') out.push({ '@type': 'ItemList', name: 'Fence styles and prices', itemListElement: catalog.styles.map(s => [s, s.variants.map(v => retail[v.sku]).filter(p => p != null)]).filter(([, p]) => p.length).map(([s, p], i) => ({ '@type': 'ListItem', position: i + 1,
+    item: { '@type': 'Product', name: `${s.name} Composite Fence Kit`, description: plain(s.description), url: abs('product.html?style=' + s.id), image: abs(s.photo), brand: { '@type': 'Brand', name: S.brandName },
+      offers: { '@type': 'AggregateOffer', priceCurrency: 'USD', lowPrice: Math.min(...p).toFixed(2), highPrice: Math.max(...p).toFixed(2), offerCount: p.length } } })) });
+  const asked = ['index.html', 'fence-faq.html'].includes(key.page) ? [...html.matchAll(/<details><summary\b[^>]*>(.+?)<\/summary><p\b[^>]*>(.+?)<\/p><\/details>/g)].map(([, q, a]) => ({ '@type': 'Question', name: unesc(q), acceptedAnswer: { '@type': 'Answer', text: unesc(a.replace(/<[^>]+>/g, '')) } })) : []; // the questions that are visible on the page
+  if (asked.length) out.push({ '@type': 'FAQPage', mainEntity: asked });
   if (key.page === 'work.html') for (const w of content.site.work || []) if (!w.hidden && w.video && w.poster && w.title) out.push({ '@type': 'VideoObject', name: w.title, description: `${w.title}. Composite fence installation video by ${S.brandName}.`,
     thumbnailUrl: abs(w.poster), contentUrl: abs(w.video), uploadDate: '2026-12-18T00:00:00-05:00', publisher: org });
   return { '@context': 'https://schema.org', '@graph': out };

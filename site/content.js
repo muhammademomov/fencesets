@@ -3,7 +3,7 @@ const CONTENT = {
  "site": {
   "brandName": "FenceSets",
   "logo": "img/logo.svg",
-  "phone": "(111) 111-1111",
+  "phone": "(571) 645-3435",
   "email": "fencesets@gmail.com",
   "address": "1746 Watterson Trail, Jeffersontown, KY 40299",
   "catalogPdf": "fencesets-catalog-2026.pdf",

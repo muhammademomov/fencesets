@@ -576,3 +576,12 @@ test('statistics: the counter goes on public pages only; the key is never sent b
   G.state.deny = '/ga'; r = (await a('/api/admin/stats/report?days=90')).data; assert.equal(r.ga.error, 'no-access'); assert.equal(r.search.now[0], 38); G.state.deny = '';
   r = await put({ ga_id: '', ga_property: '', key: null }); assert.equal(r.data.account, ''); assert.ok(!(await page('/index.html')).includes('googletagmanager'));
 });
+
+test('search data: business address, questions of the home page, prices of the Louisville page', async () => {
+  const graph = async p => JSON.parse((await (await fetch(base + p)).text()).match(/ld\+json">(.*?)<\/script>/s)[1])['@graph'], has = (g, t) => g.find(x => [x['@type']].flat().includes(t));
+  const home = await graph('/index.html'), biz = has(home, 'LocalBusiness');
+  assert.equal(biz.address.addressCountry, 'US'); assert.ok(biz.address.streetAddress && biz.image);
+  const faq = has(home, 'FAQPage').mainEntity; assert.ok(faq.length); for (const q of faq) assert.ok(q.name && q.acceptedAnswer.text && !/[<>]/.test(q.acceptedAnswer.text));
+  assert.ok(!has(await graph('/fence-delivery-by-state.html'), 'FAQPage')); assert.ok(has(await graph('/fence-faq.html'), 'FAQPage').mainEntity.length > 5);
+  for (const { item } of has(await graph('/fence-louisville-ky.html'), 'ItemList').itemListElement) { assert.ok(item.image && Number(item.offers.lowPrice) > 0); assert.equal(item.offers.priceCurrency, 'USD'); }
+});
