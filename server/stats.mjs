@@ -103,12 +103,14 @@ export function createStats({ keyFile, loginFile, setting, put, base, urls, name
     const total = n => (rows(a, 0).find(r => r[0] === n) || [n, 0, 0, 0, 0, 0]).slice(1), ev = Object.fromEntries(rows(a, 4)), seen = new Map(), styles = new Map(), fence = names();
     for (const [d, ...v] of rows(b, 0)) seen.set(d, v);
     for (const [u, n] of rows(b, 4)) { const id = new URLSearchParams(u.split('?')[1]).get('style'), name = Object.hasOwn(fence, id || '') && fence[id]; if (name) styles.set(name, (styles.get(name) || 0) + n); }
+    // Two names of the same thing are one line: the home page and its old address, the two ways Google says "unknown".
+    const same = l => { const o = new Map(); for (const [k, n] of l) { const x = k === '/index.html' ? '/' : k || '(not set)'; o.set(x, (o.get(x) || 0) + n); } return [...o].sort((x, y) => y[1] - x[1]); };
     // Google leaves out the days without visits: put them back as zeros, so the chart shows every day.
     let zone = b.reports?.[0]?.metadata?.timeZone; try { new Intl.DateTimeFormat('en-CA', { timeZone: zone }); } catch { zone = 'UTC'; }
     const today = Date.parse(new Date().toLocaleDateString('en-CA', { timeZone: zone })), byDay = [];
     for (let i = days - 1; i >= 0; i--) { const d = new Date(today - i * 864e5).toISOString().slice(0, 10); byDay.push([d, ...(seen.get(d.replace(/-/g, '')) || [0, 0])]); }
     return { now: total('now'), before: total('before'), live: Number(live.rows?.[0]?.metricValues?.[0]?.value || 0), days: byDay, devices: rows(b, 1), systems: rows(b, 2), browsers: rows(b, 3), products: [...styles].sort((x, y) => y[1] - x[1]).slice(0, 15),
-      channels: rows(a, 1), sources: rows(c, 0), pages: rows(a, 2), regions: rows(a, 3), cities: rows(c, 1), events: EVENTS.map(e => [e, ev[e] || 0]) };
+      channels: rows(a, 1), sources: same(rows(c, 0)), pages: same(rows(a, 2)), regions: same(rows(a, 3)), cities: same(rows(c, 1)), events: EVENTS.map(e => [e, ev[e] || 0]) };
   }
   async function site() {
     const host = new URL(base).hostname, l = ((await google(HOSTS.sc + '/sites')).siteEntry || []).filter(s => s.permissionLevel !== 'siteUnverifiedUser').map(s => s.siteUrl);
