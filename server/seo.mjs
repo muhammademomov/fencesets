@@ -12,7 +12,9 @@ const jsonLd = o => `<script type="application/ld+json">${JSON.stringify(o).repl
 // A phone such as (111) 111-1111 is a stand-in, not a number: it is not given to search engines.
 export const realPhone = p => { const d = String(p || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, ''); return /^[2-9]\d{2}[2-9]\d{6}$/.test(d) && !/^(\d)\1+$/.test(d) ? `+1-${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}` : ''; };
 
-export const PUBLIC_PAGES = ['index.html', 'diy.html', 'shop.html', 'product.html', 'gates.html', 'guide.html', 'composite-fence-cost.html', 'composite-vs-vinyl-fence.html', 'fence-louisville-ky.html', 'fence-delivery-by-state.html', 'fence-faq.html', 'calculator.html', 'contractors.html', 'work.html', 'support.html', 'quote.html'];
+/* States with a page of their own: fence-kits-<id>.html */
+export const STATE_PAGES = [['new-york', 'New York'], ['washington', 'Washington'], ['alabama', 'Alabama'], ['virginia', 'Virginia'], ['florida', 'Florida'], ['indiana', 'Indiana'], ['ohio', 'Ohio'], ['tennessee', 'Tennessee'], ['texas', 'Texas'], ['north-carolina', 'North Carolina']].map(([id, name]) => ({ page: `fence-kits-${id}.html`, name }));
+export const PUBLIC_PAGES = ['index.html', 'diy.html', 'shop.html', 'product.html', 'gates.html', 'guide.html', 'composite-fence-cost.html', 'composite-vs-vinyl-fence.html', 'fence-louisville-ky.html', 'fence-delivery-by-state.html', ...STATE_PAGES.map(s => s.page), 'fence-faq.html', 'calculator.html', 'contractors.html', 'work.html', 'support.html', 'quote.html'];
 const PAGE_OF = { 'index.html': 'home', 'diy.html': 'diy', 'contractors.html': 'contractors', 'support.html': 'support' };
 
 /* Which page is asked for: only known styles, heights and categories count, everything else in the address is ignored. */
@@ -83,12 +85,13 @@ function structuredData(key, { base, content, catalog, retail }, title, descript
   } else if (key.page === 'shop.html') {
     list(catalog.styles.filter(s => !key.category || s.category === key.category.id));
     crumbs([['Fence Kits', 'shop.html'], ...(key.category ? [[key.category.name, key.canonical]] : [])]);
-  } else if (key.page !== 'index.html') crumbs([[title.split(/ [|—] /)[0], key.canonical]]);
+  } else if (key.page !== 'index.html') { const s = STATE_PAGES.find(s => s.page === key.page); crumbs(s ? [['Fence Delivery by State', 'fence-delivery-by-state.html'], [s.name, key.canonical]] : [[title.split(/ [|—] /)[0], key.canonical]]); }
   if (key.page === 'support.html' && content.faq.length) out.push({ '@type': 'FAQPage', mainEntity: content.faq.map(x => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: plain(x.note ? `${x.a} ${x.note}` : x.a) } })) });
-  if (key.page === 'fence-louisville-ky.html') out.push({ '@type': 'ItemList', name: 'Fence styles and prices', itemListElement: catalog.styles.map(s => [s, s.variants.map(v => retail[v.sku]).filter(p => p != null)]).filter(([, p]) => p.length).map(([s, p], i) => ({ '@type': 'ListItem', position: i + 1,
+  const own = STATE_PAGES.some(s => s.page === key.page), shown = s => key.page === 'fence-louisville-ky.html' || html.includes(`href="product.html?style=${s.id}"`); // the fences on the page with their prices
+  if (own || key.page === 'fence-louisville-ky.html') out.push({ '@type': 'ItemList', name: 'Fence styles and prices', itemListElement: catalog.styles.filter(shown).map(s => [s, s.variants.map(v => retail[v.sku]).filter(p => p != null)]).filter(([, p]) => p.length).map(([s, p], i) => ({ '@type': 'ListItem', position: i + 1,
     item: { '@type': 'Product', name: `${s.name} Composite Fence Kit`, description: plain(s.description), url: abs('product.html?style=' + s.id), image: abs(s.photo), brand: { '@type': 'Brand', name: S.brandName },
       offers: { '@type': 'AggregateOffer', priceCurrency: 'USD', lowPrice: Math.min(...p).toFixed(2), highPrice: Math.max(...p).toFixed(2), offerCount: p.length } } })) });
-  const asked = ['index.html', 'fence-faq.html'].includes(key.page) ? [...html.matchAll(/<details><summary\b[^>]*>(.+?)<\/summary><p\b[^>]*>(.+?)<\/p><\/details>/g)].map(([, q, a]) => ({ '@type': 'Question', name: unesc(q), acceptedAnswer: { '@type': 'Answer', text: unesc(a.replace(/<[^>]+>/g, '')) } })) : []; // the questions that are visible on the page
+  const asked = own || ['index.html', 'fence-faq.html'].includes(key.page) ? [...html.matchAll(/<details><summary\b[^>]*>(.+?)<\/summary><p\b[^>]*>(.+?)<\/p><\/details>/g)].map(([, q, a]) => ({ '@type': 'Question', name: unesc(q), acceptedAnswer: { '@type': 'Answer', text: unesc(a.replace(/<[^>]+>/g, '')) } })) : []; // the questions that are visible on the page
   if (asked.length) out.push({ '@type': 'FAQPage', mainEntity: asked });
   if (key.page === 'work.html') for (const w of content.site.work || []) if (!w.hidden && w.video && w.poster && w.title) out.push({ '@type': 'VideoObject', name: w.title, description: `${w.title}. Composite fence installation video by ${S.brandName}.`,
     thumbnailUrl: abs(w.poster), contentUrl: abs(w.video), uploadDate: '2026-12-18T00:00:00-05:00', publisher: org });
@@ -98,7 +101,7 @@ function structuredData(key, { base, content, catalog, retail }, title, descript
 /* The pages with fixed layout and every text on them that the admin panel can change. The texts are marked in the HTML with data-t="page.number":
    the number is the name of the owner's own version, so never renumber or reuse it; a new text gets the next free number. */
 export const TEXT_PAGES = [['work', 'Our Work'], ['shop', 'All Fence Kits'], ['gates', 'Fence Gates'], ['calculator', 'Fence Calculator'], ['quote', 'Get a Quote'], ['fence-faq', 'Fence FAQ'], ['guide', 'Buying Guide'],
-  ['composite-fence-cost', 'Composite Fence Cost'], ['composite-vs-vinyl-fence', 'Composite vs. Vinyl'], ['fence-louisville-ky', 'Fence Louisville, KY'], ['fence-delivery-by-state', 'Fence Delivery by State']];
+  ['composite-fence-cost', 'Composite Fence Cost'], ['composite-vs-vinyl-fence', 'Composite vs. Vinyl'], ['fence-louisville-ky', 'Fence Louisville, KY'], ['fence-delivery-by-state', 'Fence Delivery by State'], ...STATE_PAGES.map(s => [s.page.slice(0, -5), 'Fence Kits: ' + s.name])];
 export function pageTexts(site, standard = {}) {
   const md = h => unesc(h.replace(/<b>(.*?)<\/b>/g, '**$1**').replace(/<a [^>]*?href="([^"]*)"[^>]*>(.*?)<\/a>/g, '[$2]($1)').replace(/<[^>]+>/g, '')).trim();
   return TEXT_PAGES.map(([id, name]) => {
@@ -171,6 +174,7 @@ ${catalog.gates.kits.map(g => `- ${link(g.name, 'gates.html#' + g.id)}: ${g.size
 - ${link('Composite vs. vinyl fence', 'composite-vs-vinyl-fence.html')}: look, strength, upkeep, repair and cost
 - ${link('Fence kits in Louisville, KY', 'fence-louisville-ky.html')}: local supplier in Jeffersontown, Kentucky, free delivery within 100 miles
 - ${link('Fence delivery by state', 'fence-delivery-by-state.html')}: delivery to all 50 states, distances to large cities and local tips for every state
+${STATE_PAGES.map(s => `- ${link(`Fence kits in ${s.name}`, s.page)}: styles and prices, delivery distances, local fence rules and weather tips`).join('\n')}
 - ${link('Fence FAQ', 'fence-faq.html')}: cost, privacy, DIY installation, posts, composite panels, gates and delivery
 - ${link('Fence calculator', 'calculator.html')}: how many 6 ft sections a fence needs
 - ${link('DIY', 'diy.html')} and ${link('installation and support', 'support.html')}

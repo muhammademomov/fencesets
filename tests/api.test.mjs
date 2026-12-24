@@ -585,3 +585,19 @@ test('search data: business address, questions of the home page, prices of the L
   assert.ok(!has(await graph('/fence-delivery-by-state.html'), 'FAQPage')); assert.ok(has(await graph('/fence-faq.html'), 'FAQPage').mainEntity.length > 5);
   for (const { item } of has(await graph('/fence-louisville-ky.html'), 'ItemList').itemListElement) { assert.ok(item.image && Number(item.offers.lowPrice) > 0); assert.equal(item.offers.priceCurrency, 'USD'); }
 });
+
+test('pages of single states: own text, prices, questions, links from the page with all states', async () => {
+  const { STATE_PAGES } = await import('../server/seo.mjs'), get = async p => (await fetch(base + p)).text(), all = await get('/fence-delivery-by-state.html'), map = await get('/sitemap.xml'), ai = await get('/llms.txt');
+  assert.equal(STATE_PAGES.length, 10); const seen = { title: new Set(), description: new Set() };
+  for (const { page, name } of STATE_PAGES) {
+    const r = await fetch(`${base}/${page}`), h = await r.text(); assert.equal(r.status, 200, page);
+    for (const x of [all, map, ai]) assert.ok(x.includes(page), page);
+    assert.ok(h.includes(`Composite Fence Kits in ${name}</h1>`)); assert.equal(h.match(/id="sStyles">(.*?)<\/div>/s)[1].split('class="card"').length, 5, page); assert.match(h, /id="sExample">\d+ feet/);
+    seen.title.add(h.match(/<title>(.*?)</)[1]); seen.description.add(h.match(/name="description" content="(.*?)"/)[1]);
+    const g = JSON.parse(h.match(/ld\+json">(.*?)<\/script>/s)[1])['@graph'], of = t => g.find(x => x['@type'] === t);
+    assert.equal(of('FAQPage').mainEntity.length, 3); assert.equal(of('BreadcrumbList').itemListElement.length, 3); assert.equal(of('ItemList').itemListElement.length, 4, page);
+    for (const [, l] of h.matchAll(/href="(fence-kits-[a-z-]+\.html)"/g)) assert.ok(STATE_PAGES.some(s => s.page === l), l);
+    const keys = [...h.matchAll(/data-t="([\w.-]+)"/g)].map(m => m[1]); assert.equal(new Set(keys).size, keys.length); assert.ok(keys.every(k => k.startsWith(page.slice(0, -5) + '.')));
+  }
+  assert.equal(seen.title.size, 10); assert.equal(seen.description.size, 10);
+});

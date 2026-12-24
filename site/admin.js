@@ -254,7 +254,7 @@ window.addEventListener('message', e => {
 
 /* ---------- form builder ---------- */
 // Field: {k, label, type: text|area|num|check|select|image|video|file|link|strings|list|obj|color, opts, fields, item, title, hint}
-const LINKS = ['index.html', 'guide.html', 'composite-fence-cost.html', 'composite-vs-vinyl-fence.html', 'fence-louisville-ky.html', 'fence-delivery-by-state.html', 'fence-faq.html', 'diy.html', 'contractors.html', 'work.html', 'support.html', 'shop.html', 'gates.html', 'calculator.html', 'quote.html', 'diy.html#shop', 'diy.html#install', 'contractors.html#apply', 'support.html#faq', 'support.html#shipping', 'support.html#warranty', 'support.html#returns', 'fencesets-catalog-2026.pdf'];
+const LINKS = ['index.html', 'guide.html', 'composite-fence-cost.html', 'composite-vs-vinyl-fence.html', 'fence-louisville-ky.html', 'fence-delivery-by-state.html', 'fence-kits-new-york.html', 'fence-kits-washington.html', 'fence-kits-alabama.html', 'fence-kits-virginia.html', 'fence-kits-florida.html', 'fence-kits-indiana.html', 'fence-kits-ohio.html', 'fence-kits-tennessee.html', 'fence-kits-texas.html', 'fence-kits-north-carolina.html', 'fence-faq.html', 'diy.html', 'contractors.html', 'work.html', 'support.html', 'shop.html', 'gates.html', 'calculator.html', 'quote.html', 'diy.html#shop', 'diy.html#install', 'contractors.html#apply', 'support.html#faq', 'support.html#shipping', 'support.html#warranty', 'support.html#returns', 'fencesets-catalog-2026.pdf'];
 const dp = p => `data-p="${esc(JSON.stringify(p))}"`;
 const fields = (list, path) => `<div class="fs">${list.map(f => field(f, path)).join('')}</div>`;
 function field(f, path) {
