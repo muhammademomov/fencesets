@@ -601,3 +601,48 @@ test('pages of single states: own text, prices, questions, links from the page w
   }
   assert.equal(seen.title.size, 10); assert.equal(seen.description.size, 10);
 });
+
+test('prices are in the page itself, and search engines may open them: no page hides its prices behind a closed address', async () => {
+  const get = async p => (await fetch(base + p)).text(), retail = (await client()('/api/prices')).data.retail;
+  assert.match(await get('/robots.txt'), /Disallow: \/api\/\nAllow: \/api\/prices\n/);
+  for (const p of ['/', '/shop.html', '/composite-fence-cost.html', '/product.html?style=liberty-privacy', '/fence-kits-ohio.html']) {
+    const h = await get(p), inside = JSON.parse(h.match(/<script>window\.FS_RETAIL=(.*?)<\/script>/)[1]); assert.deepEqual(inside, retail, p);
+    assert.ok(h.indexOf('FS_RETAIL') < h.indexOf('src="common.js"'), p);
+  }
+  // the page's own script starts with these prices and keeps them when the address of the prices does not answer
+  const { createContext, runInContext } = await import('node:vm'), code = readFileSync(new URL('../site/common.js', import.meta.url), 'utf8').match(/const Prices = \{[\s\S]*?\n\};/)[0];
+  const c = createContext({ window: { FS_RETAIL: { A: 5 } }, api: async () => { throw new Error('closed'); }, usd: String }); runInContext(code + ';globalThis.P=Prices', c);
+  assert.equal(c.P.of('A').value, 5); await c.P.load(); assert.equal(c.P.of('A').value, 5);
+});
+
+test('one address for every page: home page, unknown fence, icons; scripts are sent with a length and answer 304', async () => {
+  const get = (p, o) => fetch(base + p, { redirect: 'manual', ...o });
+  let r = await get('/index.html?x=1'); assert.equal(r.status, 301); assert.equal(r.headers.get('location'), '/?x=1');
+  for (const p of ['/product.html', '/product.html?style=nothing']) { r = await get(p); assert.equal(r.status, 302); assert.equal(r.headers.get('location'), '/shop.html'); }
+  for (const p of ['/', '/shop.html', '/fence-kits-ohio.html']) assert.ok(!(await (await get(p)).text()).includes('href="index.html"'), p);
+  for (const p of ['/favicon.ico', '/apple-touch-icon.png']) { r = await get(p); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/png'); }
+  for (const p of ['/catalog.js', '/content.js']) { r = await get(p); assert.ok(Number(r.headers.get('content-length')) > 1000, p); assert.equal((await get(p, { headers: { 'If-None-Match': r.headers.get('etag') } })).status, 304); }
+});
+
+test('search data: contacts, returns, gates, guides, installation video, own photo and day of every page', async () => {
+  const get = async p => (await fetch(base + p)).text(), graph = h => JSON.parse(h.match(/ld\+json">(.*?)<\/script>/s)[1])['@graph'], has = (g, t) => g.find(x => [x['@type']].flat().includes(t));
+  const map = await get('/sitemap.xml'), urls = [...map.matchAll(/<loc>https:\/\/www\.fencesets\.com([^<]*)<\/loc><lastmod>([^<]+)/g)].map(m => [m[1].replace(/&amp;/g, '&'), m[2]]);
+  for (const [u, day] of urls) { const h = await get(u), page = has(graph(h), 'WebPage'); assert.ok(!h.includes('@day'), u); assert.equal(page.dateModified, day, u); assert.match(h, /property="og:image:alt" content="[^"]+/); }
+  assert.equal(has(graph(await get('/product.html?style=liberty-privacy&h=4')), 'WebPage').dateModified, urls.find(x => x[0].endsWith('liberty-privacy'))[1]);
+  const biz = has(graph(await get('/')), 'LocalBusiness'); assert.ok(biz.geo.latitude && biz.contactPoint.email); assert.match(biz.priceRange, /^\$\d+\.\d\d - \$\d+/); assert.match(biz.hasMerchantReturnPolicy.merchantReturnLink, /support\.html/);
+  const gates = has(graph(await get('/gates.html')), 'ItemList').itemListElement; assert.ok(gates.length >= 3); for (const { item } of gates) assert.ok(Number(item.offers.lowPrice) > 0 && item.image);
+  assert.equal(has(graph(await get('/')), 'ItemList').itemListElement.length, cat.styles.length);
+  const guide = has(graph(await get('/guide.html')), 'Article'); assert.ok(guide.headline && guide.datePublished <= guide.dateModified);
+  for (const p of ['/support.html', '/diy.html']) assert.equal(has(graph(await get(p)), 'VideoObject').duration, 'PT60S', p);
+  assert.notEqual((await get('/fence-kits-ohio.html')).match(/og:image" content="([^"]+)/)[1], (await get('/')).match(/og:image" content="([^"]+)/)[1]);
+});
+
+test('IndexNow: all pages the first time, then only the changed ones; a refusal is tried again', async () => {
+  const { tellSearch } = await import('../server/server.mjs'), http = await import('node:http'), got = []; let code = 500;
+  const s = http.createServer((q, r) => { let b = ''; q.on('data', d => b += d).on('end', () => { got.push(JSON.parse(b)); r.writeHead(code); r.end(); }); }); await new Promise(ok => s.listen(0, '127.0.0.1', ok));
+  const url = `http://127.0.0.1:${s.address().port}/`; await assert.rejects(tellSearch(url)); code = 200;
+  assert.ok(await tellSearch(url) > 25); assert.equal(got[1].host, 'www.fencesets.com'); assert.ok(got[1].urlList.includes('https://www.fencesets.com/')); assert.equal((await fetch(`${base}/${got[1].key}.txt`)).status, 200);
+  assert.equal(await tellSearch(url), 0); assert.equal(got.length, 2);
+  db.prepare("UPDATE page_dates SET hash='old', day='2026-01-01' WHERE url='gates.html'").run(); assert.equal(await tellSearch(url), 0, 'the same text again is not a change');
+  db.prepare("UPDATE crm_settings SET value=json_set(value,'$.\"gates.html\"','old') WHERE key='indexnow'").run(); assert.equal(await tellSearch(url), 1); assert.deepEqual(got[2].urlList, ['https://www.fencesets.com/gates.html']); s.close();
+});

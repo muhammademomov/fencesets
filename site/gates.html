@@ -40,7 +40,7 @@ renderChrome('shop');track('view_gates');
 const sel={};CATALOG.gates.kits.forEach(g=>sel[g.id]={infill:(g.options.find(o=>o.infill==='composite')||g.options[0]).infill,color:null});
 function draw(){
  $('#gates').innerHTML=CATALOG.gates.kits.map(g=>{const st=sel[g.id],o=g.options.find(o=>o.infill===st.infill);
-  return `<article class="card gcard" id="${g.id}"><img src="${g.photo}" alt="${esc(g.name)}" loading="lazy"><div class="b">
+  return `<article class="card gcard" id="${g.id}"><img src="${g.photo}" alt="${esc(g.name)} for a composite fence" loading="lazy"><div class="b">
   <h3>${esc(g.name)}</h3><div class="meta">${esc(g.size)}</div><p class="mute small">${esc(g.use)}</p>
   <div class="lbl">Infill</div><div class="seg col">${g.options.map(x=>`<button type="button" class="opt" aria-pressed="${x.infill===st.infill}" data-g="${g.id}" data-i="${x.infill}"><b>${esc(INFILL(x.infill).name)}</b><span>${esc(x.label)} · ${x.sku}</span></button>`).join('')}</div>
   ${st.infill==='composite'?`<div class="lbl">Board color: <span class="mute">${st.color||'choose one'}</span></div>${swatches(st.color,'c-'+g.id)}<p class="small mute" style="margin-top:8px">${COLOR_NOTE}</p>`:''}

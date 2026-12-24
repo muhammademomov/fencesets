@@ -51,7 +51,7 @@ function draw(site, html, key, generated, retail) {
   for (const [, attrs, inline] of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
     const file = (attrs.match(/src="([\w.-]+\.js)/) || [])[1];
     run(file === 'catalog.js' || file === 'content.js' ? generated(file.slice(0, -3)) : file ? readFileSync(join(site, file), 'utf8') : inline);
-    if (file === 'common.js') run(`Prices.data=${JSON.stringify({ retail, basis: 'retail' })}`); // public prices only
+    if (file === 'common.js') run(`Prices.data=${JSON.stringify({ retail, basis: 'retail' })};Prices.asked=true`); // public prices only
   }
   // Put the drawn pieces into the elements (empty, or with a plain default text); a piece may itself hold an empty element, so go round until nothing changes.
   const todo = new Map([...b.els].filter(([s, e]) => /^#[\w-]+$/.test(s) && s !== '#theme' && (e.innerHTML || e.textContent)));
@@ -64,15 +64,28 @@ function draw(site, html, key, generated, retail) {
 // "1746 Main St, Town, KY 40299" → the parts search engines ask for; any other form is sent as it is
 const postal = a => { const m = String(a).match(/^(.+?),\s*([^,]+),\s*([A-Z]{2})\s+(\d{5}(?:-\d{4})?)$/); return m ? { '@type': 'PostalAddress', streetAddress: m[1], addressLocality: m[2], addressRegion: m[3], postalCode: m[4], addressCountry: 'US' } : a; };
 
+// First day on the site and length in seconds of our own videos; a video uploaded in the admin panel has the day of its file.
+const VIDEOS = { 'install-guide.mp4': ['2026-12-16', 60], ...Object.fromEntries([28, 15, 16, 24, 29, 143, 44, 63, 21].map((s, i) => [`work/work-${i + 1}.mp4`, ['2026-12-18', s]])) };
+// Guides: the day of the first publication
+const GUIDES = { 'guide.html': '2026-12-14', 'composite-fence-cost.html': '2026-12-19', 'composite-vs-vinyl-fence.html': '2026-12-19' };
+const HOME = { street: '1746 Watterson Trail', geo: [38.2186, -85.5558] }; // the same point the 100 miles are counted from
+export const DAY = '@day-of-this-page'; // the server puts the day of the last change here
+
 const unesc = s => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-function structuredData(key, { base, content, catalog, retail }, title, description, url, html = '') {
+function structuredData(key, { base, content, catalog, retail, uploadDay = () => '' }, title, description, url, html = '', image = '') {
   const S = content.site, abs = u => new URL(u, base).href, phone = realPhone(S.phone), org = { '@id': base + '#organization' };
+  const kits = catalog.styles.flatMap(s => s.variants.map(v => Number(retail[v.sku]))).filter(p => p > 0), usd = n => '$' + n.toFixed(2);
   const out = [{ '@type': S.address ? ['Organization', 'LocalBusiness'] : 'Organization', ...org, name: S.brandName, url: base, logo: abs('img/logo.png'), image: abs('img/logo.png'), description: plain(S.footerAbout), email: S.email, ...(phone ? { telephone: phone } : {}),
-    ...(S.address ? { address: postal(S.address) } : {}), areaServed: [{ '@type': 'City', name: 'Louisville, KY' }, { '@type': 'State', name: 'Kentucky' }, { '@type': 'Country', name: 'United States' }] },
+    ...(S.address ? { address: postal(S.address) } : {}), areaServed: [{ '@type': 'City', name: 'Louisville, KY' }, { '@type': 'State', name: 'Kentucky' }, { '@type': 'Country', name: 'United States' }],
+    ...(String(S.address).startsWith(HOME.street) ? { geo: { '@type': 'GeoCoordinates', latitude: HOME.geo[0], longitude: HOME.geo[1] } } : {}),
+    ...(S.address && kits.length ? { priceRange: `${usd(Math.min(...kits))} - ${usd(Math.max(...kits))} per 6 ft fence section` } : {}),
+    contactPoint: { '@type': 'ContactPoint', contactType: 'sales', email: S.email, ...(phone ? { telephone: phone } : {}), areaServed: 'US', url: abs('quote.html') },
+    ...(content.faq.some(x => /\breturn/i.test(x.q)) ? { hasMerchantReturnPolicy: { '@type': 'MerchantReturnPolicy', merchantReturnLink: abs('support.html#faq') } } : {}) },
   { '@type': 'WebSite', '@id': base + '#website', url: base, name: S.brandName, ...(S.brandName === 'FenceSets' ? { alternateName: ['Fence Sets', 'fencesets.com'] } : {}), inLanguage: 'en-US', publisher: org },
-  { '@type': 'WebPage', '@id': url + '#webpage', url, name: title, description, inLanguage: 'en-US', isPartOf: { '@id': base + '#website' } }];
+  { '@type': 'WebPage', '@id': url + '#webpage', url, name: title, description, inLanguage: 'en-US', dateModified: DAY, isPartOf: { '@id': base + '#website' }, ...(image ? { primaryImageOfPage: { '@type': 'ImageObject', url: image } } : {}) }];
   const crumbs = list => out.push({ '@type': 'BreadcrumbList', itemListElement: [['Home', ''], ...list].map(([name, u], i) => ({ '@type': 'ListItem', position: i + 1, name, item: abs(u || '/') })) });
   const list = styles => out.push({ '@type': 'ItemList', itemListElement: styles.map((s, i) => ({ '@type': 'ListItem', position: i + 1, name: `${s.name} Fence Kit`, url: abs('product.html?style=' + s.id) })) });
+  const video = (file, poster, name, description) => { const [day, sec] = VIDEOS[file] || [uploadDay(file)]; if (day) out.push({ '@type': 'VideoObject', name, description, thumbnailUrl: abs(poster), contentUrl: abs(file), uploadDate: day + 'T00:00:00-05:00', ...(sec ? { duration: `PT${sec}S` } : {}), publisher: org }); };
   if (key.style) {
     const s = key.style, cat = catalog.categories.find(c => c.id === s.category) || { name: '' }, priced = s.variants.filter(v => retail[v.sku] != null), prices = priced.map(v => retail[v.sku]);
     out.push({ '@type': 'Product', '@id': url + '#product', name: `${s.name} Composite Fence Kit`, description: plain(s.description), image: [...new Set([s.photo, ...s.variants.map(v => v.photo)].filter(Boolean))].map(abs),
@@ -85,7 +98,8 @@ function structuredData(key, { base, content, catalog, retail }, title, descript
   } else if (key.page === 'shop.html') {
     list(catalog.styles.filter(s => !key.category || s.category === key.category.id));
     crumbs([['Fence Kits', 'shop.html'], ...(key.category ? [[key.category.name, key.canonical]] : [])]);
-  } else if (key.page !== 'index.html') { const s = STATE_PAGES.find(s => s.page === key.page); crumbs(s ? [['Fence Delivery by State', 'fence-delivery-by-state.html'], [s.name, key.canonical]] : [[title.split(/ [|—] /)[0], key.canonical]]); }
+  } else if (key.page === 'index.html') { const shown = catalog.styles.filter(s => html.includes(`href="product.html?style=${s.id}"`)); if (shown.length) list(shown);
+  } else { const s = STATE_PAGES.find(s => s.page === key.page); crumbs(s ? [['Fence Delivery by State', 'fence-delivery-by-state.html'], [s.name, key.canonical]] : [[title.split(/ [|—] /)[0], key.canonical]]); }
   if (key.page === 'support.html' && content.faq.length) out.push({ '@type': 'FAQPage', mainEntity: content.faq.map(x => ({ '@type': 'Question', name: x.q, acceptedAnswer: { '@type': 'Answer', text: plain(x.note ? `${x.a} ${x.note}` : x.a) } })) });
   const own = STATE_PAGES.some(s => s.page === key.page), shown = s => key.page === 'fence-louisville-ky.html' || html.includes(`href="product.html?style=${s.id}"`); // the fences on the page with their prices
   if (own || key.page === 'fence-louisville-ky.html') out.push({ '@type': 'ItemList', name: 'Fence styles and prices', itemListElement: catalog.styles.filter(shown).map(s => [s, s.variants.map(v => retail[v.sku]).filter(p => p != null)]).filter(([, p]) => p.length).map(([s, p], i) => ({ '@type': 'ListItem', position: i + 1,
@@ -93,8 +107,14 @@ function structuredData(key, { base, content, catalog, retail }, title, descript
       offers: { '@type': 'AggregateOffer', priceCurrency: 'USD', lowPrice: Math.min(...p).toFixed(2), highPrice: Math.max(...p).toFixed(2), offerCount: p.length } } })) });
   const asked = own || ['index.html', 'fence-faq.html'].includes(key.page) ? [...html.matchAll(/<details><summary\b[^>]*>(.+?)<\/summary><p\b[^>]*>(.+?)<\/p><\/details>/g)].map(([, q, a]) => ({ '@type': 'Question', name: unesc(q), acceptedAnswer: { '@type': 'Answer', text: unesc(a.replace(/<[^>]+>/g, '')) } })) : []; // the questions that are visible on the page
   if (asked.length) out.push({ '@type': 'FAQPage', mainEntity: asked });
-  if (key.page === 'work.html') for (const w of content.site.work || []) if (!w.hidden && w.video && w.poster && w.title) out.push({ '@type': 'VideoObject', name: w.title, description: `${w.title}. Composite fence installation video by ${S.brandName}.`,
-    thumbnailUrl: abs(w.poster), contentUrl: abs(w.video), uploadDate: '2026-12-18T00:00:00-05:00', publisher: org });
+  if (key.page === 'work.html') for (const w of content.site.work || []) if (!w.hidden && w.video && w.poster && w.title) video(w.video, w.poster, w.title, `${w.title}. Composite fence installation video by ${S.brandName}.`);
+  const I = content.install || {};
+  if (I.video && I.poster && /<div class="vid"[^>]*><video/.test(html)) video(I.video, I.poster, 'How to install a composite fence', plain(`Installation video of a ${S.brandName} composite fence kit. ${(I.steps || []).map((s, i) => `${i + 1}. ${s.text}`).join(' ')}`).slice(0, 900));
+  if (GUIDES[key.page]) out.push({ '@type': 'Article', '@id': url + '#article', headline: unesc((html.match(/<h1\b[^>]*>(.*?)<\/h1>/s) || ['', title])[1].replace(/<[^>]+>/g, '')).trim(), description, ...(image ? { image } : {}), datePublished: GUIDES[key.page], dateModified: DAY, inLanguage: 'en-US',
+    author: { '@type': 'Organization', name: S.brandName, url: base }, publisher: org, mainEntityOfPage: { '@id': url + '#webpage' } });
+  if (key.page === 'gates.html') out.push({ '@type': 'ItemList', name: 'Fence gate kits and prices', itemListElement: catalog.gates.kits.map(g => [g, g.options.map(o => Number(retail[o.sku])).filter(p => p > 0)]).filter(([, p]) => p.length).map(([g, p], i) => ({ '@type': 'ListItem', position: i + 1,
+    item: { '@type': 'Product', name: `${g.name} Kit`, description: plain(`${g.size}. ${g.use}`), url: abs('gates.html#' + g.id), image: abs(g.photo), brand: { '@type': 'Brand', name: S.brandName }, material: 'Matte black aluminum frame',
+      offers: { '@type': 'AggregateOffer', priceCurrency: 'USD', lowPrice: Math.min(...p).toFixed(2), highPrice: Math.max(...p).toFixed(2), offerCount: p.length } } })) });
   return { '@context': 'https://schema.org', '@graph': out };
 }
 
@@ -124,25 +144,30 @@ export function renderPublicPage(key, data) {
   const id = key.page.slice(0, -5), mine = k => key.category ? '' : own[`${id}.${k}`];
   title = mine('google-title') || title || pg.title || unesc(fallback.title); description = mine('google-text') || description || pg.description || unesc(fallback.description);
   const url = data.base + key.canonical, hero = data.content.pages.home?.blocks?.flatMap(b => b.cols ? b.cols.flat() : []).find(e => e.kind === 'image' && e.src)?.src;
-  const image = new URL(key.style?.photo || hero || 'img/logo.png', data.base).href;
-  const og = { 'og:type': key.style ? 'product' : 'website', 'og:site_name': data.content.site.brandName, 'og:locale': 'en_US', 'og:title': title, 'og:description': description, 'og:url': url, 'og:image': image };
+  const first = STATE_PAGES.some(s => s.page === key.page) || key.page === 'fence-louisville-ky.html' ? data.catalog.styles.find(s => s.id === (html.match(/<a class="card" href="product\.html\?style=([\w-]+)"/) || [])[1]) // the first fence on the page
+    : key.category && data.catalog.styles.find(s => s.category === key.category.id);
+  const photo = key.style || first, image = new URL(photo?.photo || (key.page === 'gates.html' && data.catalog.gates.kits.at(-1)?.photo) || hero || 'img/logo.png', data.base).href;
+  const og = { 'og:type': key.style ? 'product' : 'website', 'og:site_name': data.content.site.brandName, 'og:locale': 'en_US', 'og:title': title, 'og:description': description, 'og:url': url, 'og:image': image, 'og:image:alt': photo ? `${photo.name} composite fence` : `Composite fence by ${data.content.site.brandName}` };
   const head = `<link rel="canonical" href="${esc(url)}">\n<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">\n`
     + Object.entries(og).map(([k, v]) => `<meta property="${k}" content="${esc(v)}">`).join('\n') + `\n<meta name="twitter:card" content="summary_large_image">\n`
-    + jsonLd(structuredData(key, data, title, description, url, html)) + '\n';
+    + jsonLd(structuredData(key, data, title, description, url, html, image)) + '\n';
+  const prices = `<script>window.FS_RETAIL=${JSON.stringify(data.retail).replace(/</g, '\\u003c')}</script>\n`; // see Prices in common.js
+  html = html.replace('<script src="catalog.js">', m => prices + m).replace('<link rel="preconnect" href="https://fonts.googleapis.com">', m => m + '\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>');
   return html.replace(tag, () => `<title>${esc(title)}</title>`).replace(meta, () => `<meta name="description" content="${esc(description)}">`).replace('</head>', () => head + '</head>');
 }
 
 export const listed = catalog => [...PUBLIC_PAGES.filter(p => p !== 'product.html').map(p => p === 'index.html' ? '' : p),
   ...catalog.categories.filter(c => catalog.styles.some(s => s.category === c.id)).map(c => 'shop.html?cat=' + c.id), ...catalog.styles.map(s => 'product.html?style=' + s.id)];
-export const sitemap = ({ base, catalog, content, day }) => {
+export const sitemap = ({ base, catalog, content, day, page }) => {
   const photos = u => { // photos for Google Images
     const s = catalog.styles.find(s => u === 'product.html?style=' + s.id), c = u.match(/^shop\.html(?:\?cat=(.+))?$/);
     const list = s ? [s.photo, ...s.variants.map(v => v.photo)] : c ? catalog.styles.filter(s => !c[1] || s.category === c[1]).map(s => s.photo) : u === 'gates.html' ? catalog.gates.kits.map(g => g.photo) : u === 'work.html' ? (content.site.work || []).filter(w => !w.hidden).map(w => w.poster) : [];
-    return [...new Set(list.filter(Boolean))].map(p => `<image:image><image:loc>${esc(new URL(p, base).href)}</image:loc></image:image>`).join('');
+    const drawn = [...((page && page(u)) || '').replace(/<script[\s\S]*?<\/script>/g, '').matchAll(/<img\b[^>]*\ssrc="([^"]+\.(?:jpe?g|png|webp|avif))"/g)].map(m => m[1]);
+    return [...new Set([...list, ...drawn].filter(Boolean))].map(p => `<image:image><image:loc>${esc(new URL(p, base).href)}</image:loc></image:image>`).join('');
   };
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${listed(catalog).map(u => `<url><loc>${esc(base + u)}</loc>${day ? `<lastmod>${day(u)}</lastmod>` : ''}${photos(u)}</url>`).join('\n')}\n</urlset>\n`;
 };
-export const robots = ({ base }) => `# Search engines and AI assistants are welcome.\nUser-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${base}sitemap.xml\n`;
+export const robots = ({ base }) => `# Search engines and AI assistants are welcome.\nUser-agent: *\nAllow: /\nDisallow: /api/\nAllow: /api/prices\n\nSitemap: ${base}sitemap.xml\n`;
 
 /* llms.txt: the site in plain text for AI assistants. */
 export function llms({ base, content, catalog, retail }) {
@@ -151,6 +176,7 @@ export function llms({ base, content, catalog, retail }) {
     const p = s.variants.filter(v => retail[v.sku] != null).map(v => `${v.height} ft tall ${usd(retail[v.sku])}`), c = catalog.categories.find(c => c.id === s.category);
     return `- ${link(`${s.name} Fence Kit`, 'product.html?style=' + s.id)}: ${c ? c.name + '. ' : ''}${plain(s.description)}${p.length ? ` Price per 6 ft wide section: ${p.join(', ')}.` : ''}`;
   });
+  const six = catalog.styles.flatMap(s => s.variants.filter(v => v.height === 6 && retail[v.sku] != null).map(v => retail[v.sku] / (v.width || 6))), perFoot = six.length ? `${usd(Math.min(...six))} to ${usd(Math.max(...six))}` : '';
   return `# ${S.brandName}
 
 > ${plain(content.pages.home?.description)}
@@ -161,7 +187,7 @@ ${S.brandName} sells composite fence kits in the United States${S.address ? ` ($
 
 ${styles.join('\n')}
 
-Board colors: ${catalog.colors.map(c => c.name).join(', ')}. Posts, rails and caps are matte black aluminum.
+${perFoot ? `Price per linear foot, 6 ft tall: ${perFoot}, materials only. Installation and delivery over 100 miles are extra.\n\n` : ''}Board colors: ${catalog.colors.map(c => c.name).join(', ')}. Posts, rails and caps are matte black aluminum.
 
 ## Gates
 

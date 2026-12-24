@@ -27,7 +27,7 @@ import { migratePages, pagesError, themeError } from './page-model.mjs';
 import { STATUSES, createCrm } from './crm.mjs';
 import { createStats, gaTag } from './stats.mjs';
 import { newCodes, oldCode, renewed } from './codes.mjs';
-import { PUBLIC_PAGES, pageKey, renderPublicPage, sitemap, listed, robots, llms, pageTexts } from './seo.mjs';
+import { PUBLIC_PAGES, DAY, pageKey, renderPublicPage, sitemap, listed, robots, llms, pageTexts } from './seo.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = join(ROOT, 'site');
@@ -779,7 +779,8 @@ function sendFile(req, res, file, cache, extra = {}) {
 const drawn = new Map(); let drawnFor = '';
 function publicData() {
   const retail = retailPrices(), generated = generatedJs; generated('content'); generated('catalog');
-  return { base: BASE, site: SITE, retail, generated, catalog: publicCatalog(), content: Object.fromEntries(CONTENT_KEYS.filter(k => k !== 'catalog').map(k => [k, getKey(k)])) };
+  const uploadDay = f => { const m = /^\/?uploads\/([a-f0-9]{20}\.mp4)$/.exec(f || ''), p = m && join(UPLOADS, m[1]); return p && existsSync(p) ? statSync(p).mtime.toISOString().slice(0, 10) : ''; };
+  return { base: BASE, site: SITE, retail, generated, uploadDay, catalog: publicCatalog(), content: Object.fromEntries(CONTENT_KEYS.filter(k => k !== 'catalog').map(k => [k, getKey(k)])) };
 }
 function sendText(req, res, type, text) {
   const etag = `"${sha(text).slice(0, 24)}"`, h = { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache', ETag: etag };
@@ -791,33 +792,48 @@ function drawnPage(page, q) {
   if (now !== drawnFor) { drawn.clear(); drawnFor = now; }
   const key = pageKey(page, q, publicCatalog()); if (!key) return null;
   const id = key.page + key.search;
-  if (!drawn.has(id)) drawn.set(id, renderPublicPage(key, publicData()).replace('</head>', () => gaTag(ga) + '</head>'));
+  if (!drawn.has(id)) {
+    const html = renderPublicPage(key, publicData()).replace('</head>', () => gaTag(ga) + '</head>'), main = key.page === 'index.html' ? '' : key.canonical;
+    // a product page with a chosen height belongs to the page of the product and has its day
+    drawn.set(id, html.replaceAll(DAY, id === (main || 'index.html') ? pageDay(main, html) : pageDay(main)));
+  }
   return drawn.get(id);
 }
 function servePublicPage(req, res, page, q) { const html = drawnPage(page, q); if (html) sendText(req, res, TYPES['.html'], html); return !!html; }
 // The day a page's title, description or main part last changed, for the sitemap. Search engines trust these dates only while they are true.
-function pageDay(u) {
-  const [page, q] = u.split('?'), html = drawnPage(page || 'index.html', new URLSearchParams(q)) || '';
+function pageDay(u, html) {
+  if (html == null) { const [page, q] = u.split('?'); html = drawnPage(page || 'index.html', new URLSearchParams(q)) || ''; }
   const hash = sha([/<title>[^<]*/, /<meta name="description"[^>]*>/, /<main[\s\S]*<\/main>/].map(r => (html.match(r) || [''])[0]).join('\n'));
   const was = db.prepare('SELECT hash, day FROM page_dates WHERE url=?').get(u); if (was?.hash === hash) return was.day;
   const day = now().slice(0, 10);
   db.prepare('INSERT INTO page_dates(url,hash,day) VALUES(?,?,?) ON CONFLICT(url) DO UPDATE SET hash=excluded.hash, day=excluded.day').run(u, hash, day);
   return day;
 }
+// Bing and the other IndexNow search engines are told about new and changed pages by themselves. Google does not use IndexNow, it reads the sitemap.
+const INDEXNOW = '7c1e94b02f6d4ad8a35be1907d2c46f3';
+export async function tellSearch(api = 'https://api.indexnow.org/indexnow') {
+  const all = listed(publicCatalog()), row = u => { pageDay(u); return db.prepare('SELECT hash FROM page_dates WHERE url=?').get(u).hash.slice(0, 16); };
+  const saved = db.prepare("SELECT value FROM crm_settings WHERE key='indexnow'").get()?.value, was = saved ? JSON.parse(saved) : {}, is = Object.fromEntries(all.map(u => [u, row(u)])), changed = all.filter(u => is[u] !== was[u]);
+  if (!changed.length) return 0;
+  const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, signal: AbortSignal.timeout(15000),
+    body: JSON.stringify({ host: new URL(BASE).host, key: INDEXNOW, keyLocation: `${BASE}${INDEXNOW}.txt`, urlList: changed.map(u => BASE + u) }) });
+  if (!r.ok) throw new Error('IndexNow answered ' + r.status);
+  db.prepare("INSERT OR REPLACE INTO crm_settings(key,value) VALUES('indexnow',?)").run(JSON.stringify(is)); return changed.length;
+}
 function serveStatic(req, res, url) {
   let rel = decodeURIComponent(url.pathname);
   const now = newCodes(rel + url.search); // old photo addresses and quote links lead to the current ones
   if (now !== rel + url.search && !/[\r\n]/.test(now)) { res.writeHead(301, { Location: encodeURI(newCodes(url.pathname)) + newCodes(url.search) }); return res.end(); }
   if (rel === '/robots.txt') return sendText(req, res, 'text/plain; charset=utf-8', robots({ base: BASE }));
-  if (rel === '/sitemap.xml') return sendText(req, res, 'application/xml; charset=utf-8', sitemap({ ...publicData(), day: pageDay }));
+  if (rel === '/sitemap.xml') return sendText(req, res, 'application/xml; charset=utf-8', sitemap({ ...publicData(), day: u => pageDay(u), page: u => { const [p, q] = u.split('?'); return drawnPage(p || 'index.html', new URLSearchParams(q)); } }));
   if (rel === '/llms.txt') return sendText(req, res, 'text/plain; charset=utf-8', llms(publicData()));
-  if (rel === '/7c1e94b02f6d4ad8a35be1907d2c46f3.txt') return sendText(req, res, 'text/plain; charset=utf-8', '7c1e94b02f6d4ad8a35be1907d2c46f3'); // IndexNow: proves to Bing that we may send it our addresses (not a secret)
+  if (rel === `/${INDEXNOW}.txt`) return sendText(req, res, 'text/plain; charset=utf-8', INDEXNOW); // IndexNow: proves to Bing that we may send it our addresses (not a secret)
+  if (rel === '/index.html') { res.writeHead(301, { Location: '/' + url.search }); return res.end(); } // one address for the home page
+  if (/^\/(favicon\.ico|apple-touch-icon(-precomposed)?\.png)$/.test(rel)) return sendFile(req, res, join(SITE, 'img/icon-180.png'), 'public, max-age=86400');
   const page = rel === '/' ? 'index.html' : rel.slice(1);
   if (PUBLIC_PAGES.includes(page) && servePublicPage(req, res, page, url.searchParams)) return;
-  if (rel === '/content.js' || rel === '/catalog.js') {
-    res.writeHead(200, { 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
-    return res.end(generatedJs(rel === '/content.js' ? 'content' : 'catalog'));
-  }
+  if (page === 'product.html') { res.writeHead(302, { Location: '/shop.html' }); return res.end(); } // no such fence: all fences
+  if (rel === '/content.js' || rel === '/catalog.js') return sendText(req, res, TYPES['.js'], generatedJs(rel === '/content.js' ? 'content' : 'catalog'));
   let mu;
   if ((mu = rel.match(/^\/uploads\/([a-f0-9]{20}\.(jpg|png|webp|gif|mp4|pdf))$/))) {
     const file = join(UPLOADS, mu[1]);
@@ -850,6 +866,11 @@ export const server = http.createServer(async (req, res) => {
 });
 
 setInterval(() => CRM.checkPayments().catch(e => console.error('payment check failed:', e.message)), 60000).unref();
+
+if (process.env.RAILWAY_GIT_COMMIT_SHA) { // only the live server
+  const tell = () => tellSearch().then(n => n && console.log(`IndexNow: ${n} pages sent`)).catch(e => console.error('IndexNow:', e.message));
+  setTimeout(tell, 3 * 60000).unref(); setInterval(tell, 60 * 60000).unref();
+}
 
 if (process.argv[1] === fileURLToPath(import.meta.url))
   server.listen(PORT, process.env.HOST || '127.0.0.1', () => console.log(`FenceSets running on http://localhost:${PORT}`));

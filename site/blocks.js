@@ -244,7 +244,7 @@ BLOCK.compare = b => sec(b, `<div class="wrap">${head(b)}
 </div>`);
 
 BLOCK.install = b => {
-  const I = CONTENT.install, step = (s, n) => `<div class="card step"><img src="${src(s.image)}" alt="" loading="lazy"><p><b>${n}</b>${md(s.text, true)}</p></div>`;
+  const I = CONTENT.install, step = (s, n) => `<div class="card step"><img src="${src(s.image)}" alt="Composite fence installation, step ${n}" loading="lazy"><p><b>${n}</b>${md(s.text, true)}</p></div>`;
   return sec(b, `<div class="wrap">${head(b)}
   ${b.showVideo && I.video ? `<div class="vid" style="max-width:860px"><video controls playsinline preload="metadata"${I.poster ? ` poster="${src(I.poster)}"` : ''}><source src="${src(I.video)}" type="video/mp4"></video></div>` : ''}
   ${b.showSteps ? `<div class="steps three">${I.steps.map((s, i) => step(s, i + 1)).join('')}</div>` : ''}

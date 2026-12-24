@@ -41,7 +41,7 @@ function render(){
   ['Post in kit',post?post.name:'—'],['Posts, rails, caps','Matte black aluminum'],['Installation','i-Post™ Driven System (no concrete) or concrete-set post'],['Other heights',`${HS.map(x=>x+"'").join(', ')}. Custom heights on request`]];
  $('#main').innerHTML=`<div class="crumb"><a href="shop.html">Shop</a> › <a href="shop.html?cat=${s.category}">${CATEGORY(s.category).name}</a> › ${esc(s.name)}</div>
  <div class="pdp">
-  <div class="gal"><img class="main" id="gMain" src="${gallery[0]}" alt="${esc(s.name)} fence, ${v.height}' tall"><div class="thumbs">${gallery.map((g,i)=>`<button type="button" aria-pressed="${!i}" data-g="${g}" aria-label="Image ${i+1}"><img src="${g}" alt=""></button>`).join('')}</div>
+  <div class="gal"><img class="main" id="gMain" src="${gallery[0]}" alt="${esc(s.name)} composite fence, ${v.height}' tall"><div class="thumbs">${gallery.map((g,i)=>`<button type="button" aria-pressed="${!i}" data-g="${g}" aria-label="Image ${i+1}"><img src="${g}" alt=""></button>`).join('')}</div>
    <p class="small mute" style="margin-top:8px">Photo shows ${esc(s.photoColor)} boards.</p></div>
   <div class="buybox">
    <div class="eyebrow">${CATEGORY(s.category).name}</div>
@@ -72,7 +72,7 @@ function render(){
  </div>
  <section style="padding-top:48px"><div class="sec-h"><h2>Other heights &amp; styles</h2></div><div class="g4" id="more"></div></section>`;
  $('#more').innerHTML=CATALOG.styles.filter(x=>x.category===s.category&&x.id!==s.id).concat(CATALOG.styles.filter(x=>x.category!==s.category)).slice(0,4)
-  .map(x=>`<a class="card pcard" href="product.html?style=${x.id}"><img src="${x.photo}" alt="" loading="lazy"><div class="b"><div class="meta">${CATEGORY(x.category).name}</div><h3>${esc(x.name)}</h3></div></a>`).join('');
+  .map(x=>`<a class="card pcard" href="product.html?style=${x.id}"><img src="${x.photo}" alt="${esc(x.name)} composite fence" loading="lazy"><div class="b"><div class="meta">${CATEGORY(x.category).name}</div><h3>${esc(x.name)}</h3></div></a>`).join('');
  $('#sticky').innerHTML=`<div><b>${pr?usd(pr.value):'Quote'}</b><div class="small mute">${v.height}' × 6' section</div></div><button class="btn" type="button" id="add2">${pr?'Order Now':'Get a Quote'}</button>`;
  bind();
 }

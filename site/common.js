@@ -21,11 +21,12 @@ async function api(path, opts = {}) {
 
 /* ---------- prices: retail only if approved by the owner; contractor prices only for approved contractors ---------- */
 const Prices = {
-  data: null,
+  // The server puts the public prices into the page itself (FS_RETAIL), so they are there from the first moment, also for search engines.
+  data: window.FS_RETAIL ? { retail: window.FS_RETAIL, basis: 'retail' } : null, asked: false,
   async load() {
-    if (this.data) return this.data;
-    try { this.data = await api('/api/prices'); } catch (e) { this.data = { retail: {}, basis: 'retail', offline: true }; }
-    return this.data;
+    if (this.data && this.asked) return this.data;
+    try { this.data = await api('/api/prices'); } catch (e) { this.data = this.data || { retail: {}, basis: 'retail', offline: true }; }
+    this.asked = true; return this.data;
   },
   of(sku) {
     const d = this.data || {};
@@ -81,9 +82,10 @@ const Delivery = {
 /* ---------- content helpers ---------- */
 // Files that were replaced under the same name (new logo, December 2026): "?v=2" makes browsers drop the old copy.
 const fresh = u => /^(img\/logo\.svg|img\/video-poster\.jpg|install-guide\.mp4|fencesets-catalog-2026\.pdf)$/.test(u) ? u + '?v=2' : u;
-const unfresh = u => String(u || '').replace(/\?v=2$/, '');
+const unfresh = u => u === './' ? 'index.html' : String(u || '').replace(/\?v=2$/, '');
 // Safe links: relative pages, #anchors, http(s), mailto, tel. Anything else becomes "#".
-const href = u => { u = String(u || '').trim(); return /^(https?:\/\/|mailto:|tel:|#|[\w./-]+(\?[\w=&%.-]*)?(#[\w-]*)?$)/i.test(u) && !/^javascript:/i.test(u) ? esc(fresh(u)) : '#'; };
+// The home page has one address, "/": links to index.html are written as "./".
+const href = u => { u = String(u || '').trim(); if (u === 'index.html') return './'; return /^(https?:\/\/|mailto:|tel:|#|[\w./-]+(\?[\w=&%.-]*)?(#[\w-]*)?$)/i.test(u) && !/^javascript:/i.test(u) ? esc(fresh(u)) : '#'; };
 const src = u => { u = String(u || '').trim(); return /^(https:\/\/|\/?[\w./-]+$)/i.test(u) ? esc(fresh(u)) : ''; };
 // Minimal formatting for editable text: **bold**, [link](url), line breaks, "- " lists and "1. " lists.
 function md(s, inline) {
@@ -192,7 +194,7 @@ if (/\.github\.io$/.test(location.hostname || '')) { const m = document.createEl
 function renderChrome(active) {
   applyTheme();
   const S = CONTENT.site, page = location.pathname.split('/').pop() || 'index.html';
-  const LOGO = `<a class="brand" href="index.html" aria-label="${esc(S.brandName)} home"><img src="${src(S.logo)}" alt=""><span class="bt">${S.brandName === 'FenceSets' ? 'Fence<em>Sets</em>' : esc(S.brandName)}</span></a>`;
+  const LOGO = `<a class="brand" href="./" aria-label="${esc(S.brandName)} home"><img src="${src(S.logo)}" alt=""><span class="bt">${S.brandName === 'FenceSets' ? 'Fence<em>Sets</em>' : esc(S.brandName)}</span></a>`;
   const h = $('#hdr');
   if (h) h.innerHTML = `<div class="wrap hbar">${LOGO}
   <nav class="nav" aria-label="Main">${(S.nav || []).map(n => `<a href="${href(n.href)}"${n.href === page || n.href.replace('.html', '') === active ? ' aria-current="page"' : ''}>${navIcon(n.href)}${esc(n.label)}</a>`).join('')}</nav>
