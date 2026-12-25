@@ -33,6 +33,7 @@ track('view_product',{style:s.id});
 const det=(t,b,open)=>`<details${open?' open':''}><summary>${t}</summary><div class="in">${b}</div></details>`;
 
 function render(){
+ const n=($('#qty')||{}).value||1; // the number of sections stays when the height changes or the prices arrive
  const v=V(),post=v.components.find(c=>/Aluminum Post$/.test(c.name));
  const pr=Prices.of(v.sku);
  const gallery=[v.photo,s.photo].filter(Boolean);
@@ -74,6 +75,7 @@ function render(){
  $('#more').innerHTML=CATALOG.styles.filter(x=>x.category===s.category&&x.id!==s.id).concat(CATALOG.styles.filter(x=>x.category!==s.category)).slice(0,4)
   .map(x=>`<a class="card pcard" href="product.html?style=${x.id}"><img src="${x.photo}" alt="${esc(x.name)} composite fence" loading="lazy"><div class="b"><div class="meta">${CATEGORY(x.category).name}</div><h3>${esc(x.name)}</h3></div></a>`).join('');
  $('#sticky').innerHTML=`<div><b>${pr?usd(pr.value):'Quote'}</b><div class="small mute">${v.height}' × 6' section</div></div><button class="btn" type="button" id="add2">${pr?'Order Now':'Get a Quote'}</button>`;
+ $('#qty').value=n;
  bind();
 }
 function bind(){
