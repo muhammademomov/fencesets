@@ -41,7 +41,9 @@
 .qmini{display:none}
 @media(max-width:900px){.qw{grid-template-columns:1fr}.qaside{position:static}
  .qmini{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--soft);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:14px}.qmini b{font-size:17px;color:var(--acc)}}
-@media(max-width:560px){.qcard{padding:20px}.qsteps button{font-size:12px;gap:6px}.qsteps i{width:24px;height:24px}.qst{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.qcard{padding:20px}.qsteps button{font-size:12px;gap:6px}.qsteps i{width:24px;height:24px}.qst{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .seg:has([data-when]) .opt{flex:1 1 calc(50% - 4px)}} /* four answers: two in a row, the words do not fit in quarters */
+@media(max-width:380px){.seg:has([data-ins]) .opt{flex:1 1 100%}}
 </style>
 </head>
 <body>
