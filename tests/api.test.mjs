@@ -1,7 +1,8 @@
 // End-to-end API tests against a fresh database. Run: node --test tests/
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { Script } from 'node:vm';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -569,6 +570,17 @@ test('statistics: the counter goes on public pages only; the key is never sent b
   assert.deepEqual(r.data, { ga_id: 'G-TEST12345', ga_property: '123456789', account: 'stats@fence-test.iam.gserviceaccount.com', client_id: '', connected: false, back: r.data.back }); assert.ok(r.data.back.endsWith('/api/admin/stats/google'));
   assert.ok(!JSON.stringify((await a('/api/admin/stats')).data).includes('PRIVATE')); assert.equal((await fetch(base + '/google-key.json')).status, 404);
   for (const p of ['/index.html', '/quote.html', '/product.html?style=liberty-privacy']) assert.ok((await page(p)).includes("gtag('config','G-TEST12345'"), p);
+  // The scripts of one page share their names: a name declared twice stops the whole page (Order Now did nothing because of it).
+  const files = {}, style = '?style=liberty-privacy';
+  for (const f of readdirSync(new URL('../site/', import.meta.url)).filter(x => /^[a-z][\w-]*\.html$/.test(x) && !x.startsWith('google'))) {
+    const parts = [], html = await page('/' + f + (f === 'product.html' ? style : ''));
+    for (const [, attrs, inline] of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
+      if (/type="(application|module)/.test(attrs)) continue;
+      const src = (attrs.match(/src="([^":]+)"/) || [])[1];
+      parts.push(src ? files[src] ??= await page('/' + src) : inline);
+    }
+    assert.doesNotThrow(() => new Script(parts.join('\n;\n')), f);
+  }
   for (const p of ['/admin.html', '/invoice.html', '/account.html']) assert.ok(!(await page(p)).includes('googletagmanager'), p);
   r = (await a('/api/admin/stats/report?days=7')).data; assert.deepEqual(r.ga.now, [412, 530, 1890, 350, 95.4]); assert.deepEqual(r.ga.events[0], ['quote_request', 9]); assert.deepEqual(r.ga.events[1], ['contractor_apply', 0]);
   assert.equal(r.ga.live, 3); assert.deepEqual(r.ga.devices, [['mobile', 371], ['desktop', 143], ['tablet', 16]]); assert.equal(r.ga.systems[0][0], 'iOS'); assert.equal(r.ga.browsers.length, 2); assert.equal(r.ga.sources[2][0], 'chatgpt.com'); assert.equal(r.ga.cities[0][0], 'Louisville'); assert.deepEqual(r.ga.pages, [['/', 700], ['/shop.html', 420]]); assert.deepEqual(r.ga.regions, [['Kentucky', 160], ['Arizona', 31], ['(not set)', 7]]);

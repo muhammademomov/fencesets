@@ -162,5 +162,5 @@ export function createStats({ keyFile, loginFile, setting, put, base, urls, name
   return { info, save, connect, connected, report, index };
 }
 
-/* The visitor counter on public pages. Not loaded in the admin preview or in the browsers of our own team. */
-export const gaTag = id => /^G-[A-Z0-9]+$/.test(id || '') ? `<script>try{if(window.top===window&&!localStorage.getItem('fs-team')){window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments)};gtag('js',new Date());gtag('config','${id}',{allow_google_signals:false,allow_ad_personalization_signals:false});var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=${id}';document.head.appendChild(s)}}catch(e){}</script>\n` : '';
+/* The visitor counter on public pages. No global names here (no `var`): they would clash with the scripts of the page and stop them. Not loaded in the admin preview or in the browsers of our own team. */
+export const gaTag = id => /^G-[A-Z0-9]+$/.test(id || '') ? `<script>try{if(window.top===window&&!localStorage.getItem('fs-team')){window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments)};gtag('js',new Date());gtag('config','${id}',{allow_google_signals:false,allow_ad_personalization_signals:false});const s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=${id}';document.head.appendChild(s)}}catch(e){}</script>\n` : '';
