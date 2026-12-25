@@ -690,3 +690,11 @@ test('IndexNow: all pages the first time, then only the changed ones; a refusal 
   db.prepare("UPDATE page_dates SET hash='old', day='2026-01-01' WHERE url='gates.html'").run(); assert.equal(await tellSearch(url), 0, 'the same text again is not a change');
   db.prepare("UPDATE crm_settings SET value=json_set(value,'$.\"gates.html\"','old') WHERE key='indexnow'").run(); assert.equal(await tellSearch(url), 1); assert.deepEqual(got[2].urlList, ['https://www.fencesets.com/gates.html']); s.close();
 });
+
+test('the menu of the admin panel belongs only to admin.js: a section must not take over its buttons', () => {
+  // Statistics once used data-go for its arrows, and after opening it the menu did nothing.
+  for (const f of ['admin-stats.js', 'admin-crm.js']) {
+    const js = readFileSync(new URL('../site/' + f, import.meta.url), 'utf8');
+    assert.doesNotMatch(js, /data-go=/, f); assert.doesNotMatch(js, /\[data-go\]'\)\.forEach\(b => b\.onclick/, f);
+  }
+});

@@ -68,9 +68,9 @@ function stCal() {
 }
 function statsBar() {
   const r = ST.rep;
-  return `<div class="st-bar"><div class="st-pick"><button type="button" class="st-ar" data-go="-1" aria-label="${L('Earlier days')}">‹</button>
+  return `<div class="st-bar"><div class="st-pick"><button type="button" class="st-ar" data-move="-1" aria-label="${L('Earlier days')}">‹</button>
    <button type="button" class="st-date" id="stD" aria-expanded="false" aria-controls="stCal"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg><span>${stSpan(r.from, r.to)}</span></button>
-   <button type="button" class="st-ar" data-go="1" aria-label="${L('Later days')}"${r.to >= r.today ? ' disabled' : ''}>›</button><div class="st-pop" id="stCal" role="dialog" aria-label="${L('Choose the days')}" hidden></div></div>
+   <button type="button" class="st-ar" data-move="1" aria-label="${L('Later days')}"${r.to >= r.today ? ' disabled' : ''}>›</button><div class="st-pop" id="stCal" role="dialog" aria-label="${L('Choose the days')}" hidden></div></div>
    <p class="mute small">${L('Compared with')}: ${stSpan(r.was.from, r.was.to)}</p></div>`;
 }
 const statsErr = e => `<p class="warn small">${L(ST_ERR[e] || e)}</p>`;
@@ -139,7 +139,7 @@ const STATS = {
     };
     btn.onclick = () => { if (!pop.hidden) return close(); ST.cal = { m: stMonth(ST.rep.to), a: ST.rep.from, b: ST.rep.to }; pop.hidden = false; btn.setAttribute('aria-expanded', 'true'); calendar(); document.addEventListener('pointerdown', out); };
     $('.st-pick').onkeydown = e => { if (e.key === 'Escape' && !pop.hidden) close(true); };
-    $$('[data-go]').forEach(b => b.onclick = () => { const r = ST.rep, n = r.days * b.dataset.go, to = stAdd(r.to, n) > r.today ? r.today : stAdd(r.to, n); show(stAdd(to, 1 - r.days), to); });
+    $$('[data-move]').forEach(b => b.onclick = () => { const r = ST.rep, n = r.days * b.dataset.move, to = stAdd(r.to, n) > r.today ? r.today : stAdd(r.to, n); show(stAdd(to, 1 - r.days), to); });
     $$('[data-more]').forEach(b => b.onclick = () => { const open = b.parentElement.classList.toggle('cut') === false; b.setAttribute('aria-expanded', open); b.textContent = open ? L('Show less') : b.dataset.more; });
     $$('[data-more]').forEach(b => { b.dataset.more = b.textContent; });
     const plot = $('.st-p'); if (plot) {
