@@ -576,6 +576,12 @@ test('statistics: the counter goes on public pages only; the key is never sent b
   assert.equal(r.ga.days.length, 7); assert.deepEqual(r.ga.days.map(d => d[1]), [0, 0, 0, 0, 14, 0, 5]); assert.equal(r.ga.days[6][0], new Date().toISOString().slice(0, 10));
   assert.deepEqual(r.search.queries.map(x => x[0]), ['composite fence kits <b>', 'fence near me']); assert.deepEqual(r.search.devices[0], ['MOBILE', 30, 1500, 17]);
   assert.deepEqual(r.search.now, [38, 2100, 18.4]); assert.deepEqual(r.search.pages[0].slice(0, 2), ['/shop.html', 20]); assert.equal(r.search.sitemap[0].errors, 0);
+  // the calendar: any days, the same number of days before them to compare, nothing after today
+  const now = new Date().toISOString().slice(0, 10), back = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), days = async (from, to) => a('/api/admin/stats/report?' + new URLSearchParams({ from, to }));
+  r = (await days(back(4), back(2))).data; assert.deepEqual([r.from, r.to, r.days, r.today], [back(4), back(2), 3, now]); assert.deepEqual(r.was, { from: back(7), to: back(5) });
+  assert.deepEqual(G.state.ranges, [[back(4), back(2)], [back(7), back(5)]]); assert.deepEqual(G.state.searched, [back(4), back(2)]); assert.deepEqual(r.ga.days.map(d => [d[0], d[1]]), [[back(4), 0], [back(3), 0], [back(2), 14]]);
+  r = (await days(back(1), back(-9))).data; assert.deepEqual([r.to, r.days], [now, 2]);
+  for (const [x, y] of [[back(2), back(4)], ['2026-02-31', '2026-03-02'], ['x', 'y'], [back(2), ''], [back(400), now], [back(-1), back(-2)]]) assert.equal((await days(x, y)).status, 400, x + ' ' + y);
   r = (await a('/api/admin/stats/index')).data; assert.ok(r.pages.length > 25); assert.deepEqual(r.pages[0].slice(0, 2), ['/', true]); assert.equal(r.pages.find(x => x[0].includes('product'))[1], false);
   G.state.deny = '/ga'; r = (await a('/api/admin/stats/report?days=90')).data; assert.equal(r.ga.error, 'no-access'); assert.equal(r.search.now[0], 38); G.state.deny = '';
   r = await put({ ga_id: '', ga_property: '', key: null }); assert.equal(r.data.account, ''); assert.ok(!(await page('/index.html')).includes('googletagmanager'));

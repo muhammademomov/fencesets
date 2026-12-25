@@ -734,7 +734,7 @@ async function api(req, res, url) {
         res.writeHead(302, { Location: `/admin.html?google=${r}#stats`, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); return res.end();
       }
     }
-    if (p === '/api/admin/stats/report' && m === 'GET') return send(res, 200, await STATS.report([7, 28, 90].find(d => d === Number(url.searchParams.get('days'))) || 28));
+    if (p === '/api/admin/stats/report' && m === 'GET') return send(res, 200, await STATS.report({ from: url.searchParams.get('from'), to: url.searchParams.get('to'), days: Number(url.searchParams.get('days')) }));
     if (p === '/api/admin/stats/index' && m === 'GET') return send(res, 200, await STATS.index());
     if (p === '/api/admin/price-list' && m === 'PUT') { // owner uploads the private price list file (catalog.json)
       if (!isOwner(user)) return fail(res, 403, 'Only the owner can upload the price list.');

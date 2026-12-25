@@ -8,16 +8,16 @@ const bad = (msg, code = 400) => { throw Object.assign(new Error(msg), { code })
 const HOSTS = { auth: 'https://accounts.google.com/o/oauth2/v2/auth', revoke: 'https://oauth2.googleapis.com/revoke', token: 'https://oauth2.googleapis.com/token', ga: 'https://analyticsdata.googleapis.com/v1beta', sc: 'https://www.googleapis.com/webmasters/v3', inspect: 'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect' };
 if (process.env.GOOGLE_TEST_URL) for (const k of Object.keys(HOSTS)) HOSTS[k] = process.env.GOOGLE_TEST_URL + k; // a pretend Google in the tests
 const b64 = x => Buffer.from(typeof x === 'string' ? x : JSON.stringify(x)).toString('base64url');
-const day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+const add = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10); // '2026-12-25', -1 → '2026-12-24'
 export const EVENTS = ['quote_request', 'contractor_apply', 'start_quote', 'calc_started', 'calc_calculated', 'select_color', 'state_pick', 'work_play'];
 const SCOPES = ['https://www.googleapis.com/auth/analytics.readonly', 'https://www.googleapis.com/auth/webmasters.readonly']; // reading only
 
 export function createStats({ keyFile, loginFile, setting, put, base, urls, names = () => ({}) }) {
-  let token = null, cache = new Map(), inspected = null, running = null, pending = null;
+  let token = null, cache = new Map(), zone = '', inspected = null, running = null, pending = null;
   const read = f => { try { return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null; } catch { return null; } };
   const write = (f, d) => { writeFileSync(f + '.new', JSON.stringify(d), { mode: 0o600 }); renameSync(f + '.new', f); };
   const key = () => read(keyFile), login = () => read(loginFile), back = base + 'api/admin/stats/google';
-  const forget = () => { token = null; inspected = null; cache.clear(); };
+  const forget = () => { token = null; inspected = null; zone = ''; cache.clear(); };
   const info = () => { const l = login(); return { ga_id: setting('ga_id'), ga_property: setting('ga_property'), account: key()?.client_email || '', client_id: l?.client_id || '', connected: !!l?.refresh_token, back }; };
   function saveKey(text) {
     let k; try { k = JSON.parse(text); } catch { }
@@ -87,15 +87,32 @@ export function createStats({ keyFile, loginFile, setting, put, base, urls, name
     token = null; try { return await ask(); } catch (e) { bad(e.message === 'refused' ? 'ended' : e.message, 502); } // the pass was cancelled: ask for a new one once
   }
   const ready = () => login()?.refresh_token || key() || bad('no-key');
-  async function visitors(days) {
+  // "Today" is the day in the time zone of the statistics (USA), not of the server or of the person who looks. Google tells the zone; asked once.
+  async function today() {
+    const p = setting('ga_property');
+    if (!zone && p) try {
+      const z = (await google(`${HOSTS.ga}/properties/${p}:batchRunReports`, { requests: [{ dateRanges: [{ startDate: 'today', endDate: 'today' }], dimensions: [{ name: 'date' }], metrics: [{ name: 'activeUsers' }] }] })).reports?.[0]?.metadata?.timeZone;
+      new Intl.DateTimeFormat('en-CA', { timeZone: z }); zone = z || '';
+    } catch { }
+    return new Date().toLocaleDateString('en-CA', { timeZone: zone || 'UTC' });
+  }
+  // The chosen days (from and to, both included) and the same number of days before them, to compare.
+  function period(now, { from, to, days }) {
+    const ok = d => /^\d{4}-\d\d-\d\d$/.test(d || '') && !Number.isNaN(Date.parse(d)) && add(d, 0) === d;
+    if (from || to) { if (!ok(from) || !ok(to) || from > to || from > now) bad('Choose the dates once more.'); if (to > now) to = now; }
+    else { to = now; from = add(now, 1 - (Number.isInteger(days) && days > 0 && days <= 366 ? days : 28)); }
+    const n = Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1; if (n > 366) bad('Choose one year or less.');
+    return { from, to, n, was: { from: add(from, -n), to: add(from, -1) } };
+  }
+  async function visitors({ from, to, n, was }) {
     ready(); const p = setting('ga_property'); if (!p) bad('no-property');
-    const range = { startDate: `${days - 1}daysAgo`, endDate: 'today' }, m = (...a) => a.map(name => ({ name }));
+    const range = { startDate: from, endDate: to }, m = (...a) => a.map(name => ({ name }));
     const top = (dim, metric, limit, only) => ({ dateRanges: [range], dimensions: m(dim), metrics: m(metric), limit, orderBys: [{ metric: { metricName: metric }, desc: true }], ...(only ? { dimensionFilter: { filter: { fieldName: dim, ...only } } } : {}) });
     const at = `${HOSTS.ga}/properties/${p}`, ask = requests => google(at + ':batchRunReports', { requests }); // Google takes 5 reports at a time
     const [a, b, c, live] = await Promise.all([
-      ask([{ dateRanges: [{ ...range, name: 'now' }, { startDate: `${2 * days - 1}daysAgo`, endDate: `${days}daysAgo`, name: 'before' }], metrics: m('activeUsers', 'sessions', 'screenPageViews', 'newUsers', 'averageSessionDuration') },
+      ask([{ dateRanges: [{ ...range, name: 'now' }, { startDate: was.from, endDate: was.to, name: 'before' }], metrics: m('activeUsers', 'sessions', 'screenPageViews', 'newUsers', 'averageSessionDuration') },
         top('sessionDefaultChannelGroup', 'sessions', 10), top('pagePath', 'screenPageViews', 15), top('region', 'activeUsers', 15), top('eventName', 'eventCount', 20, { inListFilter: { values: EVENTS } })]),
-      ask([{ dateRanges: [range], dimensions: m('date'), metrics: m('activeUsers', 'sessions'), limit: 100, orderBys: [{ dimension: { dimensionName: 'date' } }] },
+      ask([{ dateRanges: [range], dimensions: m('date'), metrics: m('activeUsers', 'sessions'), limit: 400, orderBys: [{ dimension: { dimensionName: 'date' } }] },
         top('deviceCategory', 'sessions', 6), top('operatingSystem', 'sessions', 8), top('browser', 'sessions', 8), top('pagePathPlusQueryString', 'screenPageViews', 250, { stringFilter: { matchType: 'BEGINS_WITH', value: '/product.html?' } })]),
       ask([top('sessionSource', 'sessions', 10), top('city', 'activeUsers', 15)]),
       google(at + ':runRealtimeReport', { metrics: m('activeUsers') })]);
@@ -106,9 +123,7 @@ export function createStats({ keyFile, loginFile, setting, put, base, urls, name
     // Two names of the same thing are one line: the home page and its old address, the two ways Google says "unknown".
     const same = l => { const o = new Map(); for (const [k, n] of l) { const x = k === '/index.html' ? '/' : k || '(not set)'; o.set(x, (o.get(x) || 0) + n); } return [...o].sort((x, y) => y[1] - x[1]); };
     // Google leaves out the days without visits: put them back as zeros, so the chart shows every day.
-    let zone = b.reports?.[0]?.metadata?.timeZone; try { new Intl.DateTimeFormat('en-CA', { timeZone: zone }); } catch { zone = 'UTC'; }
-    const today = Date.parse(new Date().toLocaleDateString('en-CA', { timeZone: zone })), byDay = [];
-    for (let i = days - 1; i >= 0; i--) { const d = new Date(today - i * 864e5).toISOString().slice(0, 10); byDay.push([d, ...(seen.get(d.replace(/-/g, '')) || [0, 0])]); }
+    const byDay = []; for (let i = 0; i < n; i++) { const d = add(from, i); byDay.push([d, ...(seen.get(d.replace(/-/g, '')) || [0, 0])]); }
     return { now: total('now'), before: total('before'), live: Number(live.rows?.[0]?.metricValues?.[0]?.value || 0), days: byDay, devices: rows(b, 1), systems: rows(b, 2), browsers: rows(b, 3), products: [...styles].sort((x, y) => y[1] - x[1]).slice(0, 15),
       channels: rows(a, 1), sources: same(rows(c, 0)), pages: same(rows(a, 2)), regions: same(rows(a, 3)), cities: same(rows(c, 1)), events: EVENTS.map(e => [e, ev[e] || 0]) };
   }
@@ -116,18 +131,20 @@ export function createStats({ keyFile, loginFile, setting, put, base, urls, name
     const host = new URL(base).hostname, l = ((await google(HOSTS.sc + '/sites')).siteEntry || []).filter(s => s.permissionLevel !== 'siteUnverifiedUser').map(s => s.siteUrl);
     return ['sc-domain:' + host.replace(/^www\./, ''), base].find(u => l.includes(u)) || bad('no-access', 502);
   }
-  async function search(days) {
-    const s = HOSTS.sc + '/sites/' + encodeURIComponent(await site()), ask = (from, to, dimension) => google(s + '/searchAnalytics/query', { startDate: day(from), endDate: day(to), dataState: 'all', ...(dimension ? { dimensions: [dimension], rowLimit: 500 } : {}) });
-    const [a, b, q, p, dev, maps] = await Promise.all([ask(days - 1, 0), ask(2 * days - 1, days), ask(days - 1, 0, 'query'), ask(days - 1, 0, 'page'), ask(days - 1, 0, 'device'), google(s + '/sitemaps')]);
+  async function search({ from, to, was }) {
+    const s = HOSTS.sc + '/sites/' + encodeURIComponent(await site()), ask = (a, b, dimension) => google(s + '/searchAnalytics/query', { startDate: a, endDate: b, dataState: 'all', ...(dimension ? { dimensions: [dimension], rowLimit: 500 } : {}) });
+    const [a, b, q, p, dev, maps] = await Promise.all([ask(from, to), ask(was.from, was.to), ask(from, to, 'query'), ask(from, to, 'page'), ask(from, to, 'device'), google(s + '/sitemaps')]);
     const row = r => [r.clicks || 0, r.impressions || 0, r.position || 0], list = (d, n) => (d.rows || []).map(r => [r.keys[0], ...row(r)]).sort((x, y) => y[1] - x[1] || y[2] - x[2]).slice(0, n); // most visits first, then most shown
     return { now: row(a.rows?.[0] || {}), before: row(b.rows?.[0] || {}), queries: list(q, 40), pages: list(p, 20).map(([u, ...x]) => [u.replace(base, '/'), ...x]), devices: list(dev, 5), sitemap: (maps.sitemap || []).map(x => ({ path: x.path, read: x.lastDownloaded || '', errors: Number(x.errors || 0) })) };
   }
-  async function report(days) {
-    if (!login()?.refresh_token && !key()) return { days, ga: { error: 'no-key' }, search: { error: 'no-key' } };
-    const hit = cache.get(days); if (hit && hit.until > Date.now()) return hit.data;
-    const part = async f => { try { return await f(days); } catch (e) { return { error: e.message }; } };
-    const [ga, sc] = await Promise.all([part(visitors), part(search)]), data = { days, ga, search: sc, at: new Date().toISOString() };
-    if (!ga.error && !sc.error) cache.set(days, { data, until: Date.now() + 2 * 6e4 });
+  async function report(ask) {
+    const on = login()?.refresh_token || key(), now = on ? await today() : new Date().toISOString().slice(0, 10), t = period(now, ask), id = t.from + t.to, about = { from: t.from, to: t.to, days: t.n, was: t.was, today: now };
+    if (!on) return { ...about, ga: { error: 'no-key' }, search: { error: 'no-key' } };
+    const hit = cache.get(id); if (hit && hit.until > Date.now()) return hit.data;
+    const part = async f => { try { return await f(t); } catch (e) { return { error: e.message }; } };
+    const [ga, sc] = await Promise.all([part(visitors), part(search)]), data = { ...about, ga, search: sc, at: new Date().toISOString() };
+    if (cache.size > 40) cache.clear();
+    if (!ga.error && !sc.error) cache.set(id, { data, until: Date.now() + 2 * 6e4 });
     return data;
   }
   // Which pages Google has: asked page by page (Google allows 2000 questions a day), the answer is kept for 6 hours.
