@@ -69,7 +69,10 @@ function shell() {
 function go(k) {
   cur = k; history.replaceState(null, '', '#' + (k === 'client' ? 'client-' + OR.open : k));
   $$('[data-go]').forEach(b => b.setAttribute('aria-current', b.dataset.go === (k === 'ptexts' ? 'pages' : k)));
-  const S = SECTIONS[k];
+  const S = SECTIONS[k], sd = $('.ad-side'), on = sd.querySelector('[data-go][aria-current=true]');
+  if (on) sd.scrollLeft = on.offsetLeft - (sd.clientWidth - on.offsetWidth) / 2; // on a phone the menu is one line: show the open section
+  if (on && (on.offsetTop < sd.scrollTop || on.offsetTop + on.offsetHeight > sd.scrollTop + sd.clientHeight)) sd.scrollTop = on.offsetTop - sd.clientHeight / 2;
+  scrollTo({ top: 0, behavior: 'instant' });
   $('#ttl').textContent = L(S.title); $('#sub').textContent = S.sub ? L(S.sub) : '';
   PV.url = ''; PV.frame = null;
   const pane = $('#pane');
@@ -108,6 +111,7 @@ function savebar() {
     $('#svTheirs').onclick = async () => { const k = SV.conflict.key; try { const r = await api('/api/admin/content'); SV.conflict = null; STATE[k] = r.state[k]; applyServer(k, r.content[k]); redraw(); } catch (x) { toast(L(x.message)); } };
   }
   const keys = draftKeys(), names = keys.map(k => L(KEY_NAMES[k])).join(', '), x = SV.conflict, at = keys.map(k => STATE[k].draft && STATE[k].draft.at).filter(Boolean).sort().pop();
+  sb.hidden = !keys.length && !x && !SV.err && !['pages', 'ptexts', 'work', 'faq', 'install', 'calculator', 'settings', 'products'].includes(cur); // sections without a draft do not need it
   $('#undo').disabled = !UNDO.length; $('#redo').disabled = !REDO.length;
   const tx = $('#svText'); tx.className = x || SV.err ? 'sverr' : keys.length ? 'dirty' : 'small mute';
   tx.textContent = x ? `${L(KEY_NAMES[x.key])}: ${L('changed in another window')}${x.by ? ` (${x.by})` : ''}`
@@ -150,7 +154,7 @@ async function publish() {
     if (await saveAllDrafts() && draftKeys().length) {
       const r = await api('/api/admin/publish', { method: 'POST', body: { revs: Object.fromEntries(Object.entries(STATE).map(([k, v]) => [k, v.rev])) } });
       STATE = r.state; toast(L('Published. The website is updated.')); setTimeout(flushPrices);
-      if (PV.frame) { PV.ready = false; PV.frame.src = PV.url; } // reload the preview from the published version
+      if (PV.frame) { PV.ready = false; PV.frame.src = PV.url.split('#')[0]; } // reload the preview from the published version
       if (cur === 'history') { await SECTIONS.history.load(); redraw(); }
     }
   } catch (x) {
@@ -232,7 +236,7 @@ function bindPreview() {
 function setPreview(url) {
   if (!PV.frame || !url) return;
   $('#pvOpen').href = url;
-  if (PV.url !== url) { PV.url = url; PV.ready = false; PV.frame.src = url; } else pushPreview();
+  if (PV.url !== url) { PV.url = url; PV.ready = false; PV.at = url.split('#')[1] || ''; PV.frame.src = url.split('#')[0]; } else pushPreview();
 }
 function publicCatalog(c) {
   return { ...c, colors: c.colors.filter(x => !x.hidden), styles: c.styles.filter(s => !s.hidden).map(s => ({ ...s, variants: s.variants.filter(v => !v.hidden) })).filter(s => s.variants.length), gates: { ...c.gates, kits: c.gates.kits.filter(k => !k.hidden).map(k => ({ ...k, options: (k.options || []).filter(o => !o.hidden) })).filter(k => k.options.length) } };
@@ -250,6 +254,8 @@ let pvT; const schedulePreview = () => { clearTimeout(pvT); pvT = setTimeout(pus
 window.addEventListener('message', e => {
   if (e.origin !== location.origin || !e.data || e.data.type !== 'fs-preview-ready' || !PV.frame || e.source !== PV.frame.contentWindow) return;
   PV.ready = true; pushPreview();
+  const at = PV.at, w = PV.frame.contentWindow; PV.at = '';
+  if (at) setTimeout(() => { const el = w.document && w.document.getElementById(at); if (el) w.scrollTo(0, el.getBoundingClientRect().top + w.scrollY - 80); }, 400); // inside the frame only
 });
 
 /* ---------- form builder ---------- */
@@ -499,7 +505,7 @@ function bindPageTabs() {
 const PT_TAG = { h1: 'Title', h2: 'Heading', h3: 'Heading', li: 'List item', td: 'Table cell', th: 'Table cell', summary: 'Question', a: 'Button', button: 'Button', gtitle: 'Browser tab title', gtext: 'Google description' };
 function textField(x, prev) {
   const v = C.texts[x.k], now = v ?? x.text, label = x.tag === 'p' && prev && prev.tag === 'summary' ? 'Answer' : PT_TAG[x.tag] || 'Text';
-  return `<label class="af"><span>${L(label)} <button class="mini" type="button" data-tback="${esc(x.k)}"${v == null || v === x.text ? ' hidden' : ''}>${L('Original text')}</button></span><textarea ${dp(['texts', x.k])} style="min-height:0" rows="${Math.min(8, Math.max(1, Math.ceil(now.length / 60)))}">${esc(now)}</textarea></label>`;
+  return `<label class="af"><span class="af-l">${L(label)} <button class="mini" type="button" data-tback="${esc(x.k)}"${v == null || v === x.text ? ' hidden' : ''}>${L('Original text')}</button></span><textarea ${dp(['texts', x.k])} style="min-height:0" rows="${Math.min(8, Math.max(1, Math.ceil(now.length / 60)))}">${esc(now)}</textarea></label>`;
 }
 function textPanels(id) {
   const p = PT.find(x => x.id === id), groups = [];
@@ -591,7 +597,7 @@ const SECTIONS = {
   /* ----- FAQ ----- */
   work: {
     title: 'Our Work', sub: 'Videos and texts of the Our Work page. Hide a video you do not like, change the order or add a new one from the Media library.', preview: () => 'work.html',
-    draw: () => { const w = C.site.work || (C.site.work = []); return `<h2 style="font-size:20px;margin:0 0 10px">${L('Texts of the page')}</h2>${textPanels('work')}<h2 style="font-size:20px;margin:24px 0 10px">${L('Videos')}</h2><div class="panel"><h3>${L('On the website')}</h3>${w.length ? visRow(['site', 'work'], w, x => x.title || x.video) : `<p class="mute small">${L('No videos yet.')}</p>`}</div>
+    draw: () => { const w = C.site.work || (C.site.work = []); return `<h2 class="ad-h">${L('Texts of the page')}</h2>${textPanels('work')}<h2 class="ad-h">${L('Videos')}</h2><div class="panel"><h3>${L('On the website')}</h3>${w.length ? visRow(['site', 'work'], w, x => x.title || x.video) : `<p class="mute small">${L('No videos yet.')}</p>`}</div>
       <div class="panel">${field({ k: 'work', label: 'Videos', type: 'list', addLabel: 'Add video', item: { title: 'New video', video: '', poster: '', wide: false }, title: x => (x.title || x.video || '') + (x.hidden ? ' (' + L('Hidden') + ')' : ''),
         fields: [{ k: 'title', label: 'Caption' }, { k: 'video', label: 'Video (MP4)', type: 'video' }, { k: 'poster', label: 'Cover picture', type: 'image' }, { k: 'wide', label: 'Wide (landscape) video', type: 'check' }, { k: 'hidden', label: 'Hide from the website', type: 'check' }] }, ['site'])}</div>`; },
     bind: () => { bindVis(); bindTexts(); }, onInput: textTyped,
@@ -618,9 +624,9 @@ const SECTIONS = {
     title: 'Calculator', sub: 'How the fence calculator counts kits, and its texts.',
     draw: () => {
       const c = C.calculator, w = +c.sectionWidth || 6, x = +c.extraPercent || 0, ex = 100, kits = Math.ceil(ex * (1 + x / 100) / w);
-      return `<div class="panel"><h3>${L('Calculation method')}</h3>${fields([{ k: 'sectionWidth', label: 'Section width, feet', type: 'num', min: 1, step: 0.5 }, { k: 'extraPercent', label: 'Extra for cuts and spares, %', type: 'num', min: 0, step: 1 }], ['calculator'])}
+      return `<div class="panel two-f"><h3>${L('Calculation method')}</h3>${fields([{ k: 'sectionWidth', label: 'Section width, feet', type: 'num', min: 1, step: 0.5 }, { k: 'extraPercent', label: 'Extra for cuts and spares, %', type: 'num', min: 0, step: 1 }], ['calculator'])}
        <p class="note small" style="margin-top:12px" id="calcEx">${L('Formula')}: ${L('kits')} = ⌈ ${L('length')} × (1 + ${x}%) ÷ ${w} ⌉. ${L('Example')}: ${ex} ft → <b>${kits}</b> ${L('kits')}.</p></div>
-      <div class="panel"><h3>${L('Texts')}</h3>${fields([{ k: 'title', label: 'Title' }, { k: 'intro', label: 'Intro', type: 'area', rows: 2 }, { k: 'customMessage', label: 'Message for corners, gates and several sides', type: 'area', rows: 2 }, { k: 'customHelp', label: 'Text after this message', type: 'area', rows: 2 }, { k: 'endPostNote', label: 'Note about end posts', type: 'area', rows: 2 }], ['calculator'])}
+      <div class="panel two-f one-hint"><h3>${L('Texts')}</h3>${fields([{ k: 'title', label: 'Title' }, { k: 'intro', label: 'Intro', type: 'area', rows: 2 }, { k: 'customMessage', label: 'Message for corners, gates and several sides', type: 'area', rows: 2 }, { k: 'customHelp', label: 'Text after this message', type: 'area', rows: 2 }, { k: 'endPostNote', label: 'Note about end posts', type: 'area', rows: 2 }], ['calculator'])}
        <p class="small" style="margin-top:12px"><a href="calculator.html" target="_blank" rel="noopener">${L('Open the calculator')} ↗</a> <span class="mute">${L('(shows the published version)')}</span></p></div>`;
     },
     onInput(p) { if (p[1] === 'sectionWidth' || p[1] === 'extraPercent') { const c = C.calculator, w = +c.sectionWidth || 6, x = +c.extraPercent || 0; $('#calcEx').innerHTML = `${L('Formula')}: ${L('kits')} = ⌈ ${L('length')} × (1 + ${x}%) ÷ ${w} ⌉. ${L('Example')}: 100 ft → <b>${Math.ceil(100 * (1 + x / 100) / w)}</b> ${L('kits')}.`; } },
@@ -638,7 +644,7 @@ const SECTIONS = {
       const TX = { 'shop.title': 'Shop page: title', 'shop.intro': 'Shop page: intro', 'gates.title': 'Gates page: title', 'gates.intro': 'Gates page: intro', 'gates.postsWarning': 'Gates page: posts warning', 'quote.title': 'Quote form: title', 'quote.intro': 'Quote form: intro', 'quote.thanks': 'Quote form: after sending', 'price.quote': 'Price label when no price', 'price.quoteHint': 'Hint under that label' };
       const HU = (k, label) => ({ k, label, type: 'hue', hexOnly: true, def: THEME_DEF[k] || (k === 'btnBg' ? themeHex('primary', C.site.theme || {}) : '#ffffff') });
       const FN = [['', 'Automatic'], ...Object.keys(FONTS).map(f => [f, f])];
-      return `<div class="panel"><h3>${L('Colors and fonts')}</h3><p class="mute small" style="margin:-4px 0 12px">${L('These apply to the whole website. Empty = the original look.')}</p>
+      return `<div class="subtabs">${['Colors and fonts', 'Contacts', 'Brand', 'Top menu', 'Footer', 'Short page texts'].map((t, i) => `<button class="chip" type="button" data-jump="${i}">${L(t)}</button>`).join('')}</div><div class="panel"><h3>${L('Colors and fonts')}</h3><p class="mute small" style="margin:-4px 0 12px">${L('These apply to the whole website. Empty = the original look.')}</p>
        <div class="hgrid">${fields([HU('primary', 'Main color'), HU('accent', 'Accent'), HU('text', 'Text'), HU('muted', 'Secondary text'), HU('bg', 'Page background'), HU('card', 'Cards and header'), HU('dark', 'Dark band'), HU('btnBg', 'Button color'), HU('btnText', 'Button text'),
         { k: 'btnShape', label: 'Button shape', type: 'select', opts: [['', 'Rounded (original)'], ['0', 'Square corners'], ['6', 'Slightly rounded'], ['99', 'Pill']] }, { k: 'font', label: 'Text font', type: 'select', opts: FN }, { k: 'headFont', label: 'Heading font', type: 'select', opts: FN }], ['site', 'theme'])}</div>
        ${C.site.theme ? `<button class="mini" type="button" data-hue="" ${dp(['site', 'theme'])} style="margin-top:12px">${L('Back to the original colors and fonts')}</button>` : ''}</div>
@@ -650,6 +656,7 @@ const SECTIONS = {
         { k: 'footerColumns', label: 'Link columns', type: 'list', addLabel: 'Add column', item: { title: 'Column', links: [] }, fields: [{ k: 'title', label: 'Column title' }, { k: 'links', label: 'Links', type: 'list', addLabel: 'Add link', item: { label: 'Page', href: 'index.html' }, fields: LINK }] }], ['site'])}</div>
       <div class="panel"><h3>${L('Short page texts')}</h3>${fields(Object.keys(TX).map(k => ({ k, label: TX[k] || k, type: 'area', rows: 2 })), ['texts'])}</div>`;
     },
+    bind: () => $$('[data-jump]').forEach(b => b.onclick = () => $$('#ed>.panel')[b.dataset.jump].scrollIntoView({ behavior: 'instant' })),
   },
 
   /* ----- products (catalog) ----- */
@@ -715,11 +722,11 @@ const SECTIONS = {
   contractors: {
     title: 'Contractors', sub: 'Contractor applications. Approved contractors see contractor prices.',
     load: refreshCounts,
-    draw: () => D.contractors.length ? `<div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>${L('Company')}</th><th>${L('Contact')}</th><th>${L('Business')}</th><th>${L('Applied')}</th><th>${L('Status')}</th><th></th></tr></thead><tbody>${D.contractors.map(c => `<tr>
+    draw: () => D.contractors.length ? `<div class="card"><div class="tbl-wrap"><table class="tbl stack"><thead><tr><th>${L('Company')}</th><th>${L('Contact')}</th><th>${L('Business')}</th><th>${L('Applied')}</th><th>${L('Status')}</th><th></th></tr></thead><tbody>${D.contractors.map(c => `<tr>
       <td><b>${esc(c.company)}</b><div class="small mute">${esc(c.address)}</div></td><td>${esc(c.first_name)} ${esc(c.last_name)}<div class="small"><a href="mailto:${esc(c.email)}">${esc(c.email)}</a><br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></div></td>
       <td>${esc(c.business_type)}<div class="small mute">EIN ${esc(c.ein)}${c.website ? `<br>${esc(c.website)}` : ''}</div></td><td>${when(c.created_at)}</td><td><span class="st st-${esc(c.status)}">${esc(L(c.status))}</span></td>
       <td class="ta-r nowrap">${c.status !== 'approved' ? `<button class="btn sm" type="button" data-c="${c.id}" data-s="approved">${L('Approve')}</button>` : ''} ${c.status !== 'rejected' ? `<button class="btn sm ghost" type="button" data-c="${c.id}" data-s="rejected">${L('Reject')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div></div>
-      <p class="small mute" style="margin-top:10px">${L('Check the EIN and business details before approving.')}</p>` : `<p class="mute">${L('No applications yet.')}</p>`,
+      <p class="small mute" style="margin-top:10px">${L('Check the EIN and business details before approving.')}</p>` : emptyBox('No applications yet.'),
     bind() { $$('[data-c]').forEach(b => b.onclick = async () => { if (!confirm(L(b.dataset.s === 'approved' ? 'Approve this contractor?' : 'Reject this contractor?'))) return; try { await api('/api/admin/contractors/' + b.dataset.c, { method: 'PATCH', body: { status: b.dataset.s } }); toast(L('Saved.')); await refreshCounts(); redraw(); } catch (x) { toast(x.message); } }); },
   },
   prices: {
@@ -727,15 +734,14 @@ const SECTIONS = {
     load: async () => { const p = await api('/api/admin/prices'); D.prices = p.prices; D.flags = p.flags; D.priceList = p.priceList; },
     draw() {
       const q = (PRQ.q || '').toLowerCase(), list = D.prices.filter(p => !q || (p.name + ' ' + p.sku).toLowerCase().includes(q));
-      const pl = D.priceList || {}, plBox = `<div class="${pl.count ? 'note' : 'warn'} small" style="margin-bottom:12px">${pl.count ? `${L('Official price list loaded')}: <b>${pl.count}</b> ${L('prices')}.` : `<b>${L('The official price list is not loaded.')}</b> ${L('Contractor prices are empty until the owner uploads the file catalog.json.')}`}
-        ${ME.owner ? `<label class="btn sm ghost" style="margin-left:8px">${L(pl.count ? 'Replace price list' : 'Upload price list (catalog.json)')}<input type="file" id="plUp" accept="application/json,.json" hidden></label>` : ''}</div>`;
-      return plBox + `<div class="warn small" style="margin-bottom:12px">${L('Without a retail price the website shows "Request a Quote". Contractor prices are visible only to approved contractors.')}</div>
-      <input id="pq" placeholder="${L('Search by name or SKU')}" value="${esc(PRQ.q || '')}" style="max-width:360px;min-height:40px;margin-bottom:12px">
-      <div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>${L('Product')}</th><th>SKU</th><th class="ta-r">${L('Price list')}</th><th>${L('Contractor price')}</th><th>${L('Retail price (public)')}</th><th></th></tr></thead><tbody>${list.map(p => `<tr>
-       <td>${esc(p.name)}</td><td class="mono">${esc(p.sku)}</td><td class="ta-r">${money(p.source)}</td>
-       <td><input class="pin" type="number" step="0.01" min="0" value="${p.contractor ?? ''}" data-k="contractor" data-sku="${esc(p.sku)}" aria-label="${L('Contractor price')} ${esc(p.sku)}"${p.contractor !== p.source ? ' style="border-color:#e0a200"' : ''}></td>
-       <td><input class="pin" type="number" step="0.01" min="0" value="${p.retail ?? ''}" placeholder="${L('Quote')}" data-k="retail" data-sku="${esc(p.sku)}" aria-label="${L('Retail price (public)')} ${esc(p.sku)}"></td>
-       <td><button class="btn sm ghost" type="button" data-save="${esc(p.sku)}">${L('Save')}</button></td></tr>`).join('')}</tbody></table></div></div>`;
+      const pl = D.priceList || {}, plBox = `<div class="panel pr-top"><div class="pr-l"><p class="${pl.count ? 'pr-ok' : 'warn small'}">${pl.count ? '✓ ' : ''}${pl.count ? `${L('Official price list loaded')}: <b>${pl.count}</b> ${L('prices')}.` : `<b>${L('The official price list is not loaded.')}</b> ${L('Contractor prices are empty until the owner uploads the file catalog.json.')}`}</p><p class="mute small">${L('Without a retail price the website shows "Request a Quote". Contractor prices are visible only to approved contractors.')}</p></div>
+        ${ME.owner ? `<label class="btn sm ghost">${L(pl.count ? 'Replace price list' : 'Upload price list (catalog.json)')}<input type="file" id="plUp" accept="application/json,.json" hidden></label>` : ''}</div>`;
+      return plBox + `<div class="card pr"><div class="pr-q"><input id="pq" type="search" placeholder="${L('Search by name or SKU')}" aria-label="${L('Search by name or SKU')}" value="${esc(PRQ.q || '')}"><span class="mute small">${list.length} ${L('of')} ${D.prices.length}</span></div>
+      <div class="tbl-wrap"><table class="tbl stack"><thead><tr><th>${L('Product')}</th><th>SKU</th><th class="ta-r">${L('Price list')}</th><th>${L('Contractor price')}</th><th>${L('Retail price (public)')}</th><th></th></tr></thead><tbody>${list.map(p => `<tr>
+       <td><b>${esc(p.name)}</b></td><td class="mono" data-l="SKU">${esc(p.sku)}</td><td class="ta-r" data-l="${L('Price list')}">${money(p.source)}</td>
+       <td data-l="${L('Contractor price')}"><input class="pin" type="number" step="0.01" min="0" value="${p.contractor ?? ''}" data-k="contractor" data-sku="${esc(p.sku)}" aria-label="${L('Contractor price')} ${esc(p.sku)}"${p.contractor !== p.source ? ' style="border-color:#e0a200"' : ''}></td>
+       <td data-l="${L('Retail price (public)')}"><input class="pin" type="number" step="0.01" min="0" value="${p.retail ?? ''}" placeholder="${L('Quote')}" data-k="retail" data-sku="${esc(p.sku)}" aria-label="${L('Retail price (public)')} ${esc(p.sku)}"></td>
+       <td class="ta-r"><button class="btn sm ghost" type="button" data-save="${esc(p.sku)}">${L('Save')}</button></td></tr>`).join('')}</tbody></table></div>${list.length ? '' : `<p class="mute pr-0">${L('Nothing found.')}</p>`}</div>`;
     },
     bind() {
       const pu = $('#plUp'); if (pu) pu.onchange = async e => {
@@ -753,10 +759,10 @@ const SECTIONS = {
   media: {
     title: 'Media library', sub: 'Upload photos (JPG, PNG, WEBP), videos (MP4) and PDFs, then choose them in any image field.',
     load: loadMedia,
-    draw: () => `<label class="drop" id="drop"><b>${L('Drop files here or click to upload')}</b><br><span class="small">${L('Photos up to 15 MB, videos up to 80 MB, PDF up to 30 MB')}</span><input type="file" id="upl" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,application/pdf" hidden></label>
-     <div class="grid-s" style="margin-top:16px">${MEDIA.map(m => `<div class="mi">${kindOf(m.mime) === 'image' ? `<img class="pv-t" src="${src(m.url)}" alt="" loading="lazy">` : `<span class="pv-t">${kindOf(m.mime) === 'video' ? 'MP4' : 'PDF'}</span>`}
+    draw: () => `<label class="drop" id="drop"><b>${L('Drop files here or click to upload')}</b><span class="small">${L('Photos up to 15 MB, videos up to 80 MB, PDF up to 30 MB')}</span><input type="file" id="upl" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,application/pdf" hidden></label>
+     ${MEDIA.length ? `<h2 class="ad-h">${L('Files')} <small>${MEDIA.length}</small></h2>` : ''}<div class="grid-s">${MEDIA.map(m => `<div class="mi">${kindOf(m.mime) === 'image' ? `<img class="pv-t" src="${src(m.url)}" alt="" loading="lazy">` : `<span class="pv-t">${kindOf(m.mime) === 'video' ? 'MP4' : 'PDF'}</span>`}
       <div class="b"><span title="${esc(m.name)}"><b>${esc(m.name)}</b></span><span class="mute">${kb(m.size)} · ${when(m.at)}</span><code style="font-size:11px;word-break:break-all">${esc(m.url)}</code>
-      <span><button class="btn sm ghost" type="button" data-copy="${esc(m.url)}">${L('Copy link')}</button> <button class="ib del" type="button" data-mdel="${m.id}" aria-label="${L('Delete')}" title="${L('Delete')}">✕</button></span></div></div>`).join('') || `<p class="mute">${L('Nothing uploaded yet.')}</p>`}</div>`,
+      <span><button class="btn sm ghost" type="button" data-copy="${esc(m.url)}">${L('Copy link')}</button> <button class="ib del" type="button" data-mdel="${m.id}" aria-label="${L('Delete')}" title="${L('Delete')}">✕</button></span></div></div>`).join('')}</div>${MEDIA.length ? '' : emptyBox('Nothing uploaded yet.')}`,
     bind() {
       const drop = $('#drop'), up = async files => { await uploadFiles(files); redraw(); };
       $('#upl').onchange = e => up(e.target.files);
@@ -774,13 +780,13 @@ const SECTIONS = {
   team: {
     title: 'Team', sub: 'Who can sign in to this admin panel.',
     load: async () => { D.team = ME.owner ? (await api('/api/admin/team')).team : []; },
-    draw: () => `${ME.owner ? `<div class="panel"><h3>${L('Team members')}</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>${L('Name')}</th><th>${L('Email')}</th><th>${L('Role')}</th><th>${L('Status')}</th><th></th></tr></thead><tbody>${D.team.map(u => `<tr>
-       <td>${esc(u.name || '—')}</td><td>${esc(u.email)}</td><td>${L(u.role === 'admin' ? 'Owner' : 'Staff')}</td><td>${u.status === 'disabled' ? `<span class="badge">${L('Turned off')}</span>` : L('Active')}</td>
-       <td class="ta-r nowrap">${u.role === 'staff' ? `<button class="btn sm ghost" type="button" data-tp="${u.id}">${L('New password')}</button> <button class="btn sm ghost" type="button" data-ta="${u.id}" data-on="${u.status === 'disabled'}">${L(u.status === 'disabled' ? 'Turn on' : 'Turn off')}</button> <button class="ib del" type="button" data-td="${u.id}" aria-label="${L('Delete')}" title="${L('Delete')}">✕</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
-      <h3 style="margin-top:20px">${L('Add a staff member')}</h3><form class="row2" id="tf" novalidate><label class="af">${L('Name')}<input name="name"></label><label class="af">${L('Email')}<input name="email" type="email" autocomplete="off"></label>
-       <label class="af">${L('Password (min 8 characters)')}<input name="password" type="text" autocomplete="new-password"></label><div style="display:flex;align-items:flex-end"><button class="btn sm" type="submit">${L('Add')}</button></div></form>
-      <p class="small mute" style="margin-top:10px">${L('Staff can do everything except manage the team. Every change is recorded in History with their email.')}</p></div>` : `<p class="note small">${L('Only the owner can add or remove team members.')}</p>`}
-      <div class="panel"><h3>${L('My password')}</h3><form class="row2" id="pf" novalidate><label class="af">${L('Current password')}<input name="current" type="password" autocomplete="current-password"></label><label class="af">${L('New password (min 8 characters)')}<input name="next" type="password" autocomplete="new-password"></label><div><button class="btn sm" type="submit">${L('Change password')}</button></div></form></div>`,
+    draw: () => `${ME.owner ? `<div class="panel"><h3>${L('Team members')}</h3><div class="tbl-wrap"><table class="tbl stack"><thead><tr><th>${L('Name')}</th><th>${L('Email')}</th><th>${L('Role')}</th><th>${L('Status')}</th><th></th></tr></thead><tbody>${D.team.map(u => `<tr>
+       <td><b>${esc(u.name || '—')}</b></td><td data-l="${L('Email')}">${esc(u.email)}</td><td data-l="${L('Role')}">${L(u.role === 'admin' ? 'Owner' : 'Staff')}</td><td data-l="${L('Status')}">${u.status === 'disabled' ? `<span class="badge">${L('Turned off')}</span>` : L('Active')}</td>
+       <td class="ta-r nowrap">${u.role === 'staff' ? `<button class="btn sm ghost" type="button" data-tp="${u.id}">${L('New password')}</button> <button class="btn sm ghost" type="button" data-ta="${u.id}" data-on="${u.status === 'disabled'}">${L(u.status === 'disabled' ? 'Turn on' : 'Turn off')}</button> <button class="ib del" type="button" data-td="${u.id}" aria-label="${L('Delete')}" title="${L('Delete')}">✕</button>` : ''}</td></tr>`).join('')}</tbody></table></div></div><div class="duo">
+      <div class="panel"><h3>${L('Add a staff member')}</h3><form class="fs" id="tf" novalidate><label class="af">${L('Name')}<input name="name"></label><label class="af">${L('Email')}<input name="email" type="email" autocomplete="off"></label>
+       <label class="af">${L('Password (min 8 characters)')}<input name="password" type="text" autocomplete="new-password"></label><div><button class="btn sm" type="submit">${L('Add')}</button></div></form>
+      <p class="small mute" style="margin:12px 0 0">${L('Staff can do everything except manage the team. Every change is recorded in History with their email.')}</p></div>` : `<p class="note small" style="margin-top:0">${L('Only the owner can add or remove team members.')}</p><div class="duo">`}
+      <div class="panel"><h3>${L('My password')}</h3><form class="fs" id="pf" novalidate><label class="af">${L('Current password')}<input name="current" type="password" autocomplete="current-password"></label><label class="af">${L('New password (min 8 characters)')}<input name="next" type="password" autocomplete="new-password"></label><div><button class="btn sm" type="submit">${L('Change password')}</button></div></form></div></div>`,
     bind() {
       const tf = $('#tf'); if (tf) tf.onsubmit = async e => { e.preventDefault(); try { await api('/api/admin/team', { method: 'POST', body: Object.fromEntries(new FormData(tf)) }); toast(L('Staff member added. Give them the email and password.')); await SECTIONS.team.load(); redraw(); } catch (x) { toast(x.message); } };
       $$('[data-tp]').forEach(b => b.onclick = async () => { const pw = prompt(L('New password (min 8 characters)')); if (!pw) return; try { await api('/api/admin/team/' + b.dataset.tp, { method: 'PATCH', body: { password: pw } }); toast(L('Password changed.')); } catch (x) { toast(x.message); } });
@@ -792,12 +798,17 @@ const SECTIONS = {
   history: {
     title: 'History', sub: 'Who changed what, and earlier versions you can bring back.',
     load: async () => { const [a, h] = await Promise.all([api('/api/admin/activity'), api('/api/admin/history' + (HI.key ? '?key=' + HI.key : ''))]); D.activity = a.activity; D.history = h.history; },
-    draw: () => `<div class="row2" style="align-items:start"><div class="panel"><h3>${L('Saved versions')}</h3>
-      <select id="hk" style="min-height:40px;margin-bottom:12px"><option value="">${L('All sections')}</option>${Object.entries(KEY_NAMES).map(([k, t]) => `<option value="${k}"${k === HI.key ? ' selected' : ''}>${L(t)}</option>`).join('')}</select>
-      ${D.history.length ? `<div class="tbl-wrap"><table class="tbl"><tbody>${D.history.map(h => `<tr><td><b>${L(KEY_NAMES[h.key] || h.key)}</b><div class="small mute">${when(h.at)} · ${esc(h.by || '')}</div><div class="small">${esc(/^Restored/.test(h.note || '') && LANG === 'ru' ? 'Возвращена версия от ' + h.note.slice(22) : L(h.note || ''))}</div></td><td class="ta-r"><button class="btn sm ghost" type="button" data-hr="${h.id}">${L('Restore')}</button></td></tr>`).join('')}</tbody></table></div>` : `<p class="mute small">${L('No saved versions yet. The site uses the original content.')}</p>`}
-      ${HI.key ? `<button class="btn sm ghost" type="button" id="hreset" style="margin-top:12px">${L('Reset this section to the original')}</button>` : ''}</div>
-     <div class="panel"><h3>${L('Activity')}</h3>${D.activity.length ? `<div class="tbl-wrap"><table class="tbl"><tbody>${D.activity.map(a => `<tr><td class="small nowrap mute">${when(a.at)}</td><td class="small"><b>${esc(a.by || '')}</b><br>${esc(LANG === 'ru' ? L(a.action) : ACTION_EN[a.action] || a.action)} ${esc(L(KEY_NAMES[a.detail] || a.detail || ''))}</td></tr>`).join('')}</tbody></table></div>` : `<p class="mute small">${L('Nothing yet.')}</p>`}</div></div>`,
+    draw: () => {
+      const cut = (k, list) => HI.all[k] ? list : list.slice(0, 12);
+      const more = (k, list) => list.length > 12 ? `<button class="st-more" type="button" data-hall="${k}">${L(HI.all[k] ? 'Show less' : 'Show all')} (${list.length})</button>` : '';
+      const what = a => `${LANG === 'ru' ? L(a.action) : ACTION_EN[a.action] || a.action} ${a.action === 'crm.text' ? '' : L(KEY_NAMES[a.detail] || a.detail || '').replace(/→ (.+)$/, (m, x) => '→ ' + stName(x)).replace(/ · (paid|deposit|unpaid)$/, (m, x) => ' · ' + L({ paid: 'Paid', deposit: 'Prepaid', unpaid: 'Not paid' }[x]))}`;
+      return `<div class="duo"><div class="panel"><div class="ph"><h3>${L('Saved versions')}</h3><select id="hk" aria-label="${L('Section')}"><option value="">${L('All sections')}</option>${Object.entries(KEY_NAMES).map(([k, t]) => `<option value="${k}"${k === HI.key ? ' selected' : ''}>${L(t)}</option>`).join('')}</select></div>
+      ${D.history.length ? `<ul class="hl">${cut('v', D.history).map(h => `<li><div><b>${L(KEY_NAMES[h.key] || h.key)}</b><small>${esc(/^Restored/.test(h.note || '') && LANG === 'ru' ? 'Возвращена версия от ' + h.note.slice(22) : L(h.note || ''))}${h.note ? ' · ' : ''}${when(h.at)}${h.by ? ' · ' + esc(h.by) : ''}</small></div><button class="btn sm ghost" type="button" data-hr="${h.id}">${L('Restore')}</button></li>`).join('')}</ul>${more('v', D.history)}` : `<p class="mute small">${L('No saved versions yet. The site uses the original content.')}</p>`}
+      ${HI.key ? `<div style="margin-top:14px"><button class="btn sm ghost" type="button" id="hreset">${L('Reset this section to the original')}</button></div>` : ''}</div>
+     <div class="panel"><div class="ph"><h3>${L('Activity')}</h3></div>${D.activity.length ? `<ul class="hl">${cut('a', D.activity).map(a => `<li><div><b>${esc(what(a))}</b><small>${when(a.at)}${a.by ? ' · ' + esc(a.by) : ''}</small></div></li>`).join('')}</ul>${more('a', D.activity)}` : `<p class="mute small">${L('Nothing yet.')}</p>`}</div></div>`;
+    },
     bind() {
+      $$('[data-hall]').forEach(b => b.onclick = () => { HI.all[b.dataset.hall] = !HI.all[b.dataset.hall]; redraw(); });
       $('#hk').onchange = async e => { HI.key = e.target.value; await SECTIONS.history.load(); redraw(); };
       $$('[data-hr]').forEach(b => b.onclick = async () => {
         const h = D.history.find(x => x.id === +b.dataset.hr);
@@ -814,15 +825,24 @@ const SECTIONS = {
   },
   help: {
     title: 'Help', sub: 'How the admin panel works.',
-    draw: () => `<div class="panel" style="max-width:820px"><div class="rich">${md(L(HELP_TEXT))}</div></div>`,
+    draw: () => `<div class="cols">${L(HELP_TEXT).split(/\n\n(?=\*\*)/).map(x => { const [, t, b] = x.match(/^\*\*(.+?)\*\*\n([\s\S]*)$/); return `<div class="panel"><h3>${esc(t)}</h3><div class="rich">${md(b.replace(/([^\n])\n(?=- )/, '$1\n\n'))}</div></div>`; }).join('')}</div>`,
   },
   checks: {
     title: 'Data checks', sub: 'Notes from checking the official PDFs.',
     load: async () => { if (!D.flags) await SECTIONS.prices.load(); },
-    draw: () => `<div class="panel">${(D.flags || []).length ? `<p class="mute small" style="margin:0 0 12px">${L('All 30 kit totals match their component lists. These items need the owner\'s review:')}</p><ul class="flags">${D.flags.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : `<p class="mute small" style="margin:0">${L('Nothing needs the owner\'s review right now.')}</p>`}</div>`,
+    draw: () => `<div class="panel">${(D.flags || []).length ? `<p class="mute small" style="margin:0 0 12px">${L('All 30 kit totals match their component lists. These items need the owner\'s review:')}</p><ul class="flags">${flagGroups(D.flags).map(([t, skus]) => `<li>${esc(t)}${skus.length ? `<span>${skus.map(s => `<code>${esc(s)}</code>`).join('')}</span>` : ''}</li>`).join('')}</ul>` : `<p class="mute small" style="margin:0">${L('Nothing needs the owner\'s review right now.')}</p>`}</div>`,
   },
 };
-const PR = { tab: 'all', sel: 0, modal: false }, PRQ = { q: '' }, HI = { key: '' };
+// The same note for several SKUs is one line with the SKUs under it.
+function flagGroups(list) {
+  const g = new Map();
+  for (const f of list) { const m = f.match(/^(FS-[A-Z]+-[\d.]+): (.+)$/), t = flagText(m ? m[2] : f); g.set(t, [...(g.get(t) || []), ...(m ? [m[1]] : [])]); }
+  return [...g];
+}
+const flagText = t => LANG !== 'ru' ? t : t.replace(/^"(.+)" \((\$[\d.]+)\) has no SKU in the itemized component list\.$/, 'У детали «$1» ($2) нет артикула в списке деталей.')
+  .replace(/^"(.+)" qty (\d+) listed at (\$[\d.]+), but (.+)\. Kit total uses the listed \$[\d.]+\.$/, 'У детали «$1» ($2 шт.) указана цена $3, хотя $4. В цене комплекта стоит $3.');
+const emptyBox = t => `<div class="empty">${L(t)}</div>`;
+const PR = { tab: 'all', sel: 0, modal: false }, PRQ = { q: '' }, HI = { key: '', all: {} };
 
 document.body.insertAdjacentHTML('beforeend', `<datalist id="links">${LINKS.map(l => `<option value="${l}">`).join('')}</datalist>`);
 boot();
