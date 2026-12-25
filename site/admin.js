@@ -57,21 +57,25 @@ const NAV = [
 function shell() {
   document.documentElement.lang = LANG;
   $('#app').innerHTML = `<div class="ad"><aside class="ad-side">
-   <a class="brand" href="index.html" target="_blank" rel="noopener"><img src="img/logo.svg?v=3" alt=""><span>FenceSets</span></a>
-   ${NAV.map(([g, items]) => `<div class="grp">${L(g)}</div>${items.map(([k, t]) => `<button class="nv" data-go="${k}" aria-current="${k === cur}">${L(t)}<span class="cnt" id="n-${k}" hidden></span></button>`).join('')}`).join('')}
-   <div class="foot">${langSwitch()}<span>${esc(ME.name || ME.email)}<br><span style="opacity:.7">${ME.owner ? L('Owner') : L('Staff')}</span></span><a href="index.html" target="_blank" rel="noopener">${L('Open website')}</a><button type="button" id="out">${L('Sign out')}</button></div>
+   <a class="brand" href="index.html" target="_blank" rel="noopener"><img src="img/logo.svg?v=3" alt=""><span>FenceSets</span></a><button class="mnu" type="button" id="mnu" aria-expanded="false" aria-controls="adNav"><b aria-hidden="true">☰</b> ${L('Menu')}<span class="cnt red" id="n-menu" hidden></span></button>
+   <div class="ad-nav" id="adNav">${NAV.map(([g, items]) => `<div class="grp">${L(g)}</div>${items.map(([k, t]) => `<button class="nv" data-go="${k}" aria-current="${k === cur}">${L(t)}<span class="cnt" id="n-${k}" hidden></span></button>`).join('')}`).join('')}
+   <div class="foot">${langSwitch()}<span>${esc(ME.name || ME.email)}<br><span style="opacity:.7">${ME.owner ? L('Owner') : L('Staff')}</span></span><a href="index.html" target="_blank" rel="noopener">${L('Open website')}</a><button type="button" id="out">${L('Sign out')}</button></div></div>
   </aside><div class="ad-main"><div class="ad-top"><div><h1 id="ttl"></h1><div class="sub" id="sub"></div></div><div class="savebar" id="savebar"></div></div><div id="pane"></div></div></div>`;
   bindLang();
-  $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+  $$('[data-go]').forEach(b => b.onclick = () => { menu(false); go(b.dataset.go); });
+  $('#mnu').onclick = () => menu(!$('.ad-side').classList.contains('open'));
   $('#out').onclick = async () => { if (dirty.size && !await saveAllDrafts() && !confirm(L('You have unsaved changes. Sign out anyway?'))) return; dirty.clear(); await api('/api/auth/logout', { method: 'POST' }); location.reload(); };
   showCounts();
 }
+// On a phone the list of sections opens with the button "Menu".
+function menu(open) { const s = $('.ad-side'); if (!s) return; s.classList.toggle('open', open); $('#mnu').setAttribute('aria-expanded', open); if (open) $('.ad-nav').scrollTop = 0; }
+document.addEventListener('click', e => { if (!e.target.closest('.ad-side')) menu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('.ad-side.open')) { menu(false); $('#mnu').focus(); } });
 function go(k) {
   cur = k; history.replaceState(null, '', '#' + (k === 'client' ? 'client-' + OR.open : k));
   $$('[data-go]').forEach(b => b.setAttribute('aria-current', b.dataset.go === (k === 'ptexts' ? 'pages' : k)));
   const S = SECTIONS[k], sd = $('.ad-side'), on = sd.querySelector('[data-go][aria-current=true]');
-  if (on) sd.scrollLeft = on.offsetLeft - (sd.clientWidth - on.offsetWidth) / 2; // on a phone the menu is one line: show the open section
-  if (on && (on.offsetTop < sd.scrollTop || on.offsetTop + on.offsetHeight > sd.scrollTop + sd.clientHeight)) sd.scrollTop = on.offsetTop - sd.clientHeight / 2;
+  if (on && on.offsetParent && (on.offsetTop < sd.scrollTop || on.offsetTop + on.offsetHeight > sd.scrollTop + sd.clientHeight)) sd.scrollTop = on.offsetTop - sd.clientHeight / 2;
   scrollTo({ top: 0, behavior: 'instant' });
   $('#ttl').textContent = L(S.title); $('#sub').textContent = S.sub ? L(S.sub) : '';
   PV.url = ''; PV.frame = null;
@@ -700,7 +704,7 @@ const SECTIONS = {
       const c = C.catalog;
       const dm = $('#edm');
       if (PR.modal && PR.tab === 'styles' && c.styles[PR.sel]) { if (!dm.open) { dm.innerHTML = SECTIONS.products.modal(); dm.showModal(); } }
-      dm.onclose = () => { PR.modal = false; dm.innerHTML = ''; };
+      dm.onclose = () => { PR.modal = false; if (!dm.open) dm.innerHTML = ''; }; // the next window may already be open
       bindVis();
       const md0 = $('#mDone'); if (md0) md0.onclick = () => dm.close();
       $$('[data-pt]').forEach(b => b.onclick = () => { PR.tab = b.dataset.pt; OPEN.clear(); redraw(); });
@@ -1039,15 +1043,15 @@ function shopView() {
       <th><button type="button" class="q-name" data-qedit="style:${i}">${s.photo ? `<img src="${src(s.photo)}" alt="" loading="lazy">` : '<span class="q-noimg"></span>'}<span><b>${esc(s.name)}</b><small>${esc((c.categories.find(x => x.id === s.category) || {}).name || '')}</small></span></button></th>
       <td>${sw(!s.hidden, `data-qstyle="${i}"`, s.name)}</td>
       ${H.map(h => { const j = s.variants.findIndex(v => +v.height === h), v = s.variants[j];
-        return v ? `<td><button type="button" class="q-cell${v.hidden ? ' off' : ''}" data-qvar="${i}:${j}" title="${L(v.hidden ? 'Hidden. Click to show' : 'Click to hide')}"><b>${v.hidden ? '✕' : '✓'}</b>${priceTag(v.sku)}</button></td>`
-          : `<td><button type="button" class="q-cell add" data-qaddvar="${i}:${h}" title="${L('Add this size')}">+</button></td>`; }).join('')}
+        return v ? `<td data-l="${ft(h)}"><button type="button" class="q-cell${v.hidden ? ' off' : ''}" data-qvar="${i}:${j}" title="${L(v.hidden ? 'Hidden. Click to show' : 'Click to hide')}"><b>${v.hidden ? '✕' : '✓'}</b>${priceTag(v.sku)}</button></td>`
+          : `<td data-l="${ft(h)}"><button type="button" class="q-cell add" data-qaddvar="${i}:${h}" title="${L('Add this size')}">+</button></td>`; }).join('')}
       <td><button type="button" class="q-ed" data-qedit="style:${i}" aria-label="${L('Edit')} ${esc(s.name)}">✏️</button></td></tr>`).join('');
   const gateRows = c.gates.kits.map((k, i) => `<tr class="${k.hidden ? 'off' : ''}">
       <th><button type="button" class="q-name" data-qedit="gate:${i}">${k.photo ? `<img src="${src(k.photo)}" alt="" loading="lazy">` : '<span class="q-noimg"></span>'}<span><b>${esc(k.name)}</b><small>${esc(k.size || '')}</small></span></button></th>
       <td>${sw(!k.hidden, `data-qgate="${i}"`, k.name)}</td>
       ${inf.map(f => { const j = (k.options || []).findIndex(o => o.infill === f.id), o = k.options[j];
-        return o ? `<td><button type="button" class="q-cell${o.hidden ? ' off' : ''}" data-qopt="${i}:${j}" title="${L(o.hidden ? 'Hidden. Click to show' : 'Click to hide')}"><b>${o.hidden ? '✕' : '✓'}</b>${priceTag(o.sku)}</button></td>`
-          : `<td><button type="button" class="q-cell add" data-qaddopt="${i}:${esc(f.id)}" title="${L('Add this infill')}">+</button></td>`; }).join('')}
+        return o ? `<td data-l="${esc(f.name)}"><button type="button" class="q-cell${o.hidden ? ' off' : ''}" data-qopt="${i}:${j}" title="${L(o.hidden ? 'Hidden. Click to show' : 'Click to hide')}"><b>${o.hidden ? '✕' : '✓'}</b>${priceTag(o.sku)}</button></td>`
+          : `<td data-l="${esc(f.name)}"><button type="button" class="q-cell add" data-qaddopt="${i}:${esc(f.id)}" title="${L('Add this infill')}">+</button></td>`; }).join('')}
       <td><button type="button" class="q-ed" data-qedit="gate:${i}" aria-label="${L('Edit')} ${esc(k.name)}">✏️</button></td></tr>`).join('');
   const vids = work.map((w, i) => `<button type="button" class="q-vid${w.hidden ? ' off' : ''}" data-qvid="${i}" title="${L(w.hidden ? 'Hidden. Click to show' : 'Click to hide')}">${w.poster ? `<img src="${src(w.poster)}" alt="" loading="lazy">` : '<span class="q-noimg"></span>'}<b>${w.hidden ? '✕' : '✓'}</b><span>${esc(w.title || '')}</span></button>`).join('');
   return `<div class="q-wrap">
