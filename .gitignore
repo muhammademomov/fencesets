@@ -10,3 +10,9 @@ share/*.zip
 server/data/
 server/.env
 catalog/catalog.json
+# social ad: copies of site files and the generated soundtrack (video/scripts/prepare-ad.sh makes them)
+video/node_modules
+video/public/ad/raw/
+video/public/ad/styles/
+video/public/ad/hero-about.jpg
+video/public/ad/music.wav

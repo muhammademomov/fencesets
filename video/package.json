@@ -3,7 +3,10 @@
   "private": true,
   "scripts": {
     "studio": "remotion studio",
-    "render": "remotion render InstallGuide out/install-guide.mp4"
+    "render": "remotion render InstallGuide out/install-guide.mp4",
+    "ad:prepare": "sh scripts/prepare-ad.sh",
+    "ad:reels": "remotion render AdReels out/fencesets-ad-reels-9x16.mp4 --color-space=bt709 --crf=18",
+    "ad:feed": "remotion render AdFeed out/fencesets-ad-feed-4x5.mp4 --color-space=bt709 --crf=18"
   },
   "dependencies": {
     "@remotion/cli": "4.0.290",
